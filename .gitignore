@@ -1,0 +1,4 @@
+# Стан хуків (запит, відбиток рев'ю) — локальний, не комітиться
+.claude/hook-state/
+.claude/settings.local.json
+__pycache__/

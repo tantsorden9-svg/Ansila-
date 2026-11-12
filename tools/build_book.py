@@ -3,7 +3,10 @@
 
   python3 tools/build_book.py
 """
-import html, json, pathlib, re
+import html, json, pathlib, re, sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CH = ROOT / "chapters"
@@ -60,7 +63,11 @@ def md_to_html(md):
 
 def build():
     chapters = []
-    for f in sorted(CH.glob("*.md")):
+    def num(f):
+        m = re.match(r"(\d+)", f.name)
+        return (int(m.group(1)) if m else -1, f.name)
+
+    for f in sorted(CH.glob("*.md"), key=num):
         m = re.match(r"(\d+)", f.name)
         if not m:
             continue
@@ -72,7 +79,8 @@ def build():
                          "year": (yr.group(1) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False)), encoding="utf-8")
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
+        f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False)))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 

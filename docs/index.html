@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ансіла</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ансіла">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Noto+Sans+Gothic&display=swap" rel="stylesheet">
+<style>
+:root{
+  --daub:#D9D6CC;      /* глиняна обмазка, побілена */
+  --daub-2:#CFCBBF;
+  --soot:#26241F;      /* сажа з печі */
+  --soot-2:#5B574D;
+  --river:#3D5C56;     /* вода Бугу під кручею */
+  --notch:#8E6F28;     /* свіжа насічка на дереві */
+  --rule:#B8B3A5;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --daub:#1E2022;      /* сірий лощений посуд */
+  --daub-2:#26292B;
+  --soot:#D6D1C4;
+  --soot-2:#9A958A;
+  --river:#8FB0A6;
+  --notch:#C7A65A;
+  --rule:#3A3D3F;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#9A958A;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--daub);color:var(--soot);
+  font-family:"Literata",Georgia,serif;font-optical-sizing:auto;
+  font-size:1.125rem;line-height:1.68}
+.wrap{max-width:36rem;margin:0 auto;padding:2.5rem 1rem 5rem}
+a{color:var(--river)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--notch);outline-offset:3px}
+
+/* Обкладинка */
+.mast{margin:1.5rem 0 3rem}
+.goth{font-family:"Noto Sans Gothic",serif;font-size:clamp(2.6rem,13vw,4.2rem);
+  line-height:1;color:var(--river);letter-spacing:.04em;margin:0}
+.mast h1{font-size:1.05rem;font-weight:600;margin:.9rem 0 .2rem;letter-spacing:.01em}
+.mast p{margin:0;color:var(--soot-2);font-size:.95rem;line-height:1.5}
+
+/* Зміст */
+.year{margin:2.2rem 0 .4rem;font-size:.9rem;color:var(--notch);font-weight:600;
+  border-bottom:1px solid var(--rule);padding-bottom:.3rem}
+.toc{list-style:none;margin:0;padding:0}
+.toc a{display:grid;grid-template-columns:4.6rem 1fr;gap:.6rem;padding:.55rem 0;
+  text-decoration:none;color:var(--soot);border-bottom:1px solid transparent}
+.toc .n{color:var(--river);font-size:.88rem;letter-spacing:.06em;padding-top:.12rem}
+.toc .t{line-height:1.35}
+.toc .s{display:block;color:var(--soot-2);font-size:.85rem;margin-top:.1rem}
+.toc a.last .t::after{content:" — тут зупинився";color:var(--notch);font-size:.8rem}
+
+/* Розділ */
+.head{margin:1rem 0 2.2rem}
+.big{font-size:clamp(3rem,16vw,5rem);line-height:.9;color:var(--river);
+  letter-spacing:.06em;font-weight:400;margin:0}
+.head h2{font-size:1.55rem;line-height:1.25;font-weight:600;margin:.8rem 0 .4rem}
+.head .sub{color:var(--soot-2);font-style:italic;font-size:1rem;margin:0}
+article h3{font-size:1rem;font-weight:600;color:var(--notch);margin:2.4rem 0 .6rem}
+article p{margin:0 0 1em;hyphens:auto;-webkit-hyphens:auto}
+article p + p{text-indent:1.4em;margin-top:-.4em}
+article h3 + p, article hr + p{text-indent:0}
+hr{border:0;text-align:center;margin:2rem 0}
+hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
+
+.nav{display:flex;justify-content:space-between;gap:1rem;margin-top:3.5rem;
+  padding-top:1.2rem;border-top:1px solid var(--rule);font-size:.95rem}
+.nav a{text-decoration:none;max-width:48%}
+.nav .r{text-align:right;margin-left:auto}
+.top{display:inline-block;margin-bottom:1rem;font-size:.9rem;text-decoration:none}
+.empty{color:var(--soot-2)}
+@media (prefers-reduced-motion:no-preference){
+  .big{animation:carve .6s ease-out both}
+  @keyframes carve{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const CH = [{"n": 0, "num": "·", "title": "Що було досі", "sub": "355–365. Село над гирлом Синюхи — Дунай — двір reiks над Дністром.", "year": "", "body": "<h3>Село</h3>\n<p>Весною 355-го Ансілі двадцять сім, і він дивний для свого села: шість років служив у дружині reiks, вернувся без жінки, без своєї землі, з двома коровами й чотирма вівцями, живе в напівземлянці на краю й їсть у старшого брата. Ловить рибу вершами, які плете сам, і в'яже на них свій вузол на горловині, якого в селі ніхто не вміє.</p>\n<p>За рік він віддає громаді бичка на жертву й отримує смугу з громадського поля. Толокою ставить хату. Літом 356-го бере Свануільду — їй вісімнадцять. Старий Гайна, що говорив над мертвими, перед смертю віддає йому обрядове слово, бо бачить: цей не бреше.</p>\n<p>Народжуються син Гайна (357), дочка Райла (358), дочка Сваніла (359). Другі пологи ледве не вбивають Свануільду гарячкою, треті — судомами. Повитуха Райла забороняє їй родити щонайменше два роки. Ансіла наймає з бідного двору хлопця Мерилу, дванадцяти років, а потім його сестру Ґайсу. Двір стоїть.</p>\n<h3>Набір</h3>\n<p>Улітку 360-го reiks бере по чоловіку з дворів, де їх двоє. У дворі Ансіли двоє — він і Мерила, чотирнадцятилітній. Ансіла йде сам.</p>\n<p>Два роки він не знає, чи жива його жінка. Його женуть на нижній Дунай, і там, на поромі через ріку, він рахує людей, яких продають на римський берег. Від римського писаря навчається римської лічби. Потім — тридцять два дні вгору по Дунаю, у зимовий стан на дві тисячі душ, і там готський писар-християнин Ауділа вчить його письма. Уперше в житті Ансіла бачить, як знак означає звук. Пише своє ім'я. Пише ім'я жінки. Пише «Синюха».</p>\n<p>Повертається він не додому. Reiks лишає його при собі, при коморах, назавжди. Додому — дванадцять днів на рік: п'ять туди, два вдома, п'ять назад.</p>\n<h3>Двір reiks</h3>\n<p>Старий, що сорок років вів рахунок данини насічками, бере його в науку. Ансіла знаходить на Дністрі зимову яму й учить челядь ловити. Ріже дошки з іменами померлих — спершу для свого села, потім для дружинників і для жінки reiksа, яка шість років не мала де назвати мертву доньку.</p>\n<p>Він запроваджує одне — збирачі їдуть до сіл із числами торішнього збору — і збір зростає на чверть без жодного зайвого колоска врожаю. Йому вперше соромно за добре зроблену роботу. Він бачить, як збирач Ґайнарік краде більшою міркою, записує це — і мовчить, бо Ґайнарік з роду Аудуїна, старшого над дружиною.</p>\n<p>Удома тим часом Свануільда стає господинею. Сама торгується з міняйлами, сама кидає виснажену землю під пар, сама перекриває дах. Мерила лишається з власної волі й отримує третину. Син за рік без батька вчить чотири знаки, а ще за рік приносить батькові дошку з іменами всієї родини — криво, з перевернутими знаками, але її можна прочитати.</p>\n<h3>Останні місяці</h3>\n<p>Узимку 364/65 Ансіла записує старого з голосу — двадцять років рахунку з причинами — і бачить те, чого ніхто не бачив, бо ніхто не тримав у руках двадцяти років разом: село за бродом збідніло вдвічі не від неврожаїв, а від того, що звідти раз на три роки забирали чоловіків. Учень, п'ятнадцятилітній челядин, каже це одним реченням: двір з'їдає села.</p>\n<p>У січні 365-го старий помирає. Ансілу ставлять на його місце. Першого ж дня він спалює дощечки про Ґайнаріка й наказує зробити три однакові мірки.</p>\n<p>Улітку помирає сам reiks — нога почорніла, різати вождеві ніхто не наважився. Три дні двір мовчить. Потім Аудуїн каже двома словами, хто тепер reiks, і дружина стукає щитами.</p>\n<p>Ансілі тридцять сім. Новий reiks довіряє йому посаду. Мати нового reiksа щочетверга слухає його архів. Обом він називає одне число. Восени — відпустка, і на зборах у селі він хоче вимовити за Мерилу те, що сказав би батько, якого в хлопця нема.</p>\n<p>А за Дунаєм тим часом готський король послав допомогу римському самозванцеві. Ансіла про це ще не знає.</p>", "words": 595}];
+const app = document.getElementById("app");
+const store = {
+  get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
+  set(v){try{localStorage.setItem("ansila-last", v)}catch(e){}}
+};
+
+function toc(){
+  const last = store.get();
+  let h = `<header class="mast"><p class="goth" aria-label="Ансіла, готським письмом">𐌰𐌽𐍃𐌹𐌻𐌰</p>
+    <h1>Ансіла і ті, хто після нього</h1>
+    <p>Життя одного роду від гирла Синюхи, з 355 року. Так він уперше написав своє ім'я — знаками, яких його навчили в зимовому стані над Дунаєм.</p></header>`;
+  if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
+  let yr = null;
+  h += "";
+  CH.forEach(c=>{
+    const y = c.year || "";
+    if(y !== yr){ if(yr!==null) h += "</ol>"; h += `<div class="year">${y ? y + " рік" : "Передмова"}</div><ol class="toc">`; yr = y; }
+    h += `<li><a href="#${c.n}" class="${String(c.n)===last?'last':''}"><span class="n">${c.n ? c.num : ""}</span>
+      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span></span></a></li>`;
+  });
+  h += "</ol>";
+  app.innerHTML = h;
+}
+
+function chapter(n){
+  const i = CH.findIndex(c=>c.n===n);
+  if(i<0) return toc();
+  const c = CH[i], p = CH[i-1], nx = CH[i+1];
+  store.set(String(n));
+  app.innerHTML = `<a class="top" href="#">Зміст</a>
+    <header class="head">${c.n ? `<p class="big" aria-hidden="true">${c.num}</p>` : ""}
+    <h2>${c.title}</h2><p class="sub">${c.sub}</p></header>
+    <article>${c.body}</article>
+    <nav class="nav">${p?`<a href="#${p.n}">‹ ${p.title}</a>`:"<span></span>"}
+    ${nx?`<a class="r" href="#${nx.n}">${nx.title} ›</a>`:`<a class="r" href="#">Зміст</a>`}</nav>`;
+  window.scrollTo(0,0);
+}
+
+function route(){
+  const n = parseInt(location.hash.slice(1),10);
+  isNaN(n) ? toc() : chapter(n);
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

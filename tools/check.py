@@ -35,7 +35,7 @@ def vik(p, rik):
     v = rik - p["nar"]
     if p.get("mis", 1) > 3:
         v -= 1
-    return v
+    return max(v, 0)  # народжений після березня — у рік народження 0, не −1 (kanon.md: Сваніла, 359 → 0)
 
 
 def viky(rik, imya=None):

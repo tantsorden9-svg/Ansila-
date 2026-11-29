@@ -27,6 +27,7 @@ def roman(n):
 
 def inline(t):
     t = html.escape(t, quote=False)
+    t = t.replace("^*", '<sup class="nt">*</sup>')  # позначка «див. Де це сьогодні»
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"\*(.+?)\*", r"<em>\1</em>", t)
     return t
@@ -34,12 +35,15 @@ def inline(t):
 
 def md_to_html(md):
     """Мінімальний markdown: #, ##, *курсив*, **жирний**, абзаци, --- як розрив."""
-    title, sub, parts, para = "", "", [], []
+    title, sub, parts, para, items = "", "", [], [], []
 
     def flush():
         if para:
             parts.append("<p>" + inline(" ".join(para)) + "</p>")
             para.clear()
+        if items:
+            parts.append('<ul class="notes">' + "".join("<li>" + inline(i) + "</li>" for i in items) + "</ul>")
+            items.clear()
 
     for line in md.splitlines():
         s = line.strip()
@@ -51,6 +55,11 @@ def md_to_html(md):
         elif s == "---":
             flush()
             parts.append('<hr>')
+        elif s.startswith("- "):
+            if para:
+                parts.append("<p>" + inline(" ".join(para)) + "</p>")
+                para.clear()
+            items.append(s[2:])
         elif not s:
             flush()
         elif not sub and not parts and not para and s.startswith("*") and s.endswith("*"):
@@ -59,6 +68,80 @@ def md_to_html(md):
             para.append(s)
     flush()
     return title, sub, "\n".join(parts)
+
+
+GEO = ROOT / "state" / "heohrafiya.json"
+
+
+def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title=""):
+    """Проста еквідистантна проєкція: ріки, узбережжя, місця. ids — які місця підписувати (None = всі)."""
+    import math
+    k = W / ((lon1 - lon0) * math.cos(math.radians((lat0 + lat1) / 2)))
+    H = (lat1 - lat0) * k
+    cx = math.cos(math.radians((lat0 + lat1) / 2))
+    def xy(lon, lat):
+        return ((lon - lon0) * cx * k, (lat1 - lat) * k)
+    def path(pts):
+        return " ".join(("M" if i == 0 else "L") + f"{x:.1f},{y:.1f}" for i, (x, y) in enumerate(xy(*p) for p in pts))
+    o = [f'<svg viewBox="0 0 {W} {H:.0f}" class="map" role="img" aria-label="{html.escape(title)}">',
+         f'<rect x="0" y="0" width="{W}" height="{H:.0f}" class="land"/>']
+    sea = geo["uzberezhzhya"]
+    poly = sea + [[lon1 + 5, lat0 - 5], [lon1 + 5, sea[0][1]]]
+    o.append(f'<path d="{path(poly)} Z" class="sea"/>')
+    o.append(f'<path d="{path(sea)}" class="coast"/>')
+    for r in geo["riky"]:
+        o.append(f'<path d="{path(r["tochky"])}" class="river"/>')
+        mid = r["tochky"][len(r["tochky"]) // 2]
+        x, y = xy(*mid)
+        if 0 < x < W and 0 < y < H:
+            o.append(f'<text x="{x+4:.0f}" y="{y-4:.0f}" class="rname">{html.escape(r["nazva"])}</text>')
+    if modern:
+        for m in geo["suchasni"]:
+            x, y = xy(m["lon"], m["lat"])
+            if 0 < x < W and 0 < y < H:
+                o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2" class="mod"/><text x="{x+4:.0f}" y="{y+10:.0f}" class="mname">{html.escape(m["nazva"])}</text>')
+    for p in geo["mistsya"]:
+        if ids is not None and p["id"] not in ids:
+            continue
+        x, y = xy(p["lon"], p["lat"])
+        if not (0 < x < W and 0 < y < H):
+            continue
+        cls = "sim" if p["typ"] == "sim" else "ist"
+        mark = "≈ " if p["dovir"] == "ПРИПУЩЕННЯ" else ""
+        if cls == "sim":
+            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" class="psim"/>')
+        else:
+            o.append(f'<rect x="{x-4:.1f}" y="{y-4:.1f}" width="8" height="8" transform="rotate(45 {x:.1f} {y:.1f})" class="pist"/>')
+        pos = p.get("pos", "r")
+        tx, ty, anc = {"l": (x - 7, y - 6, "end"), "b": (x, y + 17, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 7, y - 6, "start"))
+        o.append(f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="{cls}n">{mark}{html.escape(p.get("kor", p["nazva"]))}</text>')
+    km = 10 if (lon1 - lon0) < 1 else (50 if (lon1 - lon0) < 6 else 200)
+    dx = km / (111.32 * cx) * cx * k
+    o.append(f'<g class="scale"><path d="M12,22 h{dx:.1f}"/><text x="12" y="16">{km} км</text></g>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def map_page():
+    if not GEO.exists():
+        return ""
+    geo = json.loads(GEO.read_text(encoding="utf-8"))
+    near = {"kinetspil", "kammist", "synbrid", "boleslav"}
+    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={p["id"] for p in geo["mistsya"]} - near,
+                  title="Побужжя й Подністров'я")
+    home = svg_map(geo, 30.55, 31.2, 47.85, 48.30, 420, ids=near | {"selo"}, title="Околиці села")
+    over = svg_map(geo, 23.6, 32.0, 43.5, 48.9, 420, modern=False,
+                   ids={"selo", "dvir", "tira", "olviya", "noviodun", "dafne", "sukidava", "olt", "atanarih"},
+                   title="Шлях до Дунаю")
+    rows = "".join(
+        f'<tr><td>{html.escape(p["nazva"])}</td><td>{html.escape(p["suchasne"])}</td><td>{html.escape(p["dovir"])}</td></tr>'
+        for p in geo["mistsya"])
+    return (f'<h3>Побужжя й Подністров\'я</h3>{big}'
+            '<p class="legend"><span class="ls">●</span> місця симуляції · <span class="li">◆</span> історичні місця · '
+            '<span class="lm">•</span> сучасні міста для орієнтиру · «≈» — розміщено нами, точного місця наука не знає</p>'
+            f'<h3>Околиці села (гирло Синюхи)</h3>{home}'
+            f'<h3>Шлях до Дунаю (360–362)</h3>{over}'
+            f'<h3>Де це сьогодні</h3><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
 
 
 def build():
@@ -80,7 +163,8 @@ def build():
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
-        f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False)))
+        f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
+                .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False)))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 
@@ -169,12 +253,39 @@ hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
   .big{animation:carve .6s ease-out both}
   @keyframes carve{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
 }
+sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
+ul.notes{font-size:.9rem;color:var(--soot-2);padding-left:1.1rem;line-height:1.5}
+ul.notes li{margin:.3rem 0}
+.maplink{margin:1.4rem 0 0}
+.maplink a{color:var(--notch);text-decoration:none;border-bottom:1px solid var(--rule)}
+svg.map{width:100%;height:auto;display:block;margin:.6rem 0;border:1px solid var(--rule);border-radius:6px}
+svg.map .land{fill:var(--daub-2)}
+svg.map .coast{fill:none;stroke:var(--soot-2);stroke-width:1.2;stroke-dasharray:3 2}
+svg.map .sea{fill:var(--river);opacity:.18}
+svg.map .river{fill:none;stroke:var(--river);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+svg.map text{font-family:inherit}
+svg.map .rname{fill:var(--river);font-size:12px;font-style:italic}
+svg.map .mod{fill:var(--soot-2)}
+svg.map .mname{fill:var(--soot-2);font-size:11px}
+svg.map .psim{fill:var(--notch);stroke:var(--daub);stroke-width:1.5}
+svg.map .pist{fill:var(--river);stroke:var(--daub);stroke-width:1}
+svg.map .simn{fill:var(--soot);font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3px}
+svg.map .istn{fill:var(--river);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3px}
+svg.map .scale path{stroke:var(--soot);stroke-width:2}
+svg.map .scale text{fill:var(--soot-2);font-size:10px}
+.legend{font-size:.85rem;color:var(--soot-2)}
+.legend .ls{color:var(--notch)} .legend .li{color:var(--river)}
+table.geo{width:100%;border-collapse:collapse;font-size:.85rem;margin:.6rem 0 2rem}
+table.geo th,table.geo td{text-align:left;padding:.35rem .4rem;border-bottom:1px solid var(--rule);vertical-align:top}
+table.geo th{color:var(--notch);font-weight:600}
+.mapwrap{overflow-x:hidden}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <script>
 const CH = __DATA__;
+const MAP = __MAP__;
 const app = document.getElementById("app");
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
@@ -188,7 +299,7 @@ function toc(){
     <p>Життя одного роду від гирла Синюхи, з 355 року. Так він уперше написав своє ім'я — знаками, яких його навчили в зимовому стані над Дунаєм.</p></header>`;
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
   let yr = null;
-  h += "";
+  if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   CH.forEach(c=>{
     const y = c.year || "";
     if(y !== yr){ if(yr!==null) h += "</ol>"; h += `<div class="year">${y ? y + " рік" : "Передмова"}</div><ol class="toc">`; yr = y; }
@@ -213,7 +324,13 @@ function chapter(n){
   window.scrollTo(0,0);
 }
 
+function mapa(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Карта</h2><p class="sub">Землі Ансіли, IV століття — із сучасними назвами</p></header><article class="mapwrap">${MAP}</article>`;
+  window.scrollTo(0,0);
+}
+
 function route(){
+  if(location.hash === "#mapa") return mapa();
   const n = parseInt(location.hash.slice(1),10);
   isNaN(n) ? toc() : chapter(n);
 }

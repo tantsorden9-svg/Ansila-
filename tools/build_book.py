@@ -106,35 +106,56 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid
         return d
 
     o = [f'<svg viewBox="0 0 {W} {H:.0f}" class="map" role="img" aria-label="{html.escape(title)}">',
-         '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">'
+         f'<defs><pattern id="{uid}hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">'
          '<path d="M0,0 v6" class="hatch"/></pattern></defs>',
          f'<rect x="0" y="0" width="{W}" height="{H:.0f}" class="land"/>']
     sea = geo["uzberezhzhya"]
     o.append(f'<path d="{smooth(sea)} L{xy(lon1 + 5, lat0 - 5)[0]:.0f},{xy(lon1 + 5, lat0 - 5)[1]:.0f} '
-             f'L{xy(lon1 + 5, sea[0][1])[0]:.0f},{xy(lon1 + 5, sea[0][1])[1]:.0f} Z" class="sea"/>')
+             f'L{xy(lon1 + 5, sea[0][1])[0]:.0f},{xy(lon1 + 5, sea[0][1])[1]:.0f} Z" class="sea" fill="url(#{uid}hatch)"/>')
     o.append(f'<path d="{smooth(sea)}" class="coast"/>')
     for n in geo.get("napysy", []):
         if uid not in n.get("karty", [uid]):
             continue
         x, y = xy(n["lon"], n["lat"])
         if 0 < x < W and 0 < y < H:
+            half = len(n["tekst"]) * (5.5 if n["klas"] == "zemlya" else 4.2)
+            x = min(max(x, half + 6), W - half - 6)
             o.append(f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" class="{n["klas"]}">{html.escape(n["tekst"])}</text>')
     for ri, r in enumerate(geo["riky"]):
         d = smooth(r["tochky"])
         rid = f"{uid}r{ri}"
         o.append(f'<path id="{rid}" d="{d}" class="river" style="stroke-width:{r.get("shyryna", 2):.1f}"/>')
-        inside = [p for p in r["tochky"] if lon0 < p[0] < lon1 and lat0 < p[1] < lat1]
-        if len(inside) >= 2:
-            # підпис уздовж русла — на тій частині, що в межах карти
-            frac = r["tochky"].index(inside[len(inside) // 2]) / max(1, len(r["tochky"]) - 1)
-            o.append(f'<text class="rname" dy="-4"><textPath href="#{rid}" startOffset="{frac * 100:.0f}%" '
-                     f'text-anchor="middle">{html.escape(r["nazva"])}</textPath></text>')
+        # підпис уздовж русла — лише на найдовшій видимій ділянці, зліва направо
+        m = 0.03 * (lon1 - lon0)
+        runs, cur = [], []
+        for pt in r["tochky"]:
+            if lon0 + m < pt[0] < lon1 - m and lat0 + m < pt[1] < lat1 - m:
+                cur.append(pt)
+            else:
+                if cur: runs.append(cur)
+                cur = []
+        if cur: runs.append(cur)
+        def plen(pts):
+            P = [xy(*q) for q in pts]
+            return sum(math.dist(P[i], P[i + 1]) for i in range(len(P) - 1))
+        if runs:
+            run = max(runs, key=plen)
+            if len(run) >= 2 and plen(run) > len(r["nazva"]) * 7.5:
+                if xy(*run[0])[0] > xy(*run[-1])[0]:
+                    run = run[::-1]
+                lid = f"{rid}l"
+                o.append(f'<path id="{lid}" d="{smooth(run)}" fill="none" stroke="none"/>')
+                o.append(f'<text class="rname" dy="-4"><textPath href="#{lid}" startOffset="50%" '
+                         f'text-anchor="middle">{html.escape(r["nazva"])}</textPath></text>')
     if modern:
         for m in geo["suchasni"]:
             x, y = xy(m["lon"], m["lat"])
             if 0 < x < W and 0 < y < H:
+                wl = len(m["nazva"]) * 5.6
+                tx, anc = (x - 4, "end") if x + 4 + wl > W - 4 else (x + 4, "start")
+                ty = y + 10 if y + 12 < H else y - 4
                 o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" class="mod"/>'
-                         f'<text x="{x+4:.0f}" y="{y+10:.0f}" class="mname">{html.escape(m["nazva"])}</text>')
+                         f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="mname">{html.escape(m["nazva"])}</text>')
     for p in geo["mistsya"]:
         if (ids is not None and p["id"] not in ids) or p.get("tilky_tablytsya"):
             continue
@@ -148,6 +169,10 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid
         else:
             o.append(f'<rect x="{x-4:.1f}" y="{y-4:.1f}" width="8" height="8" transform="rotate(45 {x:.1f} {y:.1f})" class="pist"/>')
         pos = p.get("pos", "r")
+        lab = p.get("kor", p["nazva"])
+        wl = (len(lab) + len(mark)) * 7.0
+        if pos == "r" and x + 8 + wl > W - 4: pos = "l"
+        if pos == "l" and x - 8 - wl < 4: pos = "r"
         tx, ty, anc = {"l": (x - 8, y - 6, "end"), "b": (x, y + 18, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 8, y - 6, "start"))
         o.append(f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="{cls}n">{mark}{html.escape(p.get("kor", p["nazva"]))}</text>')
     km = 10 if (lon1 - lon0) < 2 else (50 if (lon1 - lon0) < 6 else 200)
@@ -305,7 +330,6 @@ ul.notes li{margin:.3rem 0}
 svg.map{width:100%;height:auto;display:block;margin:.6rem 0;border-radius:6px;background:var(--daub-2)}
 svg.map .land{fill:var(--daub-2)}
 svg.map .frame{fill:none;stroke:var(--notch);stroke-width:1;opacity:.55}
-svg.map .sea{fill:url(#hatch)}
 svg.map .hatch{stroke:var(--river);stroke-width:1;opacity:.35}
 svg.map .coast{fill:none;stroke:var(--river);stroke-width:1.4;opacity:.8}
 svg.map .river{fill:none;stroke:var(--river);stroke-linecap:round;stroke-linejoin:round;opacity:.9}

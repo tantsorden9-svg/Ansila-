@@ -136,7 +136,7 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid
                 o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" class="mod"/>'
                          f'<text x="{x+4:.0f}" y="{y+10:.0f}" class="mname">{html.escape(m["nazva"])}</text>')
     for p in geo["mistsya"]:
-        if ids is not None and p["id"] not in ids:
+        if (ids is not None and p["id"] not in ids) or p.get("tilky_tablytsya"):
             continue
         x, y = xy(p["lon"], p["lat"])
         if not (0 < x < W and 0 < y < H):
@@ -150,7 +150,7 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid
         pos = p.get("pos", "r")
         tx, ty, anc = {"l": (x - 8, y - 6, "end"), "b": (x, y + 18, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 8, y - 6, "start"))
         o.append(f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="{cls}n">{mark}{html.escape(p.get("kor", p["nazva"]))}</text>')
-    km = 10 if (lon1 - lon0) < 1 else (50 if (lon1 - lon0) < 6 else 200)
+    km = 10 if (lon1 - lon0) < 2 else (50 if (lon1 - lon0) < 6 else 200)
     dx = km / (111.32 * cx) * cx * k
     o.append(f'<g class="scale"><path d="M14,24 h{dx:.1f} M14,20 v8 M{14+dx:.1f},20 v8"/><text x="14" y="15">{km} км</text></g>')
     o.append(f'<g class="north" transform="translate({W-22},{30})"><path d="M0,-14 L6,6 L0,2 L-6,6 Z"/><text y="18" text-anchor="middle">Пн</text></g>')
@@ -164,8 +164,10 @@ def map_page():
         return ""
     geo = json.loads(GEO.read_text(encoding="utf-8"))
     near = {"kinetspil", "kammist", "synbrid", "boleslav"}
-    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={p["id"] for p in geo["mistsya"]} - near - {"atanarih"},
+    court = {"dvir", "rashkiv", "kambalka", "brid", "vitimer", "yevtodiya"}
+    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={"selo", "kodyma_per", "dvir", "brid", "tira", "olviya"},
                   title="Побужжя й Подністров'я", uid="a")
+    dvir = svg_map(geo, 28.55, 29.85, 47.38, 48.08, 420, ids=court, title="Околиці двору reiks", uid="d")
     home = svg_map(geo, 30.55, 31.2, 47.85, 48.30, 420, ids=near | {"selo"}, title="Околиці села", uid="b")
     over = svg_map(geo, 23.6, 32.0, 43.5, 48.9, 420, modern=False,
                    ids={"selo", "dvir", "tira", "olviya", "noviodun", "dafne", "sukidava", "olt"},
@@ -176,6 +178,7 @@ def map_page():
     return (f'<h3>Побужжя й Подністров\'я</h3>{big}'
             '<p class="legend"><span class="ls">●</span> місця симуляції · <span class="li">◆</span> історичні місця · '
             '<span class="lm">•</span> сучасні міста для орієнтиру · «≈» — розміщено нами, точного місця наука не знає</p>'
+            f'<h3>Околиці двору reiks (середній Дністер)</h3>{dvir}'
             f'<h3>Околиці села (гирло Синюхи)</h3>{home}'
             f'<h3>Шлях до Дунаю (360–362)</h3>{over}'
             f'<h3>Де це сьогодні</h3><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')

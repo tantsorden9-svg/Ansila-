@@ -80,33 +80,61 @@ def md_to_html(md):
 GEO = ROOT / "state" / "heohrafiya.json"
 
 
-def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title=""):
-    """Проста еквідистантна проєкція: ріки, узбережжя, місця. ids — які місця підписувати (None = всі)."""
+def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid="m"):
+    """Карта в дусі епохи: згладжені ріки (Catmull-Rom → Безьє), назви вздовж русла,
+    підписи земель, стрілка півночі. ids — які місця підписувати (None = всі)."""
     import math
-    k = W / ((lon1 - lon0) * math.cos(math.radians((lat0 + lat1) / 2)))
-    H = (lat1 - lat0) * k
     cx = math.cos(math.radians((lat0 + lat1) / 2))
+    k = W / ((lon1 - lon0) * cx)
+    H = (lat1 - lat0) * k
+
     def xy(lon, lat):
         return ((lon - lon0) * cx * k, (lat1 - lat) * k)
-    def path(pts):
-        return " ".join(("M" if i == 0 else "L") + f"{x:.1f},{y:.1f}" for i, (x, y) in enumerate(xy(*p) for p in pts))
+
+    def smooth(pts, close=False):
+        P = [xy(*p) for p in pts]
+        if len(P) < 3:
+            return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in P)
+        d = f"M{P[0][0]:.1f},{P[0][1]:.1f}"
+        for i in range(len(P) - 1):
+            p0 = P[i - 1] if i > 0 else P[i]
+            p1, p2 = P[i], P[i + 1]
+            p3 = P[i + 2] if i + 2 < len(P) else p2
+            c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+            c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+            d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+        return d
+
     o = [f'<svg viewBox="0 0 {W} {H:.0f}" class="map" role="img" aria-label="{html.escape(title)}">',
+         '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">'
+         '<path d="M0,0 v6" class="hatch"/></pattern></defs>',
          f'<rect x="0" y="0" width="{W}" height="{H:.0f}" class="land"/>']
     sea = geo["uzberezhzhya"]
-    poly = sea + [[lon1 + 5, lat0 - 5], [lon1 + 5, sea[0][1]]]
-    o.append(f'<path d="{path(poly)} Z" class="sea"/>')
-    o.append(f'<path d="{path(sea)}" class="coast"/>')
-    for r in geo["riky"]:
-        o.append(f'<path d="{path(r["tochky"])}" class="river"/>')
-        mid = r["tochky"][len(r["tochky"]) // 2]
-        x, y = xy(*mid)
+    o.append(f'<path d="{smooth(sea)} L{xy(lon1 + 5, lat0 - 5)[0]:.0f},{xy(lon1 + 5, lat0 - 5)[1]:.0f} '
+             f'L{xy(lon1 + 5, sea[0][1])[0]:.0f},{xy(lon1 + 5, sea[0][1])[1]:.0f} Z" class="sea"/>')
+    o.append(f'<path d="{smooth(sea)}" class="coast"/>')
+    for n in geo.get("napysy", []):
+        if uid not in n.get("karty", [uid]):
+            continue
+        x, y = xy(n["lon"], n["lat"])
         if 0 < x < W and 0 < y < H:
-            o.append(f'<text x="{x+4:.0f}" y="{y-4:.0f}" class="rname">{html.escape(r["nazva"])}</text>')
+            o.append(f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" class="{n["klas"]}">{html.escape(n["tekst"])}</text>')
+    for ri, r in enumerate(geo["riky"]):
+        d = smooth(r["tochky"])
+        rid = f"{uid}r{ri}"
+        o.append(f'<path id="{rid}" d="{d}" class="river" style="stroke-width:{r.get("shyryna", 2):.1f}"/>')
+        inside = [p for p in r["tochky"] if lon0 < p[0] < lon1 and lat0 < p[1] < lat1]
+        if len(inside) >= 2:
+            # підпис уздовж русла — на тій частині, що в межах карти
+            frac = r["tochky"].index(inside[len(inside) // 2]) / max(1, len(r["tochky"]) - 1)
+            o.append(f'<text class="rname" dy="-4"><textPath href="#{rid}" startOffset="{frac * 100:.0f}%" '
+                     f'text-anchor="middle">{html.escape(r["nazva"])}</textPath></text>')
     if modern:
         for m in geo["suchasni"]:
             x, y = xy(m["lon"], m["lat"])
             if 0 < x < W and 0 < y < H:
-                o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2" class="mod"/><text x="{x+4:.0f}" y="{y+10:.0f}" class="mname">{html.escape(m["nazva"])}</text>')
+                o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" class="mod"/>'
+                         f'<text x="{x+4:.0f}" y="{y+10:.0f}" class="mname">{html.escape(m["nazva"])}</text>')
     for p in geo["mistsya"]:
         if ids is not None and p["id"] not in ids:
             continue
@@ -116,15 +144,17 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title=""):
         cls = "sim" if p["typ"] == "sim" else "ist"
         mark = "≈ " if p["dovir"] == "ПРИПУЩЕННЯ" else ""
         if cls == "sim":
-            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" class="psim"/>')
+            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" class="psim"/><circle cx="{x:.1f}" cy="{y:.1f}" r="1.6" class="psim-c"/>')
         else:
             o.append(f'<rect x="{x-4:.1f}" y="{y-4:.1f}" width="8" height="8" transform="rotate(45 {x:.1f} {y:.1f})" class="pist"/>')
         pos = p.get("pos", "r")
-        tx, ty, anc = {"l": (x - 7, y - 6, "end"), "b": (x, y + 17, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 7, y - 6, "start"))
+        tx, ty, anc = {"l": (x - 8, y - 6, "end"), "b": (x, y + 18, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 8, y - 6, "start"))
         o.append(f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="{cls}n">{mark}{html.escape(p.get("kor", p["nazva"]))}</text>')
     km = 10 if (lon1 - lon0) < 1 else (50 if (lon1 - lon0) < 6 else 200)
     dx = km / (111.32 * cx) * cx * k
-    o.append(f'<g class="scale"><path d="M12,22 h{dx:.1f}"/><text x="12" y="16">{km} км</text></g>')
+    o.append(f'<g class="scale"><path d="M14,24 h{dx:.1f} M14,20 v8 M{14+dx:.1f},20 v8"/><text x="14" y="15">{km} км</text></g>')
+    o.append(f'<g class="north" transform="translate({W-22},{30})"><path d="M0,-14 L6,6 L0,2 L-6,6 Z"/><text y="18" text-anchor="middle">Пн</text></g>')
+    o.append(f'<rect x="2" y="2" width="{W-4}" height="{H-4:.0f}" class="frame"/>')
     o.append("</svg>")
     return "".join(o)
 
@@ -134,12 +164,12 @@ def map_page():
         return ""
     geo = json.loads(GEO.read_text(encoding="utf-8"))
     near = {"kinetspil", "kammist", "synbrid", "boleslav"}
-    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={p["id"] for p in geo["mistsya"]} - near,
-                  title="Побужжя й Подністров'я")
-    home = svg_map(geo, 30.55, 31.2, 47.85, 48.30, 420, ids=near | {"selo"}, title="Околиці села")
+    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={p["id"] for p in geo["mistsya"]} - near - {"atanarih"},
+                  title="Побужжя й Подністров'я", uid="a")
+    home = svg_map(geo, 30.55, 31.2, 47.85, 48.30, 420, ids=near | {"selo"}, title="Околиці села", uid="b")
     over = svg_map(geo, 23.6, 32.0, 43.5, 48.9, 420, modern=False,
-                   ids={"selo", "dvir", "tira", "olviya", "noviodun", "dafne", "sukidava", "olt", "atanarih"},
-                   title="Шлях до Дунаю")
+                   ids={"selo", "dvir", "tira", "olviya", "noviodun", "dafne", "sukidava", "olt"},
+                   title="Шлях до Дунаю", uid="c")
     rows = "".join(
         f'<tr><td>{html.escape(p["nazva"])}</td><td>{html.escape(p["suchasne"])}</td><td>{html.escape(p["dovir"])}</td></tr>'
         for p in geo["mistsya"])
@@ -269,21 +299,27 @@ ul.notes{font-size:.9rem;color:var(--soot-2);padding-left:1.1rem;line-height:1.5
 ul.notes li{margin:.3rem 0}
 .maplink{margin:1.4rem 0 0}
 .maplink a{color:var(--notch);text-decoration:none;border-bottom:1px solid var(--rule)}
-svg.map{width:100%;height:auto;display:block;margin:.6rem 0;border:1px solid var(--rule);border-radius:6px}
+svg.map{width:100%;height:auto;display:block;margin:.6rem 0;border-radius:6px;background:var(--daub-2)}
 svg.map .land{fill:var(--daub-2)}
-svg.map .coast{fill:none;stroke:var(--soot-2);stroke-width:1.2;stroke-dasharray:3 2}
-svg.map .sea{fill:var(--river);opacity:.18}
-svg.map .river{fill:none;stroke:var(--river);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+svg.map .frame{fill:none;stroke:var(--notch);stroke-width:1;opacity:.55}
+svg.map .sea{fill:url(#hatch)}
+svg.map .hatch{stroke:var(--river);stroke-width:1;opacity:.35}
+svg.map .coast{fill:none;stroke:var(--river);stroke-width:1.4;opacity:.8}
+svg.map .river{fill:none;stroke:var(--river);stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 svg.map text{font-family:inherit}
-svg.map .rname{fill:var(--river);font-size:12px;font-style:italic}
+svg.map .rname{fill:var(--river);font-size:11.5px;font-style:italic;letter-spacing:.04em}
+svg.map .zemlya{fill:var(--soot-2);font-size:13px;letter-spacing:.42em;opacity:.55}
+svg.map .more{fill:var(--river);font-size:13px;font-style:italic;letter-spacing:.12em;opacity:.85}
 svg.map .mod{fill:var(--soot-2)}
-svg.map .mname{fill:var(--soot-2);font-size:11px}
-svg.map .psim{fill:var(--notch);stroke:var(--daub);stroke-width:1.5}
+svg.map .mname{fill:var(--soot-2);font-size:10.5px}
+svg.map .psim{fill:none;stroke:var(--notch);stroke-width:2}
+svg.map .psim-c{fill:var(--notch)}
 svg.map .pist{fill:var(--river);stroke:var(--daub);stroke-width:1}
-svg.map .simn{fill:var(--soot);font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3px}
-svg.map .istn{fill:var(--river);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3px}
-svg.map .scale path{stroke:var(--soot);stroke-width:2}
-svg.map .scale text{fill:var(--soot-2);font-size:10px}
+svg.map .simn{fill:var(--soot);font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3.5px}
+svg.map .istn{fill:var(--river);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--daub-2);stroke-width:3.5px}
+svg.map .scale path{stroke:var(--soot);stroke-width:1.5;fill:none}
+svg.map .scale text,svg.map .north text{fill:var(--soot-2);font-size:10px}
+svg.map .north path{fill:var(--notch)}
 .legend{font-size:.85rem;color:var(--soot-2)}
 .legend .ls{color:var(--notch)} .legend .li{color:var(--river)}
 table.geo{width:100%;border-collapse:collapse;font-size:.85rem;margin:.6rem 0 2rem}

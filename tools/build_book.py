@@ -51,7 +51,11 @@ def md_to_html(md):
             title = s[2:].strip()
         elif s.startswith("## "):
             flush()
-            parts.append("<h3>" + inline(s[3:]) + "</h3>")
+            hd = s[3:].strip()
+            if hd.startswith("✦"):
+                parts.append('<h3 class="key">' + inline(hd) + "</h3>")
+            else:
+                parts.append("<h3>" + inline(hd) + "</h3>")
         elif s == "---":
             flush()
             parts.append('<hr>')
@@ -365,6 +369,7 @@ ul.who{list-style:none;padding:0;margin:.4rem 0 1.4rem}
 ul.who li{padding:.35rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;line-height:1.45}
 ul.who li b{color:var(--soot)} ul.who .age{color:var(--notch);font-size:.85rem}
 ul.who li.dead{opacity:.6}
+article h3.key{color:var(--soot);font-size:1.12rem;border-top:1px solid var(--notch);padding-top:.9rem;margin-top:2.8rem}
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
 hr.notes-hr{border:0;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}
 hr.notes-hr::before{content:none}

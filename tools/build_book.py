@@ -209,6 +209,41 @@ def map_page():
             f'<h3>Де це сьогодні</h3><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
 
 
+def people_page(chapters):
+    """«Хто є хто» з state/lyudy.json: групи, вік на рік останнього розділу, хто помер."""
+    f = ROOT / "state" / "lyudy.json"
+    if not f.exists():
+        return ""
+    d = json.loads(f.read_text(encoding="utf-8"))
+    yrs = [int(c["year"]) for c in chapters if c.get("year")]
+    rik = max(yrs) if yrs else 365
+    order = ["Родина Ансіли", "Родина брата", "Село над гирлом Синюхи", "Коло Ансіли при дворі",
+             "Двір reiks", "Сусіди й історичні особи", "Інші"]
+    groups = {g: [] for g in order}
+    for p in d.get("lyudy", []):
+        if p["nar"] > rik:
+            continue
+        if p.get("pom") and p["pom"] <= rik:
+            vik = f"† {p['pom']}"
+        else:
+            v = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0)
+            vik = ("≈" if p.get("pryblyzno") else "") + str(max(v, 0))
+        groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, p["hto"], bool(p.get("pom") and p["pom"] <= rik)))
+    for p in d.get("bez_viku", []):
+        groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], "", p["hto"], False))
+    out = [f'<p class="legend">Вік — на {rik} рік (рік додається в березні). † — помер. «≈» — вік приблизний.</p>']
+    for g in order + [k for k in groups if k not in order]:
+        rows = groups.get(g) or []
+        if not rows:
+            continue
+        out.append(f"<h3>{html.escape(g)}</h3><ul class=\"who\">")
+        for imya, vik, hto, dead in rows:
+            out.append(f'<li class="{"dead" if dead else ""}"><b>{html.escape(imya)}</b>'
+                       f'{f" <span class=\"age\">{html.escape(vik)}</span>" if vik else ""} — {html.escape(hto)}</li>')
+        out.append("</ul>")
+    return "".join(out)
+
+
 def build():
     chapters = []
     def num(f):
@@ -223,13 +258,19 @@ def build():
         title, sub, body = md_to_html(f.read_text(encoding="utf-8"))
         title = re.sub(r"^Розділ\s+\d+\.\s*", "", title)
         yr = re.search(r"\b(3\d\d|4\d\d|[5-9]\d\d|1\d\d\d|20\d\d)\b", sub)
-        chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub,
+        kor = ""
+        jf = ROOT / "journal" / f"{n}.md"
+        if jf.exists():
+            m2 = re.search(r"## Коротко\s*\n(.+)", jf.read_text(encoding="utf-8"))
+            kor = m2.group(1).strip() if m2 else ""
+        chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor,
                          "year": (yr.group(1) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
-                .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False)))
+                .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False))
+                .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False)))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 
@@ -318,6 +359,12 @@ hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
   .big{animation:carve .6s ease-out both}
   @keyframes carve{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
 }
+.toc .k{display:block;color:var(--soot-2);font-size:.82rem;margin-top:.15rem;line-height:1.4}
+p.kor{color:var(--soot-2);font-size:.92rem;margin:.6rem 0 0;line-height:1.5;border-left:2px solid var(--notch);padding-left:.6rem}
+ul.who{list-style:none;padding:0;margin:.4rem 0 1.4rem}
+ul.who li{padding:.35rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;line-height:1.45}
+ul.who li b{color:var(--soot)} ul.who .age{color:var(--notch);font-size:.85rem}
+ul.who li.dead{opacity:.6}
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
 hr.notes-hr{border:0;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}
 hr.notes-hr::before{content:none}
@@ -360,6 +407,7 @@ table.geo th{color:var(--notch);font-weight:600}
 <script>
 const CH = __DATA__;
 const MAP = __MAP__;
+const PEOPLE = __PEOPLE__;
 const app = document.getElementById("app");
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
@@ -374,11 +422,12 @@ function toc(){
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
   let yr = null;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
+  if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
   CH.forEach(c=>{
     const y = c.year || "";
     if(y !== yr){ if(yr!==null) h += "</ol>"; h += `<div class="year">${y ? y + " рік" : "Передмова"}</div><ol class="toc">`; yr = y; }
     h += `<li><a href="#${c.n}" class="${String(c.n)===last?'last':''}"><span class="n">${c.n ? c.num : ""}</span>
-      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span></span></a></li>`;
+      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span>${c.kor?`<span class="k">${c.kor}</span>`:""}</span></a></li>`;
   });
   h += "</ol>";
   app.innerHTML = h;
@@ -391,7 +440,7 @@ function chapter(n){
   store.set(String(n));
   app.innerHTML = `<a class="top" href="#">Зміст</a>
     <header class="head">${c.n ? `<p class="big" aria-hidden="true">${c.num}</p>` : ""}
-    <h2>${c.title}</h2><p class="sub">${c.sub}</p></header>
+    <h2>${c.title}</h2><p class="sub">${c.sub}</p>${c.kor?`<p class="kor">${c.kor}</p>`:""}</header>
     <article>${c.body}</article>
     <nav class="nav">${p?`<a href="#${p.n}">‹ ${p.title}</a>`:"<span></span>"}
     ${nx?`<a class="r" href="#${nx.n}">${nx.title} ›</a>`:`<a class="r" href="#">Зміст</a>`}</nav>`;
@@ -403,7 +452,13 @@ function mapa(){
   window.scrollTo(0,0);
 }
 
+function lyudy(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Хто є хто</h2><p class="sub">Люди книги — родина, село, двір reiks</p></header><article>${PEOPLE}</article>`;
+  window.scrollTo(0,0);
+}
+
 function route(){
+  if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#mapa") return mapa();
   const n = parseInt(location.hash.slice(1),10);
   isNaN(n) ? toc() : chapter(n);

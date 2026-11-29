@@ -27,7 +27,7 @@ def roman(n):
 
 def inline(t):
     t = html.escape(t, quote=False)
-    t = t.replace("^*", '<sup class="nt">*</sup>')  # позначка «див. Де це сьогодні»
+    t = t.replace("^*", '<sup class="nt">&#42;</sup>')  # позначка «див. Де це сьогодні»; &#42; — щоб курсив не склеював зірочки
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"\*(.+?)\*", r"<em>\1</em>", t)
     return t
@@ -64,7 +64,14 @@ def md_to_html(md):
             flush()
         elif not sub and not parts and not para and s.startswith("*") and s.endswith("*"):
             sub = s.strip("*")
+        elif s == "**Де це сьогодні**":
+            flush()
+            if parts and parts[-1] == "<hr>":
+                parts[-1] = '<hr class="notes-hr">'
+            parts.append('<h4 class="notes-h">Де це сьогодні <a href="#mapa">→ карта</a></h4>')
         else:
+            if items:
+                flush()
             para.append(s)
     flush()
     return title, sub, "\n".join(parts)
@@ -254,6 +261,10 @@ hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
   @keyframes carve{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
 }
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
+hr.notes-hr{border:0;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}
+hr.notes-hr::before{content:none}
+h4.notes-h{font-size:.95rem;color:var(--notch);margin:0 0 .4rem;font-weight:600}
+h4.notes-h a{color:var(--river);font-weight:400;font-size:.85rem;text-decoration:none;margin-left:.4rem}
 ul.notes{font-size:.9rem;color:var(--soot-2);padding-left:1.1rem;line-height:1.5}
 ul.notes li{margin:.3rem 0}
 .maplink{margin:1.4rem 0 0}

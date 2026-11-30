@@ -111,7 +111,7 @@ def perevir(d):
     print("mayno.json: гаразд")
 
 
-if __name__ == "__main__":
+def _main_body():
     if len(sys.argv) < 2:
         print(__doc__); sys.exit(2)
     d = load()
@@ -121,3 +121,13 @@ if __name__ == "__main__":
     elif cmd == "rik" and len(sys.argv) > 2: rik(d, int(sys.argv[2]))
     elif cmd == "doroha" and len(sys.argv) > 3: doroha(int(sys.argv[2]), sys.argv[3])
     else: print(__doc__); sys.exit(2)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import kydky_log
+    _t = kydky_log.start()
+    try:
+        _main_body()
+    finally:
+        kydky_log.finish(_t)

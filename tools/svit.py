@@ -69,5 +69,15 @@ def main():
         print(f"- {imya}{vs} [{grupa}]: {pod}")
 
 
-if __name__ == "__main__":
+def _main_body():
     main()
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import kydky_log
+    _t = kydky_log.start()
+    try:
+        _main_body()
+    finally:
+        kydky_log.finish(_t)

@@ -73,10 +73,20 @@ def rik_(rik):
     print("→ Рішення — за персонажем; наслідок записати в mayno.json → shlyakh і в журнал («Шлях»).")
 
 
-if __name__ == "__main__":
+def _main_body():
     if len(sys.argv) < 3:
         print(__doc__); sys.exit(2)
     cmd, rik = sys.argv[1], int(sys.argv[2])
     if cmd == "epokha": pokaz_epokhu(rik)
     elif cmd == "rik": rik_(rik)
     else: print(__doc__); sys.exit(2)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import kydky_log
+    _t = kydky_log.start()
+    try:
+        _main_body()
+    finally:
+        kydky_log.finish(_t)

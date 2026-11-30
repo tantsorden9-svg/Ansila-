@@ -264,6 +264,13 @@ def hosp_page():
     nd = d.get("na_datu", {})
     a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
     o = ['<p class="legend">[запис] — є в книзі; [МОДЕЛЬ] — оцінка; [?] — невідомо. Числа змінюються після кожного розділу.</p>']
+    sh = d.get("shlyakh")
+    if sh:
+        o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>")
+        if sh.get("shchabli"): o.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
+        if sh.get("istoriia"): o.append(tab(sh["istoriia"], ("Рік", "Щабель / поворот", "")))
+        for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
+            if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
     o.append(f"<h3>Ансіла при собі <span class=\"age\">{e(nd.get('ansila',''))}</span></h3>")
     if a.get("de"): o.append(f"<p>{e(a['de'])}. {e(a.get('rezhym',''))}</p>")
     for k, nazva in (("posada", "Посада"), ("odyah", "Одяг"), ("znaryaddya", "Знаряддя й снасть"),

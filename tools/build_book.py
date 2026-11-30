@@ -248,6 +248,48 @@ def people_page(chapters):
     return "".join(out)
 
 
+def hosp_page():
+    """«Господарство» з state/mayno.json: що є в Ансіли, у дворі в селі, при дворі reiks; рік за роком; ціни; демографія."""
+    f = ROOT / "state" / "mayno.json"
+    if not f.exists():
+        return ""
+    d = json.loads(f.read_text(encoding="utf-8"))
+    e = html.escape
+
+    def tab(rows, head=("Що", "Скільки", "Звідки / стан")):
+        h = "".join(f"<th>{e(x)}</th>" for x in head)
+        b = "".join("<tr>" + "".join(f"<td>{e(str(c))}</td>" for c in r) + "</tr>" for r in rows)
+        return f'<table class="geo">{"<tr>" + h + "</tr>"}{b}</table>'
+
+    nd = d.get("na_datu", {})
+    a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
+    o = ['<p class="legend">[запис] — є в книзі; [МОДЕЛЬ] — оцінка; [?] — невідомо. Числа змінюються після кожного розділу.</p>']
+    o.append(f"<h3>Ансіла при собі <span class=\"age\">{e(nd.get('ansila',''))}</span></h3>")
+    if a.get("de"): o.append(f"<p>{e(a['de'])}. {e(a.get('rezhym',''))}</p>")
+    for k, nazva in (("posada", "Посада"), ("odyah", "Одяг"), ("znaryaddya", "Знаряддя й снасть"),
+                     ("zapasy", "Запаси"), ("zapysy", "Записи"), ("pry_sobi_v_dorozi", "У дорогу")):
+        if a.get(k): o.append(f"<h4>{nazva}</h4>" + tab(a[k]))
+    for k, nazva in (("kharch", "Що їсть"), ("tilo", "Тіло")):
+        if a.get(k): o.append(f"<p><b>{nazva}:</b> {e(a[k])}</p>")
+    o.append(f"<h3>Двір у селі <span class=\"age\">{e(nd.get('selo',''))}</span></h3>")
+    if s.get("de"): o.append(f"<p>{e(s['de'])}</p>")
+    for k, nazva in (("lyudy", "Люди"), ("zerno", "Зерно"), ("hudoba", "Худоба"), ("rechi", "Речі й срібло"),
+                     ("budivli", "Будівлі"), ("zemlya", "Земля"), ("borhy", "Борги")):
+        if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
+    if d.get("rik_za_rokom"):
+        o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
+    o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3>")
+    for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")):
+        if r.get(k): o.append(f"<h4>{nazva}</h4>" + tab(r[k]))
+    if d.get("demohrafiya_dvoru"):
+        o.append("<h4>Народилося й померло при дворі (тріска Ансіли)</h4>" + tab(d["demohrafiya_dvoru"], ("Рік", "Народилося", "Померло", "")))
+    if d.get("tsiny"):
+        o.append("<h3>Ціни</h3>" + tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки")))
+    if d.get("odynytsi"):
+        o.append("<h3>Міри</h3>" + tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це")))
+    return "".join(o)
+
+
 def build():
     chapters = []
     def num(f):
@@ -274,7 +316,8 @@ def build():
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
                 .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False))
-                .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False)))
+                .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False))
+                .replace("__HOSP__", json.dumps(hosp_page(), ensure_ascii=False)))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 
@@ -367,7 +410,7 @@ hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
 p.kor{color:var(--soot-2);font-size:.92rem;margin:.6rem 0 0;line-height:1.5;border-left:2px solid var(--notch);padding-left:.6rem}
 ul.who{list-style:none;padding:0;margin:.4rem 0 1.4rem}
 ul.who li{padding:.35rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;line-height:1.45}
-ul.who li b{color:var(--soot)} ul.who .age{color:var(--notch);font-size:.85rem}
+ul.who li b{color:var(--soot)} ul.who .age,h3 .age{color:var(--notch);font-size:.85rem;font-weight:400}
 ul.who li.dead{opacity:.6}
 article h3.key{color:var(--soot);font-size:1.12rem;border-top:1px solid var(--notch);padding-top:.9rem;margin-top:2.8rem}
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
@@ -413,6 +456,7 @@ table.geo th{color:var(--notch);font-weight:600}
 const CH = __DATA__;
 const MAP = __MAP__;
 const PEOPLE = __PEOPLE__;
+const HOSP = __HOSP__;
 const app = document.getElementById("app");
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
@@ -428,6 +472,7 @@ function toc(){
   let yr = null;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
+  if(HOSP) h += `<p class="maplink"><a href="#hosp">Господарство: що є, що прибуло, що втрачено →</a></p>`;
   CH.forEach(c=>{
     const y = c.year || "";
     if(y !== yr){ if(yr!==null) h += "</ol>"; h += `<div class="year">${y ? y + " рік" : "Передмова"}</div><ol class="toc">`; yr = y; }
@@ -462,7 +507,13 @@ function lyudy(){
   window.scrollTo(0,0);
 }
 
+function hosp(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Господарство</h2><p class="sub">Що має Ансіла, що є в дворі, рік за роком</p></header><article>${HOSP}</article>`;
+  window.scrollTo(0,0);
+}
+
 function route(){
+  if(location.hash === "#hosp") return hosp();
   if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#mapa") return mapa();
   const n = parseInt(location.hash.slice(1),10);

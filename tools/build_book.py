@@ -268,7 +268,8 @@ def hosp_page():
     if sh:
         o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>")
         if sh.get("shchabli"): o.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
-        if sh.get("istoriia"): o.append(tab(sh["istoriia"], ("Рік", "Щабель / поворот", "")))
+        if sh.get("shlyakhy"): o.append("<h4>Шляхи, якими він ішов</h4>" + tab(sh["shlyakhy"], ("Шлях", "Коли", "Що це було", "Певність")))
+        if sh.get("istoriia"): o.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
         for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
             if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
     o.append(f"<h3>Ансіла при собі <span class=\"age\">{e(nd.get('ansila',''))}</span></h3>")

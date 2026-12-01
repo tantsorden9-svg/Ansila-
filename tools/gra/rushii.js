@@ -252,7 +252,7 @@ function rishennia(S, K) {
   const torg = !K.tysk["торг у Кінецьполі порожній — нема солі чи заліза"] && !K.tysk["торгу нема"];
   const pohanyi = K.kat_zvozu === "поганий";
   // а) похорон близького
-  const blyzki_smerti = K.smerti.filter(s => { const p = osoba(S, s.id); return p && p.u_dvori && !p.v_pokhodi; });
+  const blyzki_smerti = K.smerti.filter(s => { const p = osoba(S, s.id); return p && p.u_dvori && !p.v_pokhodi && !p.bez_imeni && s.prychyna !== "nemovlia"; });
   for (const s of blyzki_smerti.slice(0, 1)) {
     const p = osoba(S, s.id);
     out.push({ id: "pokhoron", osoba: p.id, koly: "коли помре", pytannia: `${p.imya} помре цього року. Як ховати?`,
@@ -445,7 +445,7 @@ function zavershytyRik(S, vybory) {
   let mjaso10 = 0; // м'ясо з'їдають цього ж року — у яму не кладуть
   // сіно
   if (v("sino") === "biky") { const par = Math.floor(Math.min(d.molodniak, 4) / 2); d.molodniak -= par * 2; d.sriblo += par; if (par) Z.biky = par; else Z.ne_vyishlo.push("biky"); }
-  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } else Z.ne_vyishlo.push("zabii"); }
+  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } else Z.ne_vyishlo.push(d.vivci <= 2 ? "zabii" : "zabii_sino"); }
   // жертва
   if (v("zhertva") === "daty") { const x = Math.min(M.zhertva_chastka, d.vivci); d.vivci -= x; Z.zhertva = x ? "dav" : "nema"; }
   if (v("zhertva") === "ne") { Z.zhertva = "ne"; if (zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "не дав частку на жертву"); }

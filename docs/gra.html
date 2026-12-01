@@ -335,7 +335,7 @@ function rishennia(S, K) {
   const torg = !K.tysk["торг у Кінецьполі порожній — нема солі чи заліза"] && !K.tysk["торгу нема"];
   const pohanyi = K.kat_zvozu === "поганий";
   // а) похорон близького
-  const blyzki_smerti = K.smerti.filter(s => { const p = osoba(S, s.id); return p && p.u_dvori && !p.v_pokhodi; });
+  const blyzki_smerti = K.smerti.filter(s => { const p = osoba(S, s.id); return p && p.u_dvori && !p.v_pokhodi && !p.bez_imeni && s.prychyna !== "nemovlia"; });
   for (const s of blyzki_smerti.slice(0, 1)) {
     const p = osoba(S, s.id);
     out.push({ id: "pokhoron", osoba: p.id, koly: "коли помре", pytannia: `${p.imya} помре цього року. Як ховати?`,
@@ -528,7 +528,7 @@ function zavershytyRik(S, vybory) {
   let mjaso10 = 0; // м'ясо з'їдають цього ж року — у яму не кладуть
   // сіно
   if (v("sino") === "biky") { const par = Math.floor(Math.min(d.molodniak, 4) / 2); d.molodniak -= par * 2; d.sriblo += par; if (par) Z.biky = par; else Z.ne_vyishlo.push("biky"); }
-  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } else Z.ne_vyishlo.push("zabii"); }
+  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } else Z.ne_vyishlo.push(d.vivci <= 2 ? "zabii" : "zabii_sino"); }
   // жертва
   if (v("zhertva") === "daty") { const x = Math.min(M.zhertva_chastka, d.vivci); d.vivci -= x; Z.zhertva = x ? "dav" : "nema"; }
   if (v("zhertva") === "ne") { Z.zhertva = "ne"; if (zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "не дав частку на жертву"); }
@@ -918,6 +918,7 @@ function tekstRoku(S, K, Z) {
   if (Z.biky) rr.push(`${Z.biky * 2} ${forma(Z.biky * 2, "бичок", "бички", "бичків")} — у Кінецьпіль, ${Z.biky} ${denar(Z.biky)} — під стовп.`);
   if (Z.ne_vyishlo.includes("biky")) rr.push("Бичків на продаж не набралось — пара не вийшла.");
   if (Z.ne_vyishlo.includes("zabii")) rr.push("Колоти було нічого — овець на розплід і так дві.");
+  if (Z.ne_vyishlo.includes("zabii_sino")) rr.push("Колоти не стали: після гунів і втрат сіна на зиму вже вистачало.");
   if (Z.zabii) rr.push(`Восени закололи ${Z.zabii} ${vivtsZn(Z.zabii)} — сіна на всіх не стало б.`);
   if (Z.syr_na_sil) rr.push("Чотири головки сиру виміняли на міру солі.");
   if (Z.udar === "sriblo") rr.push(`З-під стовпа зник денарій. Хтось бачив, де я ${rod("копаю", "копаю")}.`);

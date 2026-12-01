@@ -140,6 +140,7 @@ function tekstRoku(S, K, Z) {
   if (Z.biky) rr.push(`${Z.biky * 2} ${forma(Z.biky * 2, "бичок", "бички", "бичків")} — у Кінецьпіль, ${Z.biky} ${denar(Z.biky)} — під стовп.`);
   if (Z.ne_vyishlo.includes("biky")) rr.push("Бичків на продаж не набралось — пара не вийшла.");
   if (Z.ne_vyishlo.includes("zabii")) rr.push("Колоти було нічого — овець на розплід і так дві.");
+  if (Z.ne_vyishlo.includes("zabii_sino")) rr.push("Колоти не стали: після гунів і втрат сіна на зиму вже вистачало.");
   if (Z.zabii) rr.push(`Восени закололи ${Z.zabii} ${vivtsZn(Z.zabii)} — сіна на всіх не стало б.`);
   if (Z.syr_na_sil) rr.push("Чотири головки сиру виміняли на міру солі.");
   if (Z.udar === "sriblo") rr.push(`З-під стовпа зник денарій. Хтось бачив, де я ${rod("копаю", "копаю")}.`);

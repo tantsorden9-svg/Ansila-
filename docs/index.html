@@ -171,8 +171,7 @@ function toc(){
   CH.forEach(c=>{ const y = c.year || "Передмова"; let g = roky.find(x=>x.y===y); if(!g){ g={y,ch:[]}; roky.push(g); } g.ch.push(c); });
   h += `<div class="year">Усі роки — натисни рік</div><div class="roky">`;
   roky.forEach(g=>{
-    const tut = lastC && g.ch.includes(lastC);
-    h += `<details class="rik"${tut?' open':''}><summary>${g.y}${/^\d/.test(g.y)?'':''}<span>${g.ch.length}</span></summary><ol class="toc">${g.ch.map(li).join("")}</ol></details>`;
+    h += `<details class="rik"><summary>${g.y}${/^\d/.test(g.y)?'':''}<span>${g.ch.length}</span></summary><ol class="toc">${g.ch.map(li).join("")}</ol></details>`;
   });
   h += `</div>`;
   h += `<div class="year">Довідка</div>`;

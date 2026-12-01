@@ -284,6 +284,9 @@ def hosp_page():
     for k, nazva in (("lyudy", "Люди"), ("zerno", "Зерно"), ("hudoba", "Худоба"), ("rechi", "Речі й срібло"),
                      ("budivli", "Будівлі"), ("zemlya", "Земля"), ("borhy", "Борги")):
         if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
+    dh = d.get("dvir_hayny")
+    if dh:
+        o.append(f"<h3>Двір Гайни</h3><p>{e(dh.get('de',''))}</p>" + tab(dh.get("maino", [])))
     if d.get("rik_za_rokom"):
         o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
     o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3>")

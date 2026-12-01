@@ -50,7 +50,7 @@ def lyudy_start(rik_):
         imya = p["imya"]
         out.append({"id": imya, "imya": imya, "nar": p["nar"], "mis": p.get("mis", 1), "pryblyzno": bool(p.get("pryblyzno")),
                     "pom": p.get("pom"), "grupa": p.get("grupa", "Інші"), "hto": p.get("hto", ""),
-                    "stat": STAT.get(imya), "batky": BATKY.get(imya, []), "podruzhzhia": PODRUZHZHIA.get(imya),
+                    "stat": STAT.get(imya) or ("ж" if re.match(r"(Дочка|Жінка|Мати|Удова|Вдова)", imya) else "ч"), "batky": BATKY.get(imya, []), "podruzhzhia": PODRUZHZHIA.get(imya),
                     "de": DE.get(imya, GRUPA_DE.get(p.get("grupa"), "далеко")), "zdorovia": 7})
     bez = []
     for p in d.get("bez_viku", []):

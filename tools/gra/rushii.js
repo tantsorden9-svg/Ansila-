@@ -78,6 +78,7 @@ function shansSmerti(v) { // tools/svit.py shans_smerti
 }
 const osoba = (S, id) => S.lyudy.find(p => p.id === id);
 const zhyve = (S, id) => { const p = osoba(S, id); return !!(p && !p.pom); };
+const zhyvaNazva = (S, imya, R) => { const p = osoba(S, imya); if (p) return zhyvyi(p, R); const b = S.bez_viku.find(x => x.imya === imya); return !(b && b.mertvyi); };
 const geroi = S => osoba(S, S.geroi);
 const domashni = (S, rik) => S.lyudy.filter(p => p.u_dvori && zhyvyi(p, rik) && !p.v_pokhodi);
 const dushi = (S, rik) => domashni(S, rik).length;
@@ -222,7 +223,7 @@ function pochatyRik(S) {
   K.selo = {}; for (const [shcho, p] of T.selo) K.selo[shcho] = tak(S, p);
   // 11. Стосунки: 2 пари між живими
   K.stosunky = [];
-  const zhyvi_pary = S.stosunky.map((x, i) => i).filter(i => { const a = osoba(S, S.stosunky[i].a), b = osoba(S, S.stosunky[i].b); return (!a || zhyvyi(a, R)) && (!b || zhyvyi(b, R)); });
+  const zhyvi_pary = S.stosunky.map((x, i) => i).filter(i => zhyvaNazva(S, S.stosunky[i].a, R) && zhyvaNazva(S, S.stosunky[i].b, R));
   for (const i of vybirka(S, zhyvi_pary, 2)) {
     const s = S.stosunky[i].s;
     const z = (-3 < s && s < 3) ? vyb(S, [-1, -1, 1, 1, 1]) : (s === 3 ? -1 : 1);
@@ -266,12 +267,12 @@ function rishennia(S, K) {
     const chastka = Math.min(d.vivci, Math.max(2, Math.round(d.vivci * M.danyna_chastka)));
     out.push({ id: "danyna", chastka, koly: "зима", pytannia: `Гуни беруть данину з дворів. З нас — ${chastka} ${vivts(chastka)}.`,
       varianty: [
-        { id: "daty", nazva: `Дати ${chastka} ${vivtsZn(chastka)}`, tsina: `−${chastka}`, },
+        { id: "daty", nazva: `Дати ${chastka} ${vivtsZn(chastka)}`, tsina: `−${chastka} ${vivts(chastka)}` },
         { id: "balka", nazva: "Загнати отару в балку, дати мало", tsina: `знайдуть (≈${Math.round(M.balka_znaishly * 100)}%) — візьмуть удвічі й поб'ють` },
       ] });
   }
   // в) беруть юнаків
-  const yunak = domashni(S, R).find(p => p.stat === "ч" && vik(p, R) >= 15 && vik(p, R) <= 35 && p.id !== S.geroi && !p.buv_u_pokhodi);
+  const yunak = domashni(S, R).find(p => p.stat === "ч" && vik(p, R) >= 15 && vik(p, R) <= 35 && p.id !== S.geroi && !p.buv_u_pokhodi && !K.smerti.some(s => s.id === p.id));
   if (yunak && (K.tysk["беруть юнаків у похід"] || K.tysk["беруть чоловіків у далекий похід"])) {
     out.push({ id: "pokhid", osoba: yunak.id, koly: "весна", pytannia: `Гуни беруть хлопців у похід. З нашого двору — ${yunak.imya} (${vik(yunak, R)}).`,
       varianty: [
@@ -303,7 +304,7 @@ function rishennia(S, K) {
   }
   // е) шлюб удівця / неодруженого сина
   // є) дочка на виданні: іде в чужий двір із посагом (як Сваніла, лист. 381 — mayno.json)
-  const dochka = domashni(S, R).find(p => p.stat === "ж" && !uShliubi(S, p, R) && !p.zamizh && vik(p, R) >= 16 && vik(p, R) <= 30 && p.id !== S.geroi && (p.batky || []).length);
+  const dochka = domashni(S, R).find(p => p.stat === "ж" && !K.smerti.some(s => s.id === p.id) && !uShliubi(S, p, R) && !p.zamizh && vik(p, R) >= 16 && vik(p, R) <= 30 && p.id !== S.geroi && (p.batky || []).length);
   if (dochka && out.length < 3 && (K.selo["сватання або весілля в селі"] || tak(S, 0.3))) {
     out.push({ id: "dochka", osoba: dochka.id, koly: "осінь, після звозу", pytannia: `До ${dochka.imya} (${vik(dochka, R)}) сватаються.`,
       varianty: [
@@ -312,7 +313,7 @@ function rishennia(S, K) {
         { id: "ni", nazva: "Ще потримати вдома", tsina: "робочі руки лишаються; люди питатимуть, чого сидить" },
       ] });
   }
-  const nezhonatyi = domashni(S, R).find(p => !uShliubi(S, p, R) && !p.zamizh && R - (p.vdivets || 0) >= 2 && vik(p, R) >= 18 && vik(p, R) <= 45 && (p.stat === "ч" || p.id === S.geroi));
+  const nezhonatyi = domashni(S, R).find(p => !K.smerti.some(s => s.id === p.id) && !uShliubi(S, p, R) && !p.zamizh && R - (p.vdivets || 0) >= 2 && vik(p, R) >= 18 && vik(p, R) <= 45 && (p.stat === "ч" || p.id === S.geroi));
   if (nezhonatyi && out.length < 3 && (nezhonatyi.id === S.geroi || K.selo["сватання або весілля в селі"] || tak(S, 0.3))) {
     const zhinka = nezhonatyi.stat === "ж";
     out.push({ id: "shliub", osoba: nezhonatyi.id, koly: "осінь, після звозу", pytannia: zhinka ? `${nezhonatyi.imya} без чоловіка. Брати приймака в двір?` : `${nezhonatyi.imya} без жінки. Сватати?`,
@@ -443,10 +444,10 @@ function zavershytyRik(S, vybory) {
   if (d.molodniak > 0 && d.korovy < 4) { d.molodniak -= M.telytsia_v_korovy; d.korovy += M.telytsia_v_korovy; Z.telytsia = true; }
   let mjaso10 = 0; // м'ясо з'їдають цього ж року — у яму не кладуть
   // сіно
-  if (v("sino") === "biky") { const par = Math.floor(Math.min(d.molodniak, 4) / 2); d.molodniak -= par * 2; d.sriblo += par; Z.biky = par; }
-  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } }
+  if (v("sino") === "biky") { const par = Math.floor(Math.min(d.molodniak, 4) / 2); d.molodniak -= par * 2; d.sriblo += par; if (par) Z.biky = par; else Z.ne_vyishlo.push("biky"); }
+  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } else Z.ne_vyishlo.push("zabii"); }
   // жертва
-  if (v("zhertva") === "daty") { const x = Math.min(M.zhertva_chastka, d.vivci); d.vivci -= x; Z.zhertva = "dav"; }
+  if (v("zhertva") === "daty") { const x = Math.min(M.zhertva_chastka, d.vivci); d.vivci -= x; Z.zhertva = x ? "dav" : "nema"; }
   if (v("zhertva") === "ne") { Z.zhertva = "ne"; if (zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "не дав частку на жертву"); }
   if (v("verші") === "plesty") { d["verші"] += 1; Z.verші = true; }
 
@@ -559,7 +560,7 @@ function zavershytyRik(S, vybory) {
       if (v("pokhoron") === "skromno" && zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "поховали без напутньої вівці");
     }
   } else {
-    const blyz = Z.smerti.find(s => s.u_dvori);
+    const blyz = Z.smerti.find(s => s.u_dvori && s.prychyna !== "nemovlia" && !(osoba(S, s.id) || {}).bez_imeni);
     if (blyz) { const vivtsia = d.vivci > 0; if (vivtsia) d.vivci -= 1; Z.pokhoron = { id: blyz.id, obriad: "poklasty", vivtsia }; }
   }
   // стосунки (кидок)

@@ -2,7 +2,8 @@
 """Господарство: річний кидок і баланс двору в селі (state/mayno.json).
 
   python3 tools/hospodarstvo.py pokaz            — що є зараз (коротко)
-  python3 tools/hospodarstvo.py rik <рік>        — кидок року: урожай, худоба, вовки/злодії, баланс зерна
+  python3 tools/hospodarstvo.py rik <рік> [категорія] — кидок року: урожай, худоба, вовки/злодії, баланс зерна;
+                                                категорія (поганий|середній|добрий) — якщо врожай року вже кинуто в попередньому циклі: тоді кидається лише кількість
   python3 tools/hospodarstvo.py doroha <днів> <режим> — кидок дороги/походу/бродяжництва по днях
                                                 (режим: doroha | pohid | brodnyk; див. state/pobut.md §10)
   python3 tools/hospodarstvo.py perevir          — mayno.json читається, поля на місці
@@ -40,15 +41,18 @@ def pokaz(d):
     print(f"Ансіла (на {d['na_datu']['ansila']}): запаси — " + "; ".join(f"{n} {q}" for n, q, _ in d["ansila"]["zapasy"]))
 
 
-def rik(d, rik_):
+def rik(d, rik_, kat=None):
     r = random.Random()
     s = d["selo"]
     hud = {n: chyslo(q) or 0 for n, q, _ in s["hudoba"]}
     # урожай; правило pravyla §1: трьох добрих поспіль не буває
     ostanni = [x[1] for x in d.get("rik_za_rokom", [])[-2:]]
-    ur = r.choices(UROZHAI, [w for *_, w in UROZHAI])[0]
-    if ur[0] == "добрий" and all("добр" in o for o in ostanni):
-        ur = UROZHAI[1]
+    if kat:
+        ur = next(u for u in UROZHAI if u[0] == kat)
+    else:
+        ur = r.choices(UROZHAI, [w for *_, w in UROZHAI])[0]
+        if ur[0] == "добрий" and all("добр" in o for o in ostanni):
+            ur = UROZHAI[1]
     zerno = round(BAZA_ZERNA * ur[1] * r.uniform(0.85, 1.15), 1)
     lyudy = s.get("dushi") or len(s["lyudy"])  # dushi — скільки їсть із цього двору (рядки lyudy можуть описувати й сусідні двори)
     potreba = lyudy * NORMA
@@ -118,7 +122,7 @@ def _main_body():
     cmd = sys.argv[1]
     if cmd == "pokaz": pokaz(d)
     elif cmd == "perevir": perevir(d)
-    elif cmd == "rik" and len(sys.argv) > 2: rik(d, int(sys.argv[2]))
+    elif cmd == "rik" and len(sys.argv) > 2: rik(d, int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None)
     elif cmd == "doroha" and len(sys.argv) > 3: doroha(int(sys.argv[2]), sys.argv[3])
     else: print(__doc__); sys.exit(2)
 

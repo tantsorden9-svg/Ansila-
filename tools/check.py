@@ -113,6 +113,31 @@ def failly(paths):
     return out
 
 
+OBSIAH = {"tyzhden": (600, 800), "misiats": (1000, 1200), "rik": (1800, 2200)}  # state/format.md §1
+BUDOVA = ["## 1. Стан", "## 3. Дія", "## 5. Науковий коментар", "## 6. Пам'ять стану"]
+
+
+def obsiah_i_budova(path, t):
+    """state/format.md §5: обсяг за кроком (з рядка дати) і будова — для розділів від 252."""
+    m = re.match(r"(\d+)", pathlib.Path(path).name)
+    if not m or int(m.group(1)) < 252:
+        return 0
+    rya = next((l for l in t.splitlines() if l.startswith("*") and not l.startswith("* ")), "")
+    krok = "tyzhden" if "тиждень" in rya.lower() else "misiats" if re.search(r"місяць|\bкрок: місяць", rya.lower()) else "rik"
+    proza = t.split("\n---\n**Де це сьогодні**")[0]
+    slova = len(re.findall(r"[\w'’ʼ-]+", proza))
+    a, b = OBSIAH[krok]
+    bad = 0
+    if not (a * 0.9 <= slova <= b * 1.1):
+        print(f"{path}: обсяг {slova} слів — для кроку «{krok}» треба {a}–{b} (format.md §1)")
+        bad += 1
+    for h in BUDOVA:
+        if h not in t:
+            print(f"{path}: нема розділу «{h}» (format.md §2)")
+            bad += 1
+    return bad
+
+
 def lint(paths):
     if not paths:
         print("Лінт: не вказано файлів.")
@@ -131,6 +156,7 @@ def lint(paths):
                 line = t[: m.start()].count("\n") + 1
                 print(f"{path}:{line}: заборонене слово «{m.group(0)}»")
                 bad += 1
+        bad += obsiah_i_budova(path, t)
         r = rik_rozdilu(t)
         if r is None:
             print(f"{path}: не знайдено рядка дати з роком — перевірку померлих пропущено")

@@ -50,7 +50,7 @@ def rik(d, rik_):
     if ur[0] == "добрий" and all("добр" in o for o in ostanni):
         ur = UROZHAI[1]
     zerno = round(BAZA_ZERNA * ur[1] * r.uniform(0.85, 1.15), 1)
-    lyudy = len(s["lyudy"])
+    lyudy = s.get("dushi") or len(s["lyudy"])  # dushi — скільки їсть із цього двору (рядки lyudy можуть описувати й сусідні двори)
     potreba = lyudy * NORMA
     print(f"=== Господарство {rik_}/{rik_ + 1} (двір у селі; кидок) ===")
     print(f"Урожай {rik_}: {ur[0]} → чистими ≈{zerno} мір (база {BAZA_ZERNA}); потреба {lyudy} душ × {NORMA} = {potreba} мір")

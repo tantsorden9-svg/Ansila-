@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ансіла — симуляція</title>
+<style>
+:root{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#9A958A;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;--blood:#C46A55;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--daub:#D9D6CC;--daub-2:#CFCBBF;--soot:#26241F;--soot-2:#5E5A50;--river:#3D5C56;--notch:#8E6F28;--rule:#B8B3A5;--blood:#9A3A28;color-scheme:light}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--daub);color:var(--soot)}
+body{font:16px/1.55 Georgia,"PT Serif","Times New Roman",serif;-webkit-text-size-adjust:100%}
+#app{max-width:720px;margin:0 auto;padding:0 16px 60px}
+header{position:sticky;top:0;background:var(--daub);padding:10px 0 0;z-index:5;border-bottom:1px solid var(--rule)}
+header .t1{font-size:1.25rem;font-weight:700;color:var(--notch)} header .sub{font-weight:400;color:var(--soot-2);font-size:.9rem}
+header .t2{font-size:.95rem} header .t3{font-size:.8rem;color:var(--soot-2)}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:none} nav::-webkit-scrollbar{display:none}
+button{font:inherit;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;cursor:pointer}
+button.tab{white-space:nowrap;font-size:.88rem} button.tab.on{border-color:var(--notch);color:var(--notch)}
+button.big{display:block;width:100%;padding:14px;font-size:1.1rem;margin:18px 0;border-color:var(--notch);color:var(--notch);font-weight:700}
+button:disabled{opacity:.4;cursor:default} button.warn{border-color:var(--blood);color:var(--blood)}
+h2{font-size:1.2rem;margin:1.2rem 0 .5rem;color:var(--soot)} h3{font-size:1rem;margin:1.1rem 0 .4rem;color:var(--notch)}
+p{margin:.4rem 0} .mal{font-size:.85rem;color:var(--soot-2)} small{color:var(--soot-2)}
+.pm{display:inline-block;font:600 .68rem/1.4 system-ui,sans-serif;color:var(--soot-2);border:1px solid var(--rule);border-radius:3px;padding:0 4px;vertical-align:1px;font-style:normal}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.stat div{background:var(--daub-2);border-radius:6px;padding:8px;text-align:center} .stat b{display:block;font-size:1.05rem;color:var(--notch)} .stat span{font-size:.72rem;color:var(--soot-2);line-height:1.2;display:block}
+.rish{background:var(--daub-2);border-radius:8px;padding:10px 12px;margin:10px 0;border-left:3px solid var(--notch)}
+.rish h3{color:var(--soot);margin:.2rem 0 .5rem} .koly{font-size:.75rem;color:var(--soot-2);text-transform:uppercase;letter-spacing:.05em}
+label.var{display:flex;gap:10px;padding:8px;border-radius:6px;border:1px solid transparent;margin:4px 0;cursor:pointer}
+label.var.on{border-color:var(--notch)} label.var.ne{opacity:.4;cursor:default} label.var input{margin-top:5px;accent-color:var(--notch)}
+label.var span b{display:block;font-weight:600} label.var small{font-size:.82rem}
+button.spad{display:block;width:100%;text-align:left;margin:6px 0;padding:10px}
+article.zapys{margin:8px 0 14px} article.zapys h2{color:var(--notch)}
+.ryadky p{margin:.25rem 0}
+.stsenka{margin:12px 0;padding:10px 12px;border-left:3px solid var(--blood);background:var(--daub-2);border-radius:0 6px 6px 0}
+.lbl{font:600 .75rem system-ui,sans-serif;color:var(--soot-2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.arch{margin:12px 0;padding:10px 12px;border:1px dashed var(--river);border-radius:6px} .arch p{color:var(--river)} .arch .dz{font-size:.75rem;color:var(--soot-2)}
+details{margin:8px 0} summary{cursor:pointer;color:var(--soot-2);font-size:.9rem}
+details.mynulyi>summary{font-size:.8rem}
+ul.ks,ul.ks ul{font-size:.82rem;padding-left:1.1rem;color:var(--soot-2)} ul.ks li.tak{color:var(--blood)}
+table.t{width:100%;border-collapse:collapse;font-size:.88rem} table.t td,table.t th{border-bottom:1px solid var(--rule);padding:5px 4px;text-align:left;vertical-align:top}
+table.t td:nth-child(3){font-size:.78rem;color:var(--soot-2)} table.t th{color:var(--notch);font-weight:600}
+ul.who,ul.st,ul.pod,ul.lit{list-style:none;padding:0;margin:0} ul.who li,ul.st li,ul.pod li,ul.lit li{padding:6px 0;border-bottom:1px solid var(--rule);font-size:.92rem}
+li.dead{opacity:.55} .age{color:var(--notch)} .zd{color:var(--river);font-size:.7rem;letter-spacing:1px}
+.bar{display:inline-flex;gap:1px;vertical-align:middle} .bar i{width:9px;height:9px;background:var(--rule);display:inline-block} .bar i.z{width:2px;background:var(--soot-2)} .bar i.p{background:var(--river)} .bar i.m{background:var(--blood)}
+ul.lit .r,details .r{color:var(--notch);font-weight:700;margin-right:4px} ul.lit .k{color:var(--soot-2);font-size:.8rem} ul.lit a{color:var(--river)}
+a{color:var(--river)} pre{white-space:pre-wrap;font-size:.75rem;color:var(--soot-2)}
+label.file{display:inline-block;border:1px solid var(--rule);border-radius:6px;padding:6px 10px} label.file input{display:block;margin-top:4px;max-width:100%}
+.kinets{padding:14px;border:1px solid var(--blood);border-radius:8px;margin:12px 0}
+/*__MAPCSS__*/
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="mapa"><!--__MAPA__--></template>
+<script>
+/*__DATA__*/
+const MAPA = document.getElementById("mapa").innerHTML;
+/*__JS__*/
+</script>
+</body>
+</html>

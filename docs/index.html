@@ -147,6 +147,7 @@ function toc(){
     <p>Життя одного роду від гирла Синюхи, з 355 року. Так він уперше написав своє ім'я — знаками, яких його навчили в зимовому стані над Дунаєм.</p></header>`;
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
   let yr = null;
+  h += `<p class="maplink"><a href="gra.html"><b>▶ Грати: симуляція з осені 382 — рік за ходом, рішення за тобою →</b></a></p>`;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
   if(HOSP) h += `<p class="maplink"><a href="#hosp">Господарство: що є, що прибуло, що втрачено →</a></p>`;

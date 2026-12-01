@@ -92,6 +92,13 @@ def main():
             print(f"Подія {e['rik']}: {e['shcho']} [{e['pevnist']}]")
             print(f"  вість через «{kanal}» ({koly}): {'ДІЙШЛА цього року' if R.random() < p else 'цього року не дійшла'}; для села: {e['selo']}")
 
+    print("\n── 6б. Двір reiks під гунами (state/khronika.json → dvir_reiks; що сталося — у syly.md §0; до села — лише вістями) ──")
+    for t in kh.get("dvir_reiks", {}).get("tysk", []):
+        if t["vid"] <= rik < t["do"]:
+            for shcho, p in t["podii"].items():
+                print(f"  {shcho}: {'ТАК' if R.random() < p else 'ні'}")
+            print(f"  вість про двір дійде до села цього року (збирач восени, торг, перехожі): {'так' if R.random() < 0.6 else 'ні'} [МОДЕЛЬ]")
+
     print("\n── 7. Шлях героя ──")
     shlyakh.rik_(rik)
 

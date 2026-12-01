@@ -135,6 +135,17 @@ def main():
         if rik - 3 <= e["rik"] <= rik:
             print(f"  {e['rik']} [{e['pevnist']}]: {e['shcho']} | шлях вісті: {e['dokhodyt'][0]}, {e['dokhodyt'][2]} | селу: {e['selo']}")
 
+    dr = kh.get("dvir_reiks", {})
+    for t in dr.get("tysk", []):
+        if t["vid"] <= rik < t["do"]:
+            print("  двір reiks під гунами — у кидку року (rik.py §6б); що відомо: state/syly.md §0:")
+    sy = tekst("syly.md") or ""
+    if "## 0. ДВІР ЗАРАЗ" in sy:
+        for l in sy.split("## 0. ДВІР ЗАРАЗ", 1)[1].split("\n## ", 1)[0].splitlines():
+            if l.startswith("| 3") or l.startswith("| 4"):
+                print("   " + l[:260])
+    print("  данина reiksу — один збір восени, по звозу (з 383; CLAUDE.md «Відомі уточнення»)")
+
     hdr("9. Цілі людей (state/tsili.md) — 2–3 мають зрушити")
     ts = tekst("tsili.md") or ""
     for blok in re.split(r"\n(?=## )", ts):

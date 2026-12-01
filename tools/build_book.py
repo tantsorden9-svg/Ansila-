@@ -314,14 +314,15 @@ def build():
         n = int(m.group(1))
         title, sub, body = md_to_html(f.read_text(encoding="utf-8"))
         title = re.sub(r"^Розділ\s+\d+\.\s*", "", title)
-        yr = re.search(r"\b(3\d\d|4\d\d|[5-9]\d\d|1\d\d\d|20\d\d)\b", sub)
+        _r = re.findall(r"\b(3\d\d|4\d\d|[5-9]\d\d|1\d\d\d|20\d\d)\b", sub)
+        yr = re.match(r".*", _r[-1]) if _r else None  # рік розділу — останній у підписі («жовтень 381 — вересень 382» → 382)
         kor = ""
         jf = ROOT / "journal" / f"{n}.md"
         if jf.exists():
             m2 = re.search(r"## Коротко\s*\n(.+)", jf.read_text(encoding="utf-8"))
             kor = m2.group(1).strip() if m2 else ""
         chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor,
-                         "year": (yr.group(1) if yr and n > 0 else ""), "body": body,
+                         "year": (yr.group(0) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
@@ -387,6 +388,16 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--notch);outline-offs
 .year{margin:2.2rem 0 .4rem;font-size:.9rem;color:var(--notch);font-weight:600;
   border-bottom:1px solid var(--rule);padding-bottom:.3rem}
 .toc{list-style:none;margin:0;padding:0}
+.go{display:flex;flex-direction:column;gap:.5rem;margin:1.4rem 0 .4rem}
+.go .btn{display:block;padding:.8rem 1rem;border:1px solid var(--notch);border-radius:8px;color:var(--notch);text-decoration:none;font-weight:600}
+.go .btn.ghost{border-color:var(--rule);color:var(--soot-2);font-weight:400}
+.roky{display:flex;flex-wrap:wrap;gap:.4rem}
+details.rik{flex:0 0 auto}
+details.rik[open]{flex:1 1 100%;order:0}
+details.rik summary{list-style:none;cursor:pointer;padding:.35rem .6rem;border:1px solid var(--rule);border-radius:6px;font-size:.9rem;color:var(--soot)}
+details.rik summary::-webkit-details-marker{display:none}
+details.rik summary span{color:var(--soot-2);font-size:.75rem;margin-left:.35rem}
+details.rik[open] summary{border-color:var(--notch);color:var(--notch)}
 .toc a{display:grid;grid-template-columns:4.6rem 1fr;gap:.6rem;padding:.55rem 0;
   text-decoration:none;color:var(--soot);border-bottom:1px solid transparent}
 .toc .n{color:var(--river);font-size:.88rem;letter-spacing:.06em;padding-top:.12rem}
@@ -480,18 +491,30 @@ function toc(){
     <h1>Ансіла і ті, хто після нього</h1>
     <p>Життя одного роду від гирла Синюхи, з 355 року. Так він уперше написав своє ім'я — знаками, яких його навчили в зимовому стані над Дунаєм.</p></header>`;
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
-  let yr = null;
-  h += `<p class="maplink"><a href="gra.html"><b>▶ Грати: симуляція з осені 382 — рік за ходом, рішення за тобою →</b></a></p>`;
+  const li = c => `<li><a href="#${c.n}" class="${String(c.n)===last?'last':''}"><span class="n">${c.n ? c.num : ""}</span>
+      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span>${c.kor?`<span class="k">${c.kor}</span>`:""}</span></a></li>`;
+  const newest = CH[CH.length-1];
+  const lastC = CH.find(c=>String(c.n)===last);
+  // 1. Читати далі — без гортання
+  h += `<div class="go">`;
+  if(lastC && lastC !== newest){ const nx = CH[CH.indexOf(lastC)+1]; h += `<a class="btn" href="#${nx.n}">▶ Читати далі: ${nx.title}</a>`; }
+  h += `<a class="btn${lastC && lastC!==newest ? ' ghost' : ''}" href="#${newest.n}">Найновіший: ${newest.title}</a></div>`;
+  // 2. Останні розділи
+  h += `<div class="year">Останні розділи</div><ol class="toc">` + CH.slice(-5).reverse().map(li).join("") + `</ol>`;
+  // 3. Усі роки — згорнуті; розкривається лише потрібний
+  const roky = [];
+  CH.forEach(c=>{ const y = c.year || "Передмова"; let g = roky.find(x=>x.y===y); if(!g){ g={y,ch:[]}; roky.push(g); } g.ch.push(c); });
+  h += `<div class="year">Усі роки — натисни рік</div><div class="roky">`;
+  roky.forEach(g=>{
+    const tut = lastC && g.ch.includes(lastC);
+    h += `<details class="rik"${tut?' open':''}><summary>${g.y}${/^\d/.test(g.y)?'':''}<span>${g.ch.length}</span></summary><ol class="toc">${g.ch.map(li).join("")}</ol></details>`;
+  });
+  h += `</div>`;
+  h += `<div class="year">Довідка</div>`;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
   if(HOSP) h += `<p class="maplink"><a href="#hosp">Господарство: що є, що прибуло, що втрачено →</a></p>`;
-  CH.forEach(c=>{
-    const y = c.year || "";
-    if(y !== yr){ if(yr!==null) h += "</ol>"; h += `<div class="year">${y ? y + " рік" : "Передмова"}</div><ol class="toc">`; yr = y; }
-    h += `<li><a href="#${c.n}" class="${String(c.n)===last?'last':''}"><span class="n">${c.n ? c.num : ""}</span>
-      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span>${c.kor?`<span class="k">${c.kor}</span>`:""}</span></a></li>`;
-  });
-  h += "</ol>";
+  h += `<p class="maplink"><a href="gra.html">Гра-рушій (той самий кидок року в браузері) →</a></p>`;
   app.innerHTML = h;
 }
 

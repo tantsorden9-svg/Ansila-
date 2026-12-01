@@ -52,7 +52,7 @@ def main():
     mis = misiatsi(rik, krok, sys.argv[3] if len(sys.argv) > 3 else None)
     k, obsiah = KROK.get(krok, KROK["rik"])
     print(f"ЛИСТОК ЦИКЛУ — {k}, {', '.join(MIS[m] for m in mis) or 'місяці не вказано'}; рік кінця {rik}. Обсяг розділу: {obsiah}.")
-    print("Формат і що має бути в розділі — state/format.md. Писати лише з цього листка; чого тут нема — нема в тексті.")
+    print("Формат — state/format.md; скарги користувача й механізми — state/skargy.md. Писати лише з цього листка; чого тут нема — нема в тексті.")
 
     hdr("1. Де ми (state/stan.md, шапка)")
     st = tekst("stan.md")

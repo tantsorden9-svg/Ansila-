@@ -114,7 +114,7 @@ def failly(paths):
 
 
 OBSIAH = {"tyzhden": (600, 800), "misiats": (1000, 1200), "rik": (1800, 2200)}  # state/format.md §1
-BUDOVA = ["## 1. Стан", "## 3. Дія", "## 5. Науковий коментар", "## 6. Пам'ять стану"]
+BUDOVA = ["## 1. Стан", "## 2. Дія", "## 3. Наслідки", "## 4. Науковий коментар"]
 
 
 def obsiah_i_budova(path, t):
@@ -122,6 +122,7 @@ def obsiah_i_budova(path, t):
     m = re.match(r"(\d+)", pathlib.Path(path).name)
     if not m or int(m.group(1)) < 252:
         return 0
+    budova = BUDOVA if int(m.group(1)) >= 253 else []  # 252 — перехідний (з «Що тисне» й «Пам'яттю стану»)
     rya = next((l for l in t.splitlines() if l.startswith("*") and not l.startswith("* ")), "")
     krok = "tyzhden" if "тиждень" in rya.lower() else "misiats" if re.search(r"місяць|\bкрок: місяць", rya.lower()) else "rik"
     proza = t.split("\n---\n**Де це сьогодні**")[0]
@@ -131,7 +132,7 @@ def obsiah_i_budova(path, t):
     if not (a * 0.9 <= slova <= b * 1.1):
         print(f"{path}: обсяг {slova} слів — для кроку «{krok}» треба {a}–{b} (format.md §1)")
         bad += 1
-    for h in BUDOVA:
+    for h in budova:
         if h not in t:
             print(f"{path}: нема розділу «{h}» (format.md §2)")
             bad += 1

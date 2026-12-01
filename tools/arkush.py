@@ -114,9 +114,14 @@ def main():
     vr = tekst("vira.md") or ""
     sek = vr.split("**Коло року**", 1)
     if len(sek) > 1:
+        KOLY = {"Найдовша ніч": {12}, "Перша борозна": {3, 4}, "Весняна жертва": {3, 4, 5}, "Вигін худоби": {4, 5},
+                "Найкоротша ніч": {6}, "Перший сніп": {7, 8}, "Поминання": {9, 10, 11}}  # vira.md §5 — коли яке свято
         for l in sek[1].splitlines()[3:12]:
             if l.startswith("| **"):
-                print("  " + l)
+                nazva = re.match(r"\| \*\*(.+?)\*\*", l).group(1)
+                if not mis or KOLY.get(nazva, set(range(1, 13))) & set(mis):
+                    print("  " + l)
+        print("  (решта кола року — поза цими місяцями; знаки й страхи — vira.md §5 «Знаки й страхи», обряди життя — «Життя людини»)")
     for l in vr.splitlines():
         if l.startswith("- **Ансіла:** скептик"):
             print("  " + l)

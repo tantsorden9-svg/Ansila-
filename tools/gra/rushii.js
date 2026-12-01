@@ -77,6 +77,7 @@ function shansSmerti(v) { // tools/svit.py shans_smerti
   return 0.08;
 }
 const osoba = (S, id) => S.lyudy.find(p => p.id === id);
+const zhyve = (S, id) => { const p = osoba(S, id); return !!(p && !p.pom); };
 const geroi = S => osoba(S, S.geroi);
 const domashni = (S, rik) => S.lyudy.filter(p => p.u_dvori && zhyvyi(p, rik) && !p.v_pokhodi);
 const dushi = (S, rik) => domashni(S, rik).length;
@@ -168,7 +169,8 @@ function pochatyRik(S) {
   for (const e of DATA.khronika.roky) if (n - 2 <= e.rik && e.rik <= R) {
     const [kanal, p, koly] = e.dokhodyt;
     const vzhe = !!S.visti[e.rik];
-    const doishla = !vzhe && e.rik <= R && tak(S, p);
+    const mozhe = /того ж року/.test(koly) ? e.rik <= R : e.rik < R;
+    const doishla = !vzhe && mozhe && tak(S, p);
     if (doishla) S.visti[e.rik] = R;
     K.podii.push({ rik: e.rik, shcho: e.shcho, pevnist: e.pevnist, kanal, koly, doishla, vzhe, selo: e.selo });
   }
@@ -187,8 +189,15 @@ function pochatyRik(S) {
     if (p.u_dvori || p.grupa === "Родина Ансіли" || p.id === S.geroi) continue;
     (["Родина брата", "Село над гирлом Синюхи"].includes(p.grupa) ? blyzki : daleki).push(p.id);
   }
-  for (const id of vybirka(S, blyzki, 5)) K.svit.push({ id, shcho: vybVagy(S, pod), blyzko: true });
-  for (const id of vybirka(S, daleki, 2)) K.svit.push({ id, shcho: vybVagy(S, pod), blyzko: false });
+  for (const p of S.bez_viku) if (!p.mertvyi && !p.ne_osoba) {
+    if (["Родина брата", "Село над гирлом Синюхи", "Родина Ансіли"].includes(p.grupa)) blyzki.push("bv:" + p.imya); else daleki.push("bv:" + p.imya);
+  }
+  const svitKydok = (id, blyzko) => {
+    if (id.startsWith("bv:")) { const p = S.bez_viku.find(x => x.imya === id.slice(3)); if (tak(S, shansSmerti(null))) { p.mertvyi = true; p.pom = R; K.svit.push({ id, shcho: "ПОМИРАЄ", blyzko }); return; } }
+    K.svit.push({ id, shcho: vybVagy(S, pod), blyzko });
+  };
+  for (const id of vybirka(S, blyzki, 5)) svitKydok(id, true);
+  for (const id of vybirka(S, daleki, 2)) svitKydok(id, false);
   // 9. Двір: здоров'я кожного домашнього й близької рідні
   K.dvir = [];
   for (const p of S.lyudy) {
@@ -248,16 +257,16 @@ function rishennia(S, K) {
     out.push({ id: "pokhoron", osoba: p.id, koly: "коли помре", pytannia: `${p.imya} помре цього року. Як ховати?`,
       varianty: [
         { id: "poklasty", nazva: "Покласти головою на північ, як у роді", tsina: "вівця на напутню їжу; горщик, гребінь у яму" },
-        { id: "spalyty", nazva: "Спалити, попіл — у горщику", tsina: "дрова й вівця; Свануільда проти — у роді кладуть" },
+        { id: "spalyty", nazva: "Спалити, попіл — у горщику", tsina: zhyve(S, "Свануільда") && p.id !== "Свануільда" ? "дрова й вівця; Свануільда проти — у роді кладуть" : "дрова й вівця; у роді кладуть" },
         { id: "skromno", nazva: "Покласти скромно, без вівці", tsina: "нічого з двору; люди скажуть — пожаліли для свого" },
       ] });
   }
   // б) данина гунам
-  if (K.tysk["данина гунам худобою/зерном"] || K.tysk["данина гунам"]) {
-    const chastka = Math.max(2, Math.round(d.vivci * M.danyna_chastka));
-    out.push({ id: "danyna", chastka, koly: "зима", pytannia: `Гуни беруть данину з дворів. Їм належить ${chastka} ${vivts(chastka)}.`,
+  if ((K.tysk["данина гунам худобою/зерном"] || K.tysk["данина гунам"]) && d.vivci > 0) {
+    const chastka = Math.min(d.vivci, Math.max(2, Math.round(d.vivci * M.danyna_chastka)));
+    out.push({ id: "danyna", chastka, koly: "зима", pytannia: `Гуни беруть данину з дворів. З нас — ${chastka} ${vivts(chastka)}.`,
       varianty: [
-        { id: "daty", nazva: `Дати ${chastka} ${vivtsZn(chastka)}`, tsina: `−${chastka} ${vivts(chastka)}` },
+        { id: "daty", nazva: `Дати ${chastka} ${vivtsZn(chastka)}`, tsina: `−${chastka}`, },
         { id: "balka", nazva: "Загнати отару в балку, дати мало", tsina: `знайдуть (≈${Math.round(M.balka_znaishly * 100)}%) — візьмуть удвічі й поб'ють` },
       ] });
   }
@@ -275,7 +284,7 @@ function rishennia(S, K) {
   const b = K.balans;
   if (b.defitsyt10 > 0) {
     const vivtsi_tsina = pohanyi ? [7, 4] : [8, 6]; // mayno.json → tsiny: 8 овець : 6 мір; 7 : 4 у голод
-    out.push({ id: "yizha", koly: "зима", pytannia: `До нового хліба бракує ${mir(b.defitsyt10)}. Чим закрити?`,
+    out.push({ id: "yizha", koly: "зима", pytannia: `До нового хліба нестача — ${mir(b.defitsyt10)}. Чим закрити?`,
       varianty: [
         { id: "vivtsi", nazva: `Продати овець у Кінецьполі (${vivtsi_tsina[0]} овець : ${vivtsi_tsina[1]} мір)`, tsina: torg ? "вівці підуть" : "торг порожній — дадуть удвічі менше", ne: d.vivci < 2 },
         { id: "sriblo", nazva: "Відкопати срібло з-під стовпа (денарій : 2 міри)", tsina: `є ${d.sriblo} ${denar(d.sriblo)}`, ne: d.sriblo < 1 },
@@ -289,12 +298,12 @@ function rishennia(S, K) {
       varianty: [
         { id: "pryiniaty", nazva: "Прийняти на зиму", tsina: `−${mir(M.utikachi_zyma10)} зерна; за них відповідаєш перед радою` },
         { id: "khlib", nazva: "Дати хліба й показати дорогу", tsina: "−пів міри" },
-        { id: "vidmovyty", nazva: "Відмовити", tsina: "нічого з двору; Свануільда не схвалить" },
+        { id: "vidmovyty", nazva: "Відмовити", tsina: zhyve(S, "Свануільда") ? "нічого з двору; Свануільда не схвалить" : "нічого з двору" },
       ] });
   }
   // е) шлюб удівця / неодруженого сина
   // є) дочка на виданні: іде в чужий двір із посагом (як Сваніла, лист. 381 — mayno.json)
-  const dochka = domashni(S, R).find(p => p.stat === "ж" && !uShliubi(S, p, R) && vik(p, R) >= 16 && vik(p, R) <= 30 && p.id !== S.geroi && (p.batky || []).length);
+  const dochka = domashni(S, R).find(p => p.stat === "ж" && !uShliubi(S, p, R) && !p.zamizh && vik(p, R) >= 16 && vik(p, R) <= 30 && p.id !== S.geroi && (p.batky || []).length);
   if (dochka && out.length < 3 && (K.selo["сватання або весілля в селі"] || tak(S, 0.3))) {
     out.push({ id: "dochka", osoba: dochka.id, koly: "осінь, після звозу", pytannia: `До ${dochka.imya} (${vik(dochka, R)}) сватаються.`,
       varianty: [
@@ -303,7 +312,7 @@ function rishennia(S, K) {
         { id: "ni", nazva: "Ще потримати вдома", tsina: "робочі руки лишаються; люди питатимуть, чого сидить" },
       ] });
   }
-  const nezhonatyi = domashni(S, R).find(p => !uShliubi(S, p, R) && R - (p.vdivets || 0) >= 2 && vik(p, R) >= 18 && vik(p, R) <= 45 && (p.stat === "ч" || p.id === S.geroi));
+  const nezhonatyi = domashni(S, R).find(p => !uShliubi(S, p, R) && !p.zamizh && R - (p.vdivets || 0) >= 2 && vik(p, R) >= 18 && vik(p, R) <= 45 && (p.stat === "ч" || p.id === S.geroi));
   if (nezhonatyi && out.length < 3 && (nezhonatyi.id === S.geroi || K.selo["сватання або весілля в селі"] || tak(S, 0.3))) {
     const zhinka = nezhonatyi.stat === "ж";
     out.push({ id: "shliub", osoba: nezhonatyi.id, koly: "осінь, після звозу", pytannia: zhinka ? `${nezhonatyi.imya} без чоловіка. Брати приймака в двір?` : `${nezhonatyi.imya} без жінки. Сватати?`,
@@ -317,13 +326,13 @@ function rishennia(S, K) {
       ] });
   }
   // є) сіно: худоби більше, ніж сіна
-  const od = odynytsi(d) + K.tel - K.tel_pom + (K.yag - K.yag_pom) * 0.2;
+  const od = Math.round((odynytsi(d) + K.tel - K.tel_pom + (K.yag - K.yag_pom) * 0.2) * 10) / 10;
   if (od > M.sino_odynyts && out.length < 3) {
-    const zaivi = Math.ceil((od - M.sino_odynyts) * 10) / 10;
+    const zaivi = Math.round((od - M.sino_odynyts) * 10) / 10;
     out.push({ id: "sino", koly: "жовтень, забій", pytannia: `Сіна на зиму — на ${M.sino_odynyts} голів, а худоби ≈${fmt1(od)}. Зайвого ≈${fmt1(zaivi)}.`,
       varianty: [
         { id: "biky", nazva: "Продати бичків у Кінецьполі (2 бички : денарій)", tsina: torg ? "молодняк — у срібло" : "торг порожній — не продаси", ne: !torg || d.molodniak < 2 },
-        { id: "zabii", nazva: "Заколоти овець на зиму", tsina: "м'ясо в їжу, шкури на кожухи" },
+        { id: "zabii", nazva: "Заколоти зайвих овець (дві лишити на розплід)", tsina: "м'ясо в їжу цієї зими; надлишок молодняку лишиться" , ne: d.vivci < 3 },
         { id: "ryzyk", nazva: "Лишити всіх — може, зима м'яка", tsina: `зайві голови гинуть з імовірністю ${M.zyma_zahybel}` },
       ] });
   }
@@ -332,7 +341,7 @@ function rishennia(S, K) {
     out.push({ id: "zhertva", koly: "весна, як зійде вода", pytannia: "Весняна жертва складчиною: від кожного двору — частка.",
       varianty: [
         { id: "daty", nazva: `Дати вівцю`, tsina: `−${M.zhertva_chastka} вівця; м'ясо їдять усі` },
-        { id: "ne", nazva: "Цього разу не давати", tsina: "громада запам'ятає; Дагамунд скаже над ямою" },
+        { id: "ne", nazva: "Цього разу не давати", tsina: zhyve(S, "Дагамунд") ? "громада запам'ятає; Дагамунд скаже над ямою" : "громада запам'ятає" },
       ] });
   }
   if (out.length < 2) {
@@ -342,14 +351,23 @@ function rishennia(S, K) {
         { id: "rakhunok", nazva: "Перерахувати борги й межі на дощечці", tsina: "громада кличе «по число»" },
       ] });
   }
-  return out.slice(0, 3);
+  const kryt = ["pokhoron", "yizha", "danyna", "pokhid", "utikachi"];
+  const a = out.filter(x => kryt.includes(x.id)), b2 = out.filter(x => !kryt.includes(x.id));
+  return a.concat(b2.slice(0, Math.max(0, 3 - a.length)));
 }
 
 // ═══ 3. КІНЕЦЬ РОКУ: застосувати кидки й рішення ═══
 function zavershytyRik(S, vybory) {
   const K = S.potochnyi, R = S.rik, d = S.dvir, Z = { podii: [], vtraty: [], prybulo: [] }; // Z — факти року для тексту
+  // рішення: лише з запропонованих і дозволених; що вже не по кишені — не відбувається (Z.ne_vyishlo)
+  vybory = Object.assign({}, vybory);
+  for (const r of K.rishennia) {
+    const o = r.varianty.find(x => x.id === vybory[r.id]);
+    if (!o || o.ne) vybory[r.id] = (r.varianty.find(x => !x.ne) || r.varianty[r.varianty.length - 1]).id;
+  }
+  for (const k of Object.keys(vybory)) if (!K.rishennia.some(r => r.id === k)) delete vybory[k];
   const v = id => vybory[id];
-  Z.vybory = vybory;
+  Z.vybory = vybory; Z.ne_vyishlo = [];
   // звіз
   d.zerno10 += K.zviz10;
   Z.zviz10 = K.zviz10;
@@ -360,11 +378,9 @@ function zavershytyRik(S, vybory) {
   if (K.lykho.padizh) { if (d.molodniak > 0) { d.molodniak--; Z.padizh = "молодняк"; } else if (d.korovy > 0) { d.korovy--; Z.padizh = "корова"; } }
   if (K.lykho.myshi10) { const x = Math.min(K.lykho.myshi10, d.zerno10); d.zerno10 -= x; Z.myshi10 = x; }
   if (K.lykho.zlodii) { if (d.kury > 0) { d.kury--; Z.zlodii = "курка"; } }
-  if (K.lykho.pozhezha) Z.pozhezha = true;
+  if (K.lykho.pozhezha) { const x = Math.min(10, d.zerno10); d.zerno10 -= x; Z.pozhezha = x; } // пожежа повітки: −1 міра [МОДЕЛЬ]
   if (K.prybutok.promysel10) { d.zerno10 += K.prybutok.promysel10; Z.promysel10 = K.prybutok.promysel10; }
-  if (K.prybutok.dar) Z.dar = true;
-  // молодняк дорослішає: телиця в корови [МОДЕЛЬ]
-  if (d.molodniak > 0 && d.korovy < 4) { d.molodniak -= M.telytsia_v_korovy; d.korovy += M.telytsia_v_korovy; Z.telytsia = true; }
+  if (K.prybutok.dar) { d.sriblo += 1; Z.dar = true; } // «дар/плата — річ або срібло» (hospodarstvo.py): +1 денарій [МОДЕЛЬ]
   const torg = !K.tysk["торг у Кінецьполі порожній — нема солі чи заліза"] && !K.tysk["торгу нема"];
 
   // данина
@@ -381,20 +397,25 @@ function zavershytyRik(S, vybory) {
   if (v("pokhid")) {
     const r = S.potochnyi.rishennia.find(x => x.id === "pokhid"), p = osoba(S, r.osoba);
     if (v("pokhid") === "vidpustyty") { p.v_pokhodi = R; p.buv_u_pokhodi = true; Z.pokhid = { id: p.id, pishov: true }; }
-    else if (v("pokhid") === "vykupyty") { d.sriblo -= M.vykup_hlopcia; Z.pokhid = { id: p.id, vykup: M.vykup_hlopcia }; }
+    else if (v("pokhid") === "vykupyty" && d.sriblo >= M.vykup_hlopcia) { d.sriblo -= M.vykup_hlopcia; Z.pokhid = { id: p.id, vykup: M.vykup_hlopcia }; }
+    else if (v("pokhid") === "vykupyty") { p.v_pokhodi = R; p.buv_u_pokhodi = true; Z.pokhid = { id: p.id, pishov: true }; Z.ne_vyishlo.push("vykup"); }
     else if (tak(S, M.balka_znaishly)) { p.v_pokhodi = R; p.buv_u_pokhodi = true; const x = Math.min(2, d.vivci); d.vivci -= x; Z.pokhid = { id: p.id, znaishly: true, vziali: x }; }
     else Z.pokhid = { id: p.id, skhovaly: true };
   }
   // повернення з походу
   for (const p of S.lyudy) if (p.v_pokhodi && p.v_pokhodi < R && zhyvyi(p, R) && !K.smerti.some(s => s.id === p.id)) { // хто цього року помре — помре в поході
     if (tak(S, M.pohid_vertaietsia)) { delete p.v_pokhodi; Z.vernuvsia = p.id; }
-    else if (R - p.v_pokhodi >= 3) { p.pom = R; p.propav = true; Z.propav = p.id; } // три роки нема — кенотаф [МОДЕЛЬ]
+    else if (R - p.v_pokhodi >= 3) { p.pom = R; p.propav = true; p.prychyna = "propav"; Z.propav = p.id; const q = p.podruzhzhia && osoba(S, p.podruzhzhia); if (q) q.vdivets = R; } // три роки нема — кенотаф [МОДЕЛЬ]
   }
   // втікачі
   if (v("utikachi") === "pryiniaty") { const x = Math.min(M.utikachi_zyma10, d.zerno10); d.zerno10 -= x; Z.utikachi = { pryinialy: x }; zsuv(S, S.geroi, "Дагамунд", 1, R, "прийняв утікачів"); }
   if (v("utikachi") === "khlib") { const x = Math.min(5, d.zerno10); d.zerno10 -= x; Z.utikachi = { khlib: x }; }
-  if (v("utikachi") === "vidmovyty") { Z.utikachi = { vidmovyly: true }; zsuv(S, S.geroi, "Свануільда", -1, R, "відмовив утікачам"); }
+  if (v("utikachi") === "vidmovyty") { Z.utikachi = { vidmovyly: true }; if (S.geroi !== "Свануільда") zsuv(S, S.geroi, "Свануільда", -1, R, "відмовив утікачам"); }
   // шлюб
+  if (v("dochka") && v("dochka") !== "ni") {
+    const r = K.rishennia.find(x => x.id === "dochka"), p = osoba(S, r.osoba);
+    if (d.molodniak < 1 || d.vivci < 3 || (v("dochka") === "brid" && d.sriblo < 1)) { Z.ne_vyishlo.push("posah"); vybory.dochka = "ni"; }
+  }
   if (v("dochka") && v("dochka") !== "ni") {
     const r = K.rishennia.find(x => x.id === "dochka"), p = osoba(S, r.osoba);
     d.molodniak -= 1; d.vivci -= 3; if (v("dochka") === "brid") d.sriblo -= 1;
@@ -408,6 +429,7 @@ function zavershytyRik(S, vybory) {
     p.podruzhzhia = ch.id; ch.podruzhzhia = p.id;
     Z.shliub = { id: p.id, ch: ch.id, zvidky: "pryimak" };
   }
+  if (v("shliub") && !["zhdaty", "pryimak"].includes(v("shliub")) && (d.molodniak < M.vykup_molodniak || (v("shliub") === "kinetspil" && d.korovy < 2))) { Z.ne_vyishlo.push("vykup_molodoi"); vybory.shliub = "zhdaty"; }
   if (v("shliub") && !["zhdaty", "pryimak"].includes(v("shliub"))) {
     const r = K.rishennia.find(x => x.id === "shliub"), p = osoba(S, r.osoba);
     d.molodniak -= M.vykup_molodniak;
@@ -417,13 +439,15 @@ function zavershytyRik(S, vybory) {
     p.podruzhzhia = zh.id; zh.podruzhzhia = p.id;
     Z.shliub = { id: p.id, zh: zh.id, zvidky: v("shliub") };
   }
+  // молодняк дорослішає: телиця в корови [МОДЕЛЬ]
+  if (d.molodniak > 0 && d.korovy < 4) { d.molodniak -= M.telytsia_v_korovy; d.korovy += M.telytsia_v_korovy; Z.telytsia = true; }
   let mjaso10 = 0; // м'ясо з'їдають цього ж року — у яму не кладуть
   // сіно
   if (v("sino") === "biky") { const par = Math.floor(Math.min(d.molodniak, 4) / 2); d.molodniak -= par * 2; d.sriblo += par; Z.biky = par; }
-  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2), d.vivci); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } }
+  if (v("sino") === "zabii") { const x = Math.min(Math.ceil((odynytsi(d) - M.sino_odynyts) / 0.2 - 1e-9), Math.max(d.vivci - 2, 0)); if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; Z.zabii = x; } }
   // жертва
   if (v("zhertva") === "daty") { const x = Math.min(M.zhertva_chastka, d.vivci); d.vivci -= x; Z.zhertva = "dav"; }
-  if (v("zhertva") === "ne") { Z.zhertva = "ne"; zsuv(S, S.geroi, "Дагамунд", -1, R, "не дав частку на жертву"); }
+  if (v("zhertva") === "ne") { Z.zhertva = "ne"; if (zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "не дав частку на жертву"); }
   if (v("verші") === "plesty") { d["verші"] += 1; Z.verші = true; }
 
   // похорон — рішення ще знадобиться нижче, коли рахуємо смерті
@@ -447,8 +471,9 @@ function zavershytyRik(S, vybory) {
     };
     const sriblo = () => { const x = Math.min(d.sriblo, Math.ceil(def / 20)); if (x > 0) { d.sriblo -= x; d.zerno10 += x * 20; def -= x * 20; Z.yizha.push({ shcho: "sriblo", x, otr: x * 20, lyshylos: d.sriblo }); } };
     const rizaty = () => {
-      const syr = Math.min(Math.floor(d.syr / 4) * 4, Math.ceil(def / 5) * 4); // 4 сири : 2 міри (у голод — 1)
-      if (syr > 0) { const otr = (syr / 4) * (pohanyi ? 10 : 20); d.syr -= syr; d.zerno10 += otr; def -= otr; Z.yizha.push({ shcho: "syr", syr, otr }); }
+      const za4 = pohanyi ? 10 : 20; // 4 сири : 2 міри (у голод — 1)
+      const syr = Math.min(Math.floor(d.syr / 4) * 4, Math.ceil(def / za4) * 4);
+      if (syr > 0) { const otr = (syr / 4) * za4; d.syr -= syr; d.zerno10 += otr; def -= otr; Z.yizha.push({ shcho: "syr", syr, otr }); }
       const x = Math.min(Math.max(d.vivci - 2, 0), Math.ceil(Math.max(def, 0) / M.vivtsia_na_mjaso10));
       if (x > 0) { d.vivci -= x; mjaso10 += x * M.vivtsia_na_mjaso10; def -= x * M.vivtsia_na_mjaso10; Z.yizha.push({ shcho: "rizaty", x, otr: x * M.vivtsia_na_mjaso10 }); }
     };
@@ -474,7 +499,7 @@ function zavershytyRik(S, vybory) {
     if (pomerlo.vivci || pomerlo.molodniak) Z.zyma = pomerlo;
   }
   // сир: корови дають (prybutok.syr — обмін на сіль/зерно)
-  if (K.prybutok.syr && d.syr >= 4 && torg) { d.syr -= 4; d.sil += 1; Z.syr_na_sil = true; }
+  if (K.prybutok.syr && d.syr >= 4 && torg) { d.syr -= 4; d.sil += 1; Z.syr_na_sil = true; } // «сир — обмін на сіль» (hospodarstvo.py); 4 сири : міра солі [МОДЕЛЬ]
   d.syr += d.korovy; // кожна корова — головка сиру на рік понад з'їдене [МОДЕЛЬ]
 
   // здоров'я
@@ -519,7 +544,7 @@ function zavershytyRik(S, vybory) {
     const p = osoba(S, s.id);
     if (!p || p.pom) continue;
     p.pom = R; p.prychyna = s.prychyna;
-    Z.smerti.push({ id: p.id, prychyna: s.prychyna, blyzkyi: !!(p.u_dvori || p.grupa === "Родина Ансіли"), u_dvori: !!(p.u_dvori && !p.v_pokhodi), de: p.de });
+    Z.smerti.push({ id: p.id, prychyna: s.prychyna, blyzkyi: !!(p.u_dvori || p.grupa === "Родина Ансіли"), u_dvori: !!(p.u_dvori && !p.v_pokhodi), de: p.de, v_pokhodi: !!p.v_pokhodi });
     if (p.podruzhzhia) { const q = osoba(S, p.podruzhzhia); if (q) { q.vdivets = R; } }
   }
   // похорон за рішенням (вівця з двору)
@@ -527,14 +552,15 @@ function zavershytyRik(S, vybory) {
   if (pk && v("pokhoron")) {
     const p = osoba(S, pk.osoba);
     if (p.pom === R) {
-      if (v("pokhoron") !== "skromno" && d.vivci > 0) { d.vivci -= 1; }
-      Z.pokhoron = { id: p.id, obriad: v("pokhoron") };
-      if (v("pokhoron") === "spalyty") zsuv(S, S.geroi, "Свануільда", -1, R, "спалили, а в роді кладуть");
-      if (v("pokhoron") === "skromno") zsuv(S, S.geroi, "Дагамунд", -1, R, "поховали без напутньої вівці");
+      const vivtsia = v("pokhoron") !== "skromno" && d.vivci > 0;
+      if (vivtsia) d.vivci -= 1;
+      Z.pokhoron = { id: p.id, obriad: v("pokhoron"), vivtsia };
+      if (v("pokhoron") === "spalyty" && zhyve(S, "Свануільда") && S.geroi !== "Свануільда") zsuv(S, S.geroi, "Свануільда", -1, R, "спалили, а в роді кладуть");
+      if (v("pokhoron") === "skromno" && zhyve(S, "Дагамунд")) zsuv(S, S.geroi, "Дагамунд", -1, R, "поховали без напутньої вівці");
     }
   } else {
     const blyz = Z.smerti.find(s => s.u_dvori);
-    if (blyz) { if (d.vivci > 0) d.vivci -= 1; Z.pokhoron = { id: blyz.id, obriad: "poklasty" }; }
+    if (blyz) { const vivtsia = d.vivci > 0; if (vivtsia) d.vivci -= 1; Z.pokhoron = { id: blyz.id, obriad: "poklasty", vivtsia }; }
   }
   // стосунки (кидок)
   Z.stosunky = [];
@@ -542,7 +568,7 @@ function zavershytyRik(S, vybory) {
   // шлях
   Z.shlyakh = K.shlyakh;
   if (K.shlyakh === "udar") { if (d.sriblo > 0) { d.sriblo -= 1; Z.udar = "sriblo"; } else if (d.kury > 0) { d.kury -= 1; Z.udar = "kury"; } }
-  if (K.shlyakh === "slava") zsuv(S, S.geroi, "Дагамунд", 1, R, "громада кличе «по число»");
+  if (K.shlyakh === "slava" && zhyve(S, "Дагамунд") && S.geroi !== "Дагамунд") zsuv(S, S.geroi, "Дагамунд", 1, R, "громада кличе «по число»");
   // урожай нового року — у наступний звіз
   S.urozhai_istoriia.push(K.kat_novyi); if (S.urozhai_istoriia.length > 6) S.urozhai_istoriia.shift();
   S.kat = K.kat_novyi;
@@ -564,6 +590,7 @@ function zavershytyRik(S, vybory) {
 function uShliubi(S, p, R) { const q = p.podruzhzhia && osoba(S, p.podruzhzhia); return !!(q && zhyvyi(q, R)); }
 function zdorovia(S, id, dz) { const p = osoba(S, id); if (!p) return; p.zdorovia = Math.max(0, Math.min(10, (p.zdorovia ?? 7) + dz)); }
 function zsuv(S, a, b, z, R, chomu) {
+  if (!zhyve(S, a) || (osoba(S, b) && !zhyve(S, b))) return;
   let p = S.stosunky.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
   if (!p) { if (!osoba(S, b) && !S.bez_viku.some(x => x.imya === b)) return; p = { a, b, s: 0, chomu: "", koly: R }; S.stosunky.push(p); }
   p.s = Math.max(-3, Math.min(3, p.s + z)); p.chomu = chomu; p.koly = R;
@@ -593,12 +620,15 @@ function kandydaty(S, R) {
   for (const p of nashchadky(S, g.id)) dodaty(p, (p.batky || []).includes(g.id) ? "дитина" : "онук чи правнук");
   if (g.podruzhzhia) for (const p of nashchadky(S, g.podruzhzhia)) dodaty(p, "дитина жінки");
   if (!out.length) for (const p of S.lyudy) if (p.grupa === "Родина брата" && (p.batky || []).length) dodaty(p, "небіж");
-  return out;
+  const doma = out.filter(k => !osoba(S, k.id).zamizh);
+  const res = doma.length ? doma : out;
+  return res.sort((a, b) => vik(osoba(S, b.id), R) - vik(osoba(S, a.id), R)); // старші — першими
 }
 function obratySpadkoiemtsia(S, id) {
   const p = osoba(S, id);
   S.geroi = id; S.spadok = null;
   if (!p.u_dvori) { p.u_dvori = true; p.de = "село"; p.pryishov = S.rik; }
+  if (p.v_pokhodi) { delete p.v_pokhodi; p.pryishov = S.rik; } // спадкоємця відпускають додому [МОДЕЛЬ]
   S.roky[S.roky.length - 1].spadkoiemets = id;
 }
 
@@ -657,6 +687,7 @@ function mir(x10) { // десяті частки міри → «3 міри», «
   if (x10 % 10) return `${fmt1(x)} міри`;
   return `${x} ${forma(x, "міра", "міри", "мір")}`;
 }
+function mirZn(x10) { const t = mir(x10); return t.replace(/ міра$/, " міру"); } // «виміняв 1 міру», «за 21 міру»
 function forma(n, a, b, c) { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; }
 const vivts = n => forma(n, "вівця", "вівці", "овець");
 const denar = n => forma(n, "денарій", "денарії", "денаріїв");

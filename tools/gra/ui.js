@@ -36,7 +36,7 @@ function kydokHtml(K, Z) {
   const tysk = Object.entries(K.tysk).map(([k, v]) => `<li class="${v ? "tak" : ""}">${esc(k)}: <b>${v ? "так" : "ні"}</b></li>`).join("");
   const podii = K.podii.map(e => `<li>${esc(e.rik)}: ${esc(e.shcho)} <span class="pm">${esc(e.pevnist)}</span> — вість через «${esc(e.kanal)}»: <b>${e.vzhe ? "дійшла раніше" : e.doishla ? "дійшла" : "не дійшла"}</b></li>`).join("");
   const lyud = K.dvir.map(x => `<li>${esc((osoba(S, x.id) || {}).imya)}: ${esc(x.shcho)}</li>`).join("");
-  const svit = K.svit.map(x => `<li>${esc((osoba(S, x.id) || {}).imya)}: ${esc(x.shcho)}</li>`).join("");
+  const svit = K.svit.map(x => `<li>${esc((osoba(S, x.id) || {}).imya || x.id.replace("bv:", ""))}: ${esc(x.shcho)}</li>`).join("");
   const sm = K.smerti.map(x => `<li>${esc((osoba(S, x.id) || {}).imya)}</li>`).join("") || "<li>нікого</li>";
   const vyb_ = Z ? Object.entries(Z.vybory || {}).map(([k, v]) => { const r = K.rishennia.find(x => x.id === k); const o = r && r.varianty.find(x => x.id === v); return r ? `<li>${esc(r.pytannia)} → <b>${esc(o ? o.nazva : v)}</b></li>` : ""; }).join("") : "";
   return `<ul class="ks">

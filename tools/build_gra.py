@@ -54,7 +54,11 @@ def lyudy_start(rik_):
                     "de": DE.get(imya, GRUPA_DE.get(p.get("grupa"), "далеко")), "zdorovia": 7})
     bez = []
     for p in d.get("bez_viku", []):
-        bez.append({"imya": p["imya"], "hto": p.get("hto", ""), "grupa": p.get("grupa", "Інші"), "mertvyi": "†" in p.get("hto", "")})
+        im = p["imya"]
+        zh = im == "Гайдила" or re.match(r"(Жінка|Мати|Невістка|Дочка|Вдова|Удова|Невільна жінка|Мерилина жінка|Мерилина дочка|Гундісова жінка)", im)
+        ne_osoba = im == "Білолобий" or im.startswith(("Двоє", "Гревтунги"))  # кінь і гурти людей — не «живий світ» однієї людини
+        bez.append({"imya": im, "hto": p.get("hto", ""), "grupa": p.get("grupa", "Інші"), "mertvyi": "†" in p.get("hto", ""),
+                    "stat": "ж" if zh else "ч", "ne_osoba": ne_osoba})
     return out, bez
 
 
@@ -139,6 +143,8 @@ def build():
     for p in ly:
         if p["imya"] == "Гайна":
             p["vdivets"] = 382  # Ода † серп. 382 (state/stan.md)
+        if p["imya"] == "Сваніла":
+            p["zamizh"] = 381  # заміжня в Синюхиному Броді з лист. 381 (state/stan.md)
     for p in ly:  # хто їсть із двору героя (state/mayno.json → selo.dushi; stan.md)
         p["u_dvori"] = p["imya"] in ("Ансіла", "Свануільда", "Гайна")
     st = j("stosunky.json")

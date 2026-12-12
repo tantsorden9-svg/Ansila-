@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Рушій ядра господарства — сезонний ланцюг (план розвитку 12.12.2026, ZADACHI 0 п. 8а/8д).
+
+  python3 tools/yadro.py stan                                   — що в коморі, худоба, знос (з state/mayno.json)
+  python3 tools/yadro.py pora <осінь|зима|весна|літо> "<погода з аркуша року>" --rik N [--vid <місяць>] [--druha-pich] [--zapysaty]
+      --vid 10 — почати пору з жовтня (перехідний цикл 255: стан — кінець вересня 383, вересень уже прожито)
+  python3 tools/yadro.py perevir                                — дані читаються, поля на місці
+
+Дані: doslidzhennya/yadro/yadro-dani.json (норми, псування, знос — переважно [МОДЕЛЬ]);
+поточні числа — state/mayno.json → selo.komora, selo.hudoba, selo.rechi (сіль), znos.
+
+Правила (yadro-dani.json → pravyla_rushiia):
+- Рушій НЕ кидає кубиків: погоду сезону кидає аркуш року (tools/rik.py), рушій її лише застосовує.
+  Тому запуск без --zapysaty можна повторювати — це не перекидання. --zapysaty — один раз на пору
+  (повтор для тієї ж пори й року рушій відмовляє, щоб не списати пору двічі).
+- Рушій НЕ ухвалює рішень: коли запас іде в нуль, він друкує «тиск». Що робити — вирішує персонаж;
+  рішення (забій, обмін, рубка, лагодження) вписати в mayno.json і журнал, потім рахувати наступну пору.
+- Запас без числа ([?]) рушій не вигадує: друкує лише потребу й просить назвати число в циклі.
+- Підсумок пори — вхід наступної: з --zapysaty рушій пише залишки й бали зносу назад у mayno.json.
+"""
+import json, pathlib, re, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
+FM = ROOT / "state" / "mayno.json"
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
+PORA_ID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "літо": "lito"}
+MIS = {1: "січ.", 2: "лют.", 3: "бер.", 4: "квіт.", 5: "трав.", 6: "черв.", 7: "лип.", 8: "серп.", 9: "вер.", 10: "жовт.", 11: "лист.", 12: "груд."}
+
+# рядок selo.komora (назва) → id запасу в yadro-dani.json
+KOMORA_ID = {"зерно": "zerno", "насіння на сівбу": "nasinnia", "горох і боби": "horokh_boby", "ріпа": "ripa",
+             "квашена ріпа": "kvashene", "цибуля, часник": "tsybulia_chasnyk", "солонина": "solonyna",
+             "в'ялене й підкопчене м'ясо": "miaso_viazlene", "лій, топлене масло": "lii_maslo", "сир": "syr",
+             "риба в'ялена": "ryba_viazlena", "груші, терен сушені": "susheni_plody", "жолуді": "zholudi",
+             "мед": "med", "ячмінь на пиво": "yachmin_pyvo", "сіль": "sil", "сіно": "sino", "дрова": "drova"}
+
+# Ефекти погоди (yadro-dani.json → sezonnyi_lantsiuh.pory[].efekty), переведені в множники.
+# Ключ — слово з назви погоди в POHODA (tools/rik.py). Що не переведено в число — друкується як нагадування.
+EFEKTY = {
+    ("осінь", "дощова"): {"znos": {"dakh_stiny": 1.5}, "sino_lystopad": True,
+                         "tekst": ["псування зерна в ямі ×2 цієї осені (кидок псування — hospodarstvo.py)", "сіль не довезли до грудня — обмін на сіль відкладено"]},
+    ("осінь", "ранній мороз"): {"sino_lystopad": True, "drova_mis": {10: 1.5}, "tekst": ["ріпу не встигли викопати — ріпа ×0,7 (поповнення)"]},
+    ("осінь", "суха"): {"tekst": ["худоба на пасовищі до кінця листопада; є час на дах і піч"]},
+    ("зима", "люта"): {"drova": 1.3, "sino": 1.15, "znos": {"odyah": 1.3, "dakh_stiny": 1.5},
+                      "tekst": ["вовки біля загород — кидок втрати +", "риба з ополонки ×0,5", "дороги в Кінецьпіль нема"]},
+    ("зима", "м'яка"): {"drova": 0.85, "psuv": {"ripa": 1.5}, "tekst": ["кашель — кидок хвороби +5 %"]},
+    ("весна", "пізня"): {"sino_kviten": True, "drova_mis": {4: 1.5}, "tekst": ["заморозок по сходах — урожай літа: шанс «поганий» +"]},
+    ("весна", "велика вода"): {"znos": {"snasti": 2.0}, "tekst": ["город ×0,5 — пересівати", "риба на нересті рясна"]},
+    ("весна", "рання"): {"tekst": ["худоба на траві з квітня; отел легший"]},
+    ("літо", "суховій"): {"tekst": ["сінокіс ×0,7", "город ×0,5", "урожай: шанс «поганий» +"]},
+    ("літо", "град"): {"znos": {"dakh_stiny": 1.5}, "tekst": ["урожай: шанс «поганий» +"]},
+}
+
+
+def chyslo(s):
+    """Число з рядка mayno.json: «≈пів міри» → 0.5, «1/2 міри» → 0.5, «1 кадка» → 1, «6,5» → 6.5; нема числа → None."""
+    s = str(s)
+    d = re.match(r"\s*≈?\s*(\d+)\s*/\s*(\d+)\b", s)
+    if d and int(d.group(2)):
+        return int(d.group(1)) / int(d.group(2))
+    if re.match(r"\s*≈?\s*пів\b", s):
+        return 0.5
+    if re.match(r"\s*≈?\s*чверть\b", s):
+        return 0.25
+    for m in re.finditer(r"\d+(?:[.,]\d+)?", s):
+        t = m.group(0)
+        x = float(t.replace(",", "."))
+        if not (t.isdigit() and 300 <= x <= 2100):  # ціле 300–2100 — це рік («з літа 383»); дробове (вивід рушія «≈350,00») — кількість
+            return x
+    return None
+
+
+def misiatsi(v):
+    """Поле misiatsi з yadro-dani.json → множина місяців."""
+    if v in (None, "усі") or (isinstance(v, str) and v.startswith("усі")):
+        return set(range(1, 13))
+    if isinstance(v, list):
+        return set(v)
+    if isinstance(v, dict):
+        return {int(k) for k in v}
+    m = re.match(r"(\d+)\s*[–-]\s*(\d+)", str(v))
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        return set(range(a, b + 1)) if a <= b else set(range(a, 13)) | set(range(1, b + 1))
+    return set()
+
+
+def efekty(pora, pohoda):
+    for (p, slovo), e in EFEKTY.items():
+        if p == pora and slovo in pohoda:
+            return e
+    if pohoda not in ("звичайна", "звичайне"):
+        print(f"!!! Погода «{pohoda}» не впізнана для пори «{pora}» — рахую як звичайну. Скопіюй точно з аркуша (розділ 3б).")
+    return {}
+
+
+def load():
+    return json.loads(FY.read_text(encoding="utf-8")), json.loads(FM.read_text(encoding="utf-8"))
+
+
+def komora(m):
+    """{id: [число або None, назва рядка, примітка]} з selo.komora; сіль — з selo.rechi, якщо в коморі нема."""
+    s = m["selo"]
+    k = {}
+    for r in s.get("komora", []):
+        if r[0] in KOMORA_ID:
+            k[KOMORA_ID[r[0]]] = [chyslo(r[1]) if "[?]" not in str(r[1]) else None, r[0], r[2]]
+    if "sil" not in k:
+        r = next((r for r in s.get("rechi", []) if r[0] == "сіль"), None)
+        if r:
+            k["sil"] = [chyslo(r[1]), "сіль (selo.rechi)", r[2]]
+    return k
+
+
+def vrkh_ekv(m):
+    h = {r[0]: chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}
+    return h.get("корови", 0) + h.get("воли", 0) + 0.5 * h.get("молодняк ВРХ", 0) + 0.1 * h.get("вівці", 0) + 0.8 * h.get("коні", 0), h
+
+
+def dushi(m):
+    return m["selo"].get("dushi") or 3
+
+
+def vytrata(z, mis, m, ef, druha_pich):
+    """Скільки запасу z піде за місяць mis (без псування). None — витрата не щомісячна (рішення, свята, сівба)."""
+    v = z.get("vytrata", {})
+    t = v.get("typ")
+    if t == "na_dushu":
+        return dushi(m) * v.get("doroslyi_na_misiats", 0) if mis in misiatsi(v.get("misiatsi")) else 0.0
+    if t == "na_dvir" and "na_misiats" in v:
+        return v["na_misiats"] if mis in misiatsi(v.get("misiatsi", "усі")) else 0.0
+    if t == "na_holovu":  # сіно
+        stiil = set(v["misiatsi_stiilovi"]["bazovo"])
+        if ef.get("sino_lystopad"):
+            stiil.add(11)
+        if ef.get("sino_kviten"):
+            stiil.add(4)
+        if mis not in stiil:
+            return 0.0
+        e, _ = vrkh_ekv(m)
+        return e * v["kopytsi_na_vrkh_ekv_na_misiats"] * ef.get("sino", 1.0)
+    if t == "na_pich":  # дрова
+        x = v["na_misiats"][str(mis)] * ef.get("drova", 1.0) * ef.get("drova_mis", {}).get(mis, 1.0)
+        return x * (1 + 2 / 3) if druha_pich else x
+    if t == "skladena":  # сіль до столу; засолювання — рішенням, з potrebuie
+        return dushi(m) * v.get("stil_na_doroslyi_na_misiats", 0)
+    return None
+
+
+def psuvannia(z, mis, ef, dakh_teche):
+    p = z.get("psuvannia", {})
+    x = p.get("na_misiats", 0.0)
+    if isinstance(x, dict):  # {"10–12": 0.03, "1–3": 0.1}
+        x = next((v for k, v in x.items() if mis in misiatsi(k)), 0.0)
+    if "z_berezniu" in p and mis in (3, 4, 5, 6, 7, 8):
+        x = p["z_berezniu"]
+    x *= ef.get("psuv", {}).get(z["id"], 1.0)
+    if z["id"] == "sino" and dakh_teche:
+        x += 0.05
+    return x
+
+
+def znos_hrupy(m):
+    return {r[0]: r for r in m.get("znos", {}).get("hrupy", [])}
+
+
+def pora(args):
+    pora_, pohoda = args[0], args[1]
+    if pora_ not in PORY:
+        sys.exit(f"Пора — одна з: {', '.join(PORY)}")
+    druha = "--druha-pich" in args
+    if "--rik" not in args or args.index("--rik") + 1 >= len(args):
+        sys.exit("Потрібно --rik <рік> (як в аркуші, розділ 3б).")
+    misy = PORY[pora_]
+    if "--vid" in args:
+        v = int(args[args.index("--vid") + 1])
+        assert v in misy, f"--vid {v}: місяця нема в порі «{pora_}»"
+        misy = misy[misy.index(v):]
+    y, m = load()
+    ef = efekty(pora_, pohoda)
+    zap = {z["id"]: z for z in y["zapasy"]}
+    k = komora(m)
+    zn = znos_hrupy(m)
+    dakh = zn.get("dakh_stiny")
+    dakh_teche = bool(dakh and chyslo(dakh[1]) is not None and chyslo(dakh[1]) <= next(g["porih"] for g in y["znos"]["hrupy"] if g["id"] == "dakh_stiny"))
+    e, h = vrkh_ekv(m)
+    print(f"═══ Рушій ядра: {pora_} — погода «{pohoda}» (з аркуша року; рушій не кидає) ═══")
+    print(f"Душ: {dushi(m)}; поголів'я ≈{e:.1f} ВРХ-екв (корови {h.get('корови', 0):g}, воли {h.get('воли', 0):g}, молодняк {h.get('молодняк ВРХ', 0):g}, вівці {h.get('вівці', 0):g})"
+          + ("; ДРУГА ПІЧ (хата Гайни)" if druha else ""))
+    if ef.get("tekst"):
+        print("Наслідки погоди (не в числах — врахувати в розділі): " + "; ".join(ef["tekst"]))
+    print()
+    tysk, kinec = [], {}
+    for zid, z in zap.items():
+        ye, nazva, _ = k.get(zid, [None, z["nazva"], ""])
+        mis_v = [vytrata(z, mis, m, ef, druha) for mis in misy]
+        if all(v is None for v in mis_v):
+            continue
+        if all((v or 0) == 0 for v in mis_v) and z.get("psuvannia", {}).get("na_misiats", 0) == 0:
+            continue
+        rjad = []
+        x = ye
+        for mis, v in zip(misy, mis_v):
+            v = v or 0.0
+            if x is None:
+                rjad.append(f"{MIS[mis]} −{v:.2f}")
+                continue
+            ps = x * psuvannia(z, mis, ef, dakh_teche) if x > 0 else 0
+            x2 = x - v - ps
+            rjad.append(f"{MIS[mis]} −{v:.2f}" + (f" псув. −{ps:.2f}" if ps >= 0.005 else "") + f" → {x2:.2f}")
+            if x2 < 0 <= x:
+                tysk.append(f"{z['nazva']}: СКІНЧИТЬСЯ в {MIS[mis]} (бракує ≈{-x2:.2f} {z['odynytsia']})")
+            x = x2
+        kinec[zid] = x
+        poch = "[?] — назвати в циклі" if ye is None else f"{ye:g}"
+        print(f"- {z['nazva']} ({z['odynytsia']}): на початок {poch}; " + "; ".join(rjad))
+    # сіно: скільки голів зайві (осінь)
+    if pora_ == "осінь":
+        sz = zap["sino"]
+        stiil = list(sz["vytrata"]["misiatsi_stiilovi"]["bazovo"]) + ([11] if ef.get("sino_lystopad") else [])
+        potreba = e * sz["vytrata"]["kopytsi_na_vrkh_ekv_na_misiats"] * len(stiil)
+        ye = k.get("sino", [None])[0]
+        print(f"\nСіно на зиму: потреба ≈{potreba:.0f} копиць ({len(stiil)} міс. стійла × {e:.1f} ВРХ-екв × 0,8); +квітень за пізньої весни ≈{e * 0.8:.0f}")
+        if ye is None:
+            tysk.append("сіно: числа нема [?] — назвати, скільки накошено (ZADACHI 0, цикл 255), тоді рушій скаже, скільки голів зайві")
+        elif ye < potreba:
+            zaivi = (potreba - ye) / (0.8 * len(stiil))
+            tysk.append(f"сіно: бракує ≈{potreba - ye:.0f} копиць → ≈{zaivi:.1f} ВРХ-екв зайві (кого різати чи міняти — рішення Ансіли)")
+        # сіль: стіл до кінця серпня + засолювання
+        sil = k.get("sil", [None])[0]
+        do_serpnia = (12 - misy[0] + 8) % 12 + 1  # місяців від першого місяця пори до кінця серпня включно
+        st = dushi(m) * zap["sil"]["vytrata"]["stil_na_doroslyi_na_misiats"] * do_serpnia
+        if sil is not None:
+            vilno = sil - st
+            print(f"Сіль: є {sil:g} міри; стіл {dushi(m)} душ до кінця серпня ({do_serpnia} міс.) ≈{st:.2f}; на засолювання лишається ≈{max(vilno, 0):.2f} (кадка солонини бере 0,1, квашене 0,02)")
+            if vilno < 0.1:
+                tysk.append("сіль: на кадку солонини не вистачить — міняти сир чи вівцю на сіль, або м'ясо в дим (в'ялене)")
+    # знос
+    print("\nЗнос за пору (бали 0–10; поріг — «треба лагодити»):")
+    pid = PORA_ID[pora_]
+    nove_zn = {}
+    for g in y["znos"]["hrupy"]:
+        r = zn.get(g["id"])
+        b = chyslo(r[1]) if r else None
+        spad = g["spad_na_sezon"][pid] * ef.get("znos", {}).get(g["id"], 1.0) * len(misy) / 3
+        if b is None:
+            print(f"- {g['nazva']}: бали [?] (спад за пору −{spad:.2f})")
+            continue
+        b2 = round(b - spad, 2)
+        nove_zn[g["id"]] = b2
+        mark = ""
+        if b2 <= g["porih"]:
+            mark = f"  ← ТРЕБА ЛАГОДИТИ: {g['chym_chynyat']['robota']} ({g['chym_chynyat']['material']}); не лагодити — {g['yakshcho_ne_chynyty']}"
+            tysk.append(f"знос «{g['nazva']}»: {b2:g} ≤ {g['porih']}")
+        print(f"- {g['nazva']}: {b:g} → {b2:g}{mark}")
+    print("\n── Тиск (рішення — за персонажем; рушій не вирішує) ──")
+    print("\n".join("! " + t for t in tysk) if tysk else "нема")
+    pz = next(p for p in y["sezonnyi_lantsiuh"]["pory"] if p["pora"] == pora_)
+    print("Рішення пори: " + "; ".join(pz["rishennia_personazha"]))
+    print("Вихід пори (вхід наступної): " + "; ".join(pz["vykhid"]))
+    if "--zapysaty" in args:
+        zapys(m, kinec, nove_zn, pora_, args)
+    else:
+        print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")
+
+
+MITKA = re.compile(r"^рахунок рушія на кінець пори «[^»]+» \S+ \[МОДЕЛЬ\]; запис до рушія: ")
+
+
+def zapys(m, kinec, nove_zn, pora_, args):
+    rik = re.sub(r"\s+", "", args[args.index("--rik") + 1])
+    rik = re.sub(r"^(\d{3})/\d?(\d{2})$", r"\1/\2", rik)  # «383/384» і «383/84» — той самий рік
+    s = m["selo"]
+    znak = f"«{pora_}» {rik}"
+    zn = m.setdefault("znos", {})
+    zapysani = zn.setdefault("zapysani_pory", [zn["ostannia_pora"]] if zn.get("ostannia_pora") else [])
+    if znak in zapysani:
+        sys.exit(f"!!! Пору {znak} уже записано — повтор списав би її двічі. Нічого не змінено. (Записані: {', '.join(zapysani)})")
+    if zapysani:
+        poryadok = list(PORY)
+        ochikuvana = poryadok[(poryadok.index(zapysani[-1].split("»")[0].strip("«")) + 1) % 4]
+        if pora_ != ochikuvana:
+            print(f"!!! Увага: остання записана пора — {zapysani[-1]}, наступною мала б бути «{ochikuvana}», а пишеш {znak}. Перевір, чи не пропущено пору.")
+
+    def napysaty(r, x, odyn):
+        if MITKA.match(r[2]):
+            stare = MITKA.sub("", r[2])
+        else:  # перший запис рушія — зберегти й колишню кількість, і примітку
+            stare = f"{r[1]} — {r[2]}"
+        r[1] = f"≈{max(x, 0):.2f} {odyn}".replace(".", ",")
+        r[2] = f"рахунок рушія на кінець пори {znak} [МОДЕЛЬ]; запис до рушія: " + stare
+
+    y = json.loads(FY.read_text(encoding="utf-8"))
+    odyn = {z["id"]: z["odynytsia"] for z in y["zapasy"]}
+    for r in s.get("komora", []):
+        zid = KOMORA_ID.get(r[0])
+        if zid in kinec and kinec[zid] is not None:
+            napysaty(r, kinec[zid], odyn[zid])
+    if "sil" in kinec and kinec["sil"] is not None and not any(KOMORA_ID.get(r[0]) == "sil" for r in s.get("komora", [])):
+        for r in s.get("rechi", []):
+            if r[0] == "сіль":
+                napysaty(r, kinec["sil"], "міри")
+    for r in m.get("znos", {}).get("hrupy", []):
+        if r[0] in nove_zn:
+            r[1] = f"{nove_zn[r[0]]:g}".replace(".", ",")
+    zn["ostannia_pora"] = znak
+    zapysani.append(znak)
+    FM.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"\nЗаписано в state/mayno.json: залишки комори й бали зносу на кінець пори {znak} (позначено [МОДЕЛЬ] — рахунок рушія).")
+
+
+def stan():
+    y, m = load()
+    k = komora(m)
+    e, _ = vrkh_ekv(m)
+    print(f"Комора (state/mayno.json → selo.komora; [?] — числа нема): душ {dushi(m)}, ≈{e:.1f} ВРХ-екв")
+    for zid, (x, nazva, prym) in k.items():
+        print(f"- {nazva}: {'[?]' if x is None else f'{x:g}'} — {prym[:90]}")
+    print("Знос (бали 0–10):")
+    for r in m.get("znos", {}).get("hrupy", []):
+        print(f"- {r[0]}: {r[1]} — {r[2][:90]}")
+    for r in m.get("znos", {}).get("poshtuchno", []):
+        print(f"- поштучно: {r[0]} — {r[1]}")
+
+
+def perevir():
+    y, m = load()
+    ids = {z["id"] for z in y["zapasy"]}
+    assert set(KOMORA_ID.values()) <= ids, set(KOMORA_ID.values()) - ids
+    assert "komora" in m["selo"], "нема selo.komora"
+    assert "znos" in m and "hrupy" in m["znos"], "нема znos.hrupy"
+    gids = {g["id"] for g in y["znos"]["hrupy"]}
+    for r in m["znos"]["hrupy"]:
+        assert r[0] in gids, f"знос: невідома група {r[0]}"
+    for r in m["selo"]["komora"]:
+        assert r[0] == "_пояснення" or r[0] in KOMORA_ID or r[0] in ("гриби сушені", "горіхи ліщини", "кізяк, солома на паливо"), f"комора: рядок без id — {r[0]}"
+    print("yadro: гаразд")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] not in ("stan", "pora", "perevir") or (a[0] == "pora" and len(a) < 3):
+        print(__doc__); sys.exit(2)
+    {"stan": lambda: stan(), "perevir": lambda: perevir(), "pora": lambda: pora(a[1:])}[a[0]]()

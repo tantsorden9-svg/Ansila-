@@ -281,9 +281,14 @@ def hosp_page():
         if a.get(k): o.append(f"<p><b>{nazva}:</b> {e(a[k])}</p>")
     o.append(f"<h3>Двір у селі <span class=\"age\">{e(nd.get('selo',''))}</span></h3>")
     if s.get("de"): o.append(f"<p>{e(s['de'])}</p>")
-    for k, nazva in (("lyudy", "Люди"), ("zerno", "Зерно"), ("hudoba", "Худоба"), ("rechi", "Речі й срібло"),
+    for k, nazva in (("lyudy", "Люди"), ("zerno", "Зерно"), ("komora", "Комора — запаси на зиму"), ("hudoba", "Худоба"), ("rechi", "Речі й срібло"),
                      ("budivli", "Будівлі"), ("zemlya", "Земля"), ("borhy", "Борги")):
         if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
+    zn = d.get("znos")
+    if zn:
+        NZ = {"dakh_stiny": "дах і стіни", "pich": "піч і долівка", "instrument": "інструмент", "odyah": "одяг і взуття", "posud": "посуд і кадки", "snasti": "снасті"}
+        o.append("<h4>Знос (бали 0–10; на порозі — лагодити)</h4>" + tab([[NZ.get(r[0], r[0]), r[1], r[2]] for r in zn.get("hrupy", [])], ("Група", "Бали", "Стан")))
+        if zn.get("poshtuchno"): o.append(tab(zn["poshtuchno"], ("Важлива річ", "Стан")))
     dh = d.get("dvir_hayny")
     if dh:
         o.append(f"<h3>Двір Гайни</h3><p>{e(dh.get('de',''))}</p>" + tab(dh.get("maino", [])))

@@ -23,7 +23,7 @@ PORA = {12: "Зима", 1: "Зима", 2: "Зима", 3: "Весна", 4: "Ве�
 KROK = {  # обсяг — state/format.md (калібрований на циклах 1–217 з архіву: тиждень ≈600–800, місяць ≈1000–1200)
     "tyzhden": ("тиждень", "600–800 слів"),
     "misiats": ("місяць", "1000–1200 слів"),
-    "rik": ("рік (жовтень–вересень)", "1800–2200 слів"),
+    "rik": ("рік (вересень–серпень; цикл 255 — жовт. 383 — серп. 384)", "1800–2200 слів"),
 }
 
 
@@ -41,7 +41,13 @@ def misiatsi(rik, krok, arg):
         a, _, b = arg.partition("-")
         a, b = int(a), int(b or a)
         return list(range(a, b + 1)) if a <= b else list(range(a, 13)) + list(range(1, b + 1))
-    return [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9] if krok == "rik" else []
+    if krok != "rik":
+        return []
+    if rik <= 383:  # старі цикли — жовтень–вересень
+        return [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    if rik == 384:  # перехідний цикл 255 — жовт. 383 — серп. 384
+        return [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8]
+    return [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8]  # з 256 — вересень–серпень (pravyla.md §0)
 
 
 def main():
@@ -70,7 +76,7 @@ def main():
 
     hdr(f"3. Кидок року {rik} (journal/kydky.md — дослівно; не перекидати)")
     kd = (ROOT / "journal" / "kydky.md").read_text(encoding="utf-8") if (ROOT / "journal" / "kydky.md").exists() else ""
-    m = list(re.finditer(rf"════ АРКУШ РОКУ: жовтень {rik - 1} — вересень {rik} ════", kd))
+    m = list(re.finditer(rf"════ АРКУШ РОКУ: (?:жовтень|вересень) {rik - 1} — (?:вересень|серпень) {rik} ════", kd))
     if not m:
         print(f"НЕМА — спершу: python3 tools/rik.py {rik} <урожай {rik - 1}>")
     else:
@@ -91,6 +97,13 @@ def main():
         if re.match(r"срібло|сир|сіно|сіль", r[0]):
             print(f"  {r[0]}: {r[1]}")
     print(f"  город: {next((r[1] + ' — ' + r[2] for r in s.get('zemlya', []) if r[0] == 'город'), 'НЕМА')}")
+    print("  комора (selo.komora; [?] — назвати в циклі; рахує tools/yadro.py):")
+    for r in s.get("komora", []):
+        if not r[0].startswith("_"):
+            print(f"    {r[0]}: {r[1]}")
+    zn = md.get("znos", {})
+    if zn:
+        print("  знос (бали 0–10; поріг — лагодити): " + "; ".join(f"{r[0]} {r[1]}" for r in zn.get("hrupy", [])))
     a = md.get("ansila", {})
     print(f"  тіло героя: {a.get('tilo', 'НЕМА')}")
 

@@ -8,7 +8,7 @@
   крок і обсяг (state/format.md) · де ми (state/stan.md) · віки (check.py) · кидок року (journal/kydky.md) ·
   хто в дворі й що є (state/mayno.json, коротко) · їжа по порах (state/pobut.md §1) · природа по місяцях (state/pryroda.md) ·
   коло року віри (state/vira.md §5) · світ цього року (state/khronika.json) · цілі людей (state/tsili.md) ·
-  стосунки (state/stosunky.json) · відкриті лінії (state/stan.md) · заборони (CLAUDE.md «Відомі уточнення», lyudy.json).
+  стосунки (state/stosunky.json) · відкриті лінії (state/stan.md) · заборони (state/utochnennia.md, lyudy.json).
 Якщо якогось джерела нема — листок так і пише «НЕМА», а не мовчить.
 """
 import json, pathlib, re, sys
@@ -144,7 +144,7 @@ def main():
         for l in sy.split("## 0. ДВІР ЗАРАЗ", 1)[1].split("\n## ", 1)[0].splitlines():
             if l.startswith("| 3") or l.startswith("| 4"):
                 print("   " + l[:260])
-    print("  данина reiksу — один збір восени, по звозу (з 383; CLAUDE.md «Відомі уточнення»)")
+    print("  данина reiksу — один збір восени, по звозу (з 383; state/utochnennia.md)")
 
     hdr("9. Цілі людей (state/tsili.md) — 2–3 мають зрушити")
     ts = tekst("tsili.md") or ""
@@ -165,7 +165,7 @@ def main():
         print(st.split("## Активні відкриті лінії", 1)[1].strip())
 
     hdr("12. Заборони й те, що легко зламати")
-    cl = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    cl = (ROOT / "state" / "utochnennia.md").read_text(encoding="utf-8")
     if "## Відомі уточнення" in cl:
         for l in cl.split("## Відомі уточнення", 1)[1].splitlines():
             if l.startswith("- "):

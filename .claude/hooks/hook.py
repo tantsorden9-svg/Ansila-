@@ -132,12 +132,13 @@ def post(d):
             return
         # Заборонене слово, нема дати, помилка — блок. Згадка померлого — лише нагадування:
         # проза часто законно згадує мертвих, і блок на кожен Edit став би шумом.
-        tverde = [l for l in out.splitlines() if "заборонене слово" in l or "рядка дати" in l or "не вдалося" in l]
+        tverde = [l for l in out.splitlines() if "заборонене слово" in l or "рядка дати" in l or "не вдалося" in l
+                  or ": будова: " in l]  # будова року з 255 (state/format.md §5) — теж блок
         if tverde or r.returncode == 2:
             vyvid({"decision": "block", "reason": f"ХУК лінту розділу {rel}:\n{out}\nВиправ."})
         else:
             vyvid({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
-                   f"ХУК лінту розділу {rel} — згадки померлих, перевір, що вони саме як про мертвих:\n{out}"}})
+                   f"ХУК лінту розділу {rel} — нагадування (згадки померлих, обсяг старих розділів), перевір:\n{out}"}})
     elif rel == "state/lyudy.json":
         try:
             perevir_lyudy(p)

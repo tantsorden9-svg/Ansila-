@@ -117,11 +117,74 @@ OBSIAH = {"tyzhden": (600, 800), "misiats": (1000, 1200), "rik": (1800, 2200)}  
 BUDOVA = ["## 1. Стан", "## 2. Дія", "## 3. Наслідки", "## 4. Науковий коментар"]
 
 
+PORY_RE = re.compile(r"^## (Осінь|Зима|Весна|Літо)\b.*$", re.M)
+KINETS_RE = re.compile(r"^## (Наслідки року|Науковий коментар)\s*$", re.M)
+PORIADOK = ["Осінь", "Зима", "Весна", "Літо"]
+
+
+def budova_roku(path, t):
+    """state/format.md §2, §5: розділ з 255 — пори по порядку, у кожній «**Стан.**», ≥2 сцени, «**Підсумок пори.**»;
+    рік дописано — усі 4 пори, потім «## Наслідки року» і «## Науковий коментар», без «Далі»;
+    недописано — останнім рядком (перед підваллям «Де це сьогодні») «*Далі — …*». Розділ-вузол — ≥1 «### ✦».
+    Кожне повідомлення починається з «будова:» — хук лінту блокує їх. Обсягу не міряє."""
+    bad = 0
+
+    def zle(msg):
+        nonlocal bad
+        print(f"{path}: будова: {msg}")
+        bad += 1
+
+    proza = t.split("\n---\n**Де це сьогодні**")[0]
+    rya = next((l for l in proza.splitlines() if l.startswith("*") and not l.startswith("* ")), "")
+    pory = list(PORY_RE.finditer(proza))
+    if not pory:
+        if "(вузол)" in rya:
+            if not re.search(r"^### ✦", proza, re.M):
+                zle("розділ-вузол без сцени «### ✦» (format.md §1)")
+            return bad
+        zle("нема жодної пори «## Осінь|Зима|Весна|Літо …» (format.md §2)")
+        return bad
+    nazvy = [p.group(1) for p in pory]
+    if nazvy != PORIADOK[PORIADOK.index(nazvy[0]):][:len(nazvy)]:
+        zle(f"пори не по порядку або повторюються: {', '.join(nazvy)} (format.md §1)")
+    kinets_m = KINETS_RE.search(proza, pory[0].end())
+    for i, p in enumerate(pory):
+        mezha = pory[i + 1].start() if i + 1 < len(pory) else len(proza)
+        k = KINETS_RE.search(proza, p.end(), mezha)
+        chast = proza[p.end():k.start() if k else mezha]
+        if k and i + 1 < len(pory):
+            zle(f"«{k.group(0)[3:]}» стоїть посеред року — перед «{pory[i + 1].group(0)[3:]}»")
+        nazva = p.group(0)[3:].strip()
+        if "**Стан.**" not in chast:
+            zle(f"«{nazva}» — нема «**Стан.**»")
+        if len(re.findall(r"^### ", chast, re.M)) < 2:
+            zle(f"«{nazva}» — менше 2 сцен «###» (pravyla.md §0)")
+        if "**Підсумок пори.**" not in chast:
+            zle(f"«{nazva}» — нема «**Підсумок пори.**»")
+    ostannii = proza.rstrip().splitlines()[-1].strip()
+    dali = re.match(r"^\*Далі — .+\*$", ostannii)
+    dopysano = nazvy[-1] == "Літо" and len(nazvy) == len(PORIADOK[PORIADOK.index(nazvy[0]):])
+    if dopysano:
+        for h in ("## Наслідки року", "## Науковий коментар"):
+            if not re.search(rf"^{h}\s*$", proza[pory[-1].end():], re.M):
+                zle(f"рік дописано до літа, а після нього нема «{h}»")
+        if dali:
+            zle("рік дописано, а в кінці ще «*Далі — …*»")
+    else:
+        if not dali:
+            zle("рік не дописано (нема всіх пір до «## Літо») — останнім рядком має стояти «*Далі — <пора>.*»")
+        if kinets_m:
+            zle(f"рік не дописано, а вже є «{kinets_m.group(0)[3:]}»")
+    return bad
+
+
 def obsiah_i_budova(path, t):
-    """state/format.md §5: обсяг за кроком (з рядка дати) і будова — для розділів від 252."""
+    """state/format.md §5: обсяг за кроком (з рядка дати) і будова — для розділів 252–254; з 255 — budova_roku."""
     m = re.match(r"(\d+)", pathlib.Path(path).name)
     if not m or int(m.group(1)) < 252:
         return 0
+    if int(m.group(1)) >= 255:
+        return budova_roku(path, t)
     budova = BUDOVA if int(m.group(1)) >= 253 else []  # 252 — перехідний (з «Що тисне» й «Пам'яттю стану»)
     rya = next((l for l in t.splitlines() if l.startswith("*") and not l.startswith("* ")), "")
     krok = "tyzhden" if "тиждень" in rya.lower() else "misiats" if re.search(r"місяць|\bкрок: місяць", rya.lower()) else "rik"

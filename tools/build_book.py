@@ -4,7 +4,7 @@
   python3 tools/build_book.py
 """
 import html, json, pathlib, re, sys
-from inventar import rechi_page, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
+from inventar import rechi_page, derevo_html, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
 from poznachky import ochystyty, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -432,7 +432,18 @@ def rechi_html():
         return ""
     y = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
     return rechi_page(json.loads(f.read_text(encoding="utf-8")),
-                      json.loads(y.read_text(encoding="utf-8")) if y.exists() else None)
+                      json.loads(y.read_text(encoding="utf-8")) if y.exists() else None, derevo_okremo=True)
+
+
+def rodovid_storinka():
+    """«Родове дерево» — окрема сторінка #rodovid (14.12.2026, на прохання читача): дерево з tools/rodovid_page.py
+    і та сама шторка-картка #lyst, що й на сторінці двору."""
+    f = ROOT / "state" / "mayno.json"
+    if not f.exists() or not (ROOT / "state" / "rodovid.json").exists():
+        return ""
+    t = derevo_html(json.loads(f.read_text(encoding="utf-8")))
+    t = re.sub(r"^<h3>Родове дерево</h3>", "", t)
+    return t + '<p class="maplink"><a href="#dvir">← Двір і господарство</a></p>' + LYST
 
 
 def build():
@@ -470,6 +481,7 @@ def build():
                 .replace("__MAP__", json.dumps(ochystyty(map_page()), ensure_ascii=False))
                 .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
                 .replace("__HOSP__", json.dumps(ochystyty(hosp_page()), ensure_ascii=False))
+                .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
                 .replace("__DVIR_SUB__", json.dumps(ochystyty(dvir_sub()), ensure_ascii=False))
                 .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
@@ -626,6 +638,7 @@ const CH = __DATA__;
 const MAP = __MAP__;
 const PEOPLE = __PEOPLE__;
 const HOSP = __HOSP__;
+const ROD = __ROD__;
 const DVIR_SUB = __DVIR_SUB__;
 const app = document.getElementById("app");
 const store = {
@@ -661,6 +674,7 @@ function toc(){
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
   if(HOSP) h += `<p class="maplink"><a href="#dvir">Двір і господарство: що є, як живе, що було →</a></p>`;
+  if(ROD) h += `<p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору →</a></p>`;
   app.innerHTML = h;
 }
 
@@ -693,7 +707,13 @@ function dvir(){
   window.scrollTo(0,0);
 }
 
+function rodovid(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Родове дерево</h2><p class="sub">Рід Ансіли від його батьків до онуків і люди двору: імена, роки, від чого померли</p></header><article>${ROD}</article>`;
+  window.scrollTo(0,0);
+}
+
 function route(){
+  if(location.hash === "#rodovid") return ROD ? rodovid() : dvir();
   if(["#dvir","#hosp","#rechi"].includes(location.hash)) return dvir();  // старі посилання #hosp і #rechi ведуть сюди
   if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#mapa") return mapa();

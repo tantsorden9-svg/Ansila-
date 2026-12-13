@@ -608,7 +608,22 @@ def lyudy_dvoru(s):
 
 
 # ---------------------------------------------------------------- сторінка
-def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
+MISN = ["", "січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд."]
+
+
+def derevo_html(d):
+    """Родове дерево на дату останньої записаної пори (tools/rodovid_page.py)."""
+    import rodovid_page
+    dp = data_pory(d) or (386, 2)
+    return rodovid_page.rodovid_html(dp[0], dp[1], f"кінець {MISN[dp[1]]} {dp[0]}")
+
+
+LYST = ('<div id="lyst" class="lyst" hidden><div class="lyst-in"><button class="zakr" aria-label="Закрити">×</button>'
+        '<svg class="ik big"><use href=""/></svg><h4></h4><p class="lq"></p><p class="lz"></p></div></div>')
+
+
+def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
+    """derevo_okremo=True (книга): родове дерево — на своїй сторінці #rodovid, тут лише перехід до нього."""
     hid = d.get("geroi", "ansila")
     a = d.get(hid) or d.get("ansila", {})
     ans, s = d.get("ansila", {}), d.get("selo", {})
@@ -660,13 +675,14 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
         o.append('<h3>Ще при собі</h3><div class="sitka">' + "".join(kl(*r) for r in reshta) + "</div>")
     if a.get("vdoma"):
         o.append('<h3>Його снасті й речі вдома</h3><div class="sitka">' + "".join(kl(*r) for r in a["vdoma"]) + "</div>")
-    # --- родове дерево (люди двору — у ньому); без даних — старий список
-    try:
-        import rodovid_page
-        dp = data_pory(d) or (386, 2)
-        MISN = ["", "січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд."]
-        o.append(rodovid_page.rodovid_html(dp[0], dp[1], f"кінець {MISN[dp[1]]} {dp[0]}"))
-    except FileNotFoundError:
+    # --- родове дерево (люди двору — у ньому); у книзі — окрема сторінка #rodovid (14.12.2026); без даних — старий список
+    if derevo_okremo and (pathlib.Path(__file__).resolve().parent.parent / "state" / "rodovid.json").exists():
+        o.append('<h3>Родове дерево</h3><p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору — '
+                 'імена, роки, від чого померли →</a></p>')
+    else:
+     try:
+        o.append(derevo_html(d))
+     except FileNotFoundError:
         o.append(lyudy_dvoru(s))
     # --- речі попереднього оповідача: куди пішли
     if hid != "ansila" and ans:
@@ -770,9 +786,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
              'торкни будь-що — звідки воно й що з ним. Числа міняються після кожного розділу.</p>')
     sprite = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
               + "".join(f'<symbol id="i-{k}" viewBox="0 0 32 32">{OBVID}{v}</g></symbol>' for k, v in I.items()) + "</svg>")
-    lyst = ('<div id="lyst" class="lyst" hidden><div class="lyst-in"><button class="zakr" aria-label="Закрити">×</button>'
-            '<svg class="ik big"><use href=""/></svg><h4></h4><p class="lq"></p><p class="lz"></p></div></div>')
-    return sprite + "".join(o) + lyst
+    return sprite + "".join(o) + LYST
 
 
 CSS = r"""__ROD__

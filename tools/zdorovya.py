@@ -15,7 +15,7 @@
         аркуш року (tools/rik.py N — вересень N−1 … серпень N) дав «ПОМИРАЄ»: причина — з ліній ознак людини;
         місяць — так, щоб ознака була в тексті раніше. M — перший місяць, який ще не написаний (за замовчуванням вересень).
   Пора: --rik — рік, коли пора почалась: осінь 386 → 386, зима 386/87 → 386, весна 387 → 387, літо 387 → 387.
-  python3 tools/zdorovya.py perevir                            — дані читаються, імена є в lyudy.json
+  python3 tools/zdorovya.py perevir [--dopysaty]                — дані читаються, імена є в lyudy.json, усе «назавжди» є в hto (--dopysaty повертає згублене)
 
 Рік кидка в rik.py (tools/rik.py §9б) робить річну частину: зміна міцності (кволий може зміцніти,
 хронічна лінія — загоїтись), пошесть у селі на рік. Без --proba кожен запуск — кидок: пишеться в
@@ -92,6 +92,38 @@ def save(z):
 def lyudy():
     d = json.loads(FL.read_text(encoding="utf-8"))
     return {p["imya"]: p for p in d["lyudy"]}
+
+
+def zakripyty(h, tekst):
+    """Назавжди: заборона, хронічне, зміна міцності, тяжкі пологи, безплідність, смерть — те, що не можна загубити.
+    Іде в h["nazavzhdy"] і (через zapysaty_v_lyudy) у hto людини в lyudy.json — з чого збираються розділи, родовід, сторінки
+    (вказівка Дена 14.12.2026: «таку заборону можна пропустити — і симуляції кінець»)."""
+    if tekst not in h.setdefault("nazavzhdy", []):
+        h["nazavzhdy"].append(tekst)
+
+
+def zapysaty_v_lyudy(z):
+    """Дописує в state/lyudy.json → hto кожен запис nazavzhdy, якого там ще нема. Повертає список дописаного."""
+    d = json.loads(FL.read_text(encoding="utf-8"))
+    vsi = {p["imya"]: p for p in d["lyudy"] + d.get("bez_viku", [])}
+    dopysano = []
+    for imya, h in z["lyudy"].items():
+        p = vsi.get(imya)
+        if not p:
+            continue
+        for t in h.get("nazavzhdy", []):
+            if t not in p.get("hto", ""):
+                p["hto"] = (p.get("hto", "").rstrip("; ") + "; " + t).lstrip("; ")
+                dopysano.append(f"{imya}: {t}")
+    if dopysano:
+        FL.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return dopysano
+
+
+def zberehty(z):
+    save(z)
+    for r in zapysaty_v_lyudy(z):
+        print(f"→ у lyudy.json (hto): {r}")
 
 
 def nar_mis(imya, z, ly):
@@ -184,6 +216,7 @@ def dodaty_oznaku(h, k, koly, shcho, liniia, vazhkist, zvidky):
     if (len(za_rik) >= 2 or len(za_try) >= 3) and not l.get("khronichna") and liniia not in ("рана", "вагітність"):
         chomu = "дві ознаки за рік" if len(za_rik) >= 2 else "три ознаки за три роки"
         l["khronichna"] = True; l["vid"] = koly; l["chomu"] = chomu
+        zakripyty(h, f"{liniia} — хронічне ({koly})")
         return f" → лінія стала ХРОНІЧНОЮ ({chomu})"
     return ""
 
@@ -223,11 +256,15 @@ def pora(args):
                     and o["liniia"] not in ("рана", "вагітність") and not o.get("sezonna"):
                 lik = o.get("likuvannia")
                 p = {"так": 0.10, "ні": 0.45}.get(lik, 0.25)
-                hr = R.random() < p
                 o["rozihrano"] = True
+                if o["liniia"] in khronichni(h):  # лінія вже хронічна — другий запис не потрібен
+                    ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'не записано'}): лінія вже хронічна")
+                    continue
+                hr = R.random() < p
                 if hr:
                     l = h.setdefault("linii", {}).setdefault(o["liniia"], {})
                     l.update({"khronichna": True, "vid": o["koly"], "chomu": f"тяжко ({o['koly']}), лікували: {lik or 'не записано'}"})
+                    zakripyty(h, f"{o['liniia']} — хронічне ({o['koly']}, після тяжкої хвороби, {'не лікували' if lik == 'ні' else 'лікували' if lik == 'так' else 'лікування не записано'})")
                 ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'НЕ ЗАПИСАНО — рахую як невідомо'}): "
                               + ("лінія стала ХРОНІЧНОЮ" if hr else "минулося без сліду"))
         # 1. ознаки пори
@@ -250,6 +287,7 @@ def pora(args):
                     stara = h["mitsnist"]; h["mitsnist"] = MITSNIST[MITSNIST.index(stara) - 1]
                     h.setdefault("mitsnist_istoriia", []).append(f"{mis_kod}: {stara} → {h['mitsnist']} (хронічна «{liniia}»)")
                     dod += f" → ЗДАВ: міцність {stara} → {h['mitsnist']}"
+                    zakripyty(h, f"здоров'я здало ({mis_kod}, хронічне: {liniia})")
                 ryadky.append(f"{shcho} [{liniia}] — {vazh}" + (" — ЛІКУВАТИ ЧИ НІ: рішення в циклі, `zdorovya.py likuvannia`" if vazh == "тяжко" else "") + dod)
         # 2. удар і серце 45+: спершу ознака наперед [Rothwell 2005, zdorovya.md §7]
         if v is not None and v >= 45:
@@ -273,7 +311,7 @@ def pora(args):
     print("Лікування — активне (pravyla.md §1): відвари, пара, жир, припарки; «відлежав» теж лікування.")
     if not proba:
         z["pory"][kod] = f"кинуто {__import__('datetime').date.today()}"
-        save(z)
+        zberehty(z)
         print(f"→ записано в state/zdorovya.json (пора «{kod}»).")
 
 
@@ -316,17 +354,24 @@ def vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z):
             zap = {"k": k, "koly": mis_kod, "dytyna": nas.get("dytyna"), "stat": nas.get("stat"), "maty": nas.get("maty"),
                    "tyazhki": nas.get("maty") in ("помирає", "тяжкі пологи, жива")}
             h.setdefault("pology", []).append(zap)
+            if zap["tyazhki"] and nas.get("maty") != "помирає":
+                zakripyty(h, f"тяжкі пологи ({mis_kod})")
+            if nas.get("dytyna") == "мертвонароджене":
+                zakripyty(h, f"дитина народилась мертвою ({mis_kod})")
             out.append(f"ПОЛОГИ ЦІЄЇ ПОРИ: мати — {nas.get('maty')}; дитина — {nas.get('dytyna')}, {nas.get('stat')}. "
                        "Живу дитину вписати в lyudy.json (ім'я — навесні, за звичаєм); мертву — у kanon.md.")
             if nas.get("maty") == "помирає":
                 h["smert"] = {"koly": mis_kod, "vik": v, "prychyna": "пологи (кровотеча чи пологова гарячка)",
                               "oznaky_napered": [o["shcho"] for o in h.get("oznaky", []) if o["liniia"] == "вагітність" and k - o["k"] <= 1],
                               "dzherelo": "zdorovya.py pora (кидок пологів наперед)"}
-                out.append("МАТИ ПОМИРАЄ — запис у state/zdorovya.json → smert; дописати pom у lyudy.json, kanon.md, родовід.")
+                zakripyty(h, f"† {mis_kod} — пологи (кровотеча чи пологова гарячка)")
+                out.append("МАТИ ПОМИРАЄ — запис у state/zdorovya.json → smert і в hto (lyudy.json); дописати pom у lyudy.json, kanon.md, родовід.")
             elif nas.get("maty") == "тяжкі пологи, жива":
                 dodaty_oznaku(h, k, mis_kod, "тяжкі пологи — кровотеча, довго не встає", "вагітність", "тяжко", "кидок пологів")
                 if R.random() < 0.15:
-                    h["bezplidna"] = {"vid": mis_kod, "chomu": "після тяжких пологів (гарячка чи ушкодження) [МОДЕЛЬ]"}
+                    t = f"після тяжких пологів більше не понесе ({mis_kod})"
+                    h["bezplidna"] = {"vid": mis_kod, "chomu": "після тяжких пологів (гарячка чи ушкодження) [МОДЕЛЬ]", "zapys": t}
+                    zakripyty(h, t)
                     out.append("після тяжких пологів більше не понесе (кидок 15 %) — записано bezplidna")
             del h["vahitnist"]
         return out
@@ -366,10 +411,12 @@ def rik_(R_, rik, urozhai, proba=False):
             if R_.random() < p:
                 h["mitsnist"] = "звичайна"
                 h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: кволий → звичайна (рік без тяжкої хвороби)")
+                zakripyty(h, f"здоров'я зміцніло (осінь {rik - 1})")
                 print(f"- {imya}: ЗМІЦНІВ — кволий → звичайна (рік без тяжкої хвороби)")
         elif h.get("mitsnist") == "звичайна" and v is not None and v < 25 and not tyazh and R_.random() < 0.05:
             h["mitsnist"] = "дужий"
             h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: звичайна → дужий (виріс, робота)")
+            zakripyty(h, f"здоров'я міцне — виріс(ла) на роботі (осінь {rik - 1})")
             print(f"- {imya}: ЗМІЦНІВ — звичайна → дужий")
         elif h.get("mitsnist") == "кволий" and tyazh:
             print(f"- {imya}: кволий — цього року тяжко хворів, зміцніти не встиг")
@@ -377,6 +424,7 @@ def rik_(R_, rik, urozhai, proba=False):
             ost = max([o.get("k", -99) for o in h.get("oznaky", []) if o["liniia"] == l] + [-99])
             if k0 - ost >= 8 and R_.random() < 0.3:
                 h["linii"][l].update({"khronichna": False, "vylikuvana": f"осінь {rik - 1}"})
+                zakripyty(h, f"{l} — хронічне минуло (осінь {rik - 1})")
                 print(f"- {imya}: хронічна «{l}» минула — два роки без ознак")
     p = 0.2 * (2 if urozhai == "поганий" else 1)
     if R_.random() < p:
@@ -394,7 +442,7 @@ def rik_(R_, rik, urozhai, proba=False):
         print(f"Пошесті в селі цього року нема (шанс {p:.0%}).")
     if not proba:
         z["roky"][kod] = "кинуто"
-        save(z)
+        zberehty(z)
 
 
 def smert(args):
@@ -463,8 +511,9 @@ def smert(args):
     h["smert"] = {"koly": f"{MIS[mis]} {rik - 1 if mis >= 9 else rik}", "vik": v, "prychyna": prychyna, "liniia": l,
                   "oznaky_napered": ozn, "dzherelo": "zdorovya.py smert → journal/kydky.md"}
     if "--proba" not in args:
-        save(z)
-        print("→ записано в state/zdorovya.json → smert; дописати pom у lyudy.json, kanon.md, родовід.")
+        zakripyty(h, f"† {h['smert']['koly']} — {prychyna}")
+        zberehty(z)
+        print("→ записано в state/zdorovya.json → smert і в hto (lyudy.json); дописати pom у lyudy.json, kanon.md, родовід.")
 
 
 def likuvannia(args):
@@ -496,6 +545,8 @@ def stan(args):
             print(f"   · {o['koly']}: {o['shcho']} [{o['liniia']}, {o.get('vazhkist')}]")
         if h.get("vahitnist"):
             print(f"   вагітна з {h['vahitnist']['vid']}, пологи ≈{h['vahitnist']['pology']}")
+        for t in h.get("nazavzhdy", []):
+            print(f"   назавжди: {t}")
         if imya in z.get("mynule", {}):
             print(f"   роки без дітей {z['mynule'][imya]['roky']}: {z['mynule'][imya]['chomu']}")
         if h.get("pology"):
@@ -509,8 +560,24 @@ def perevir():
         assert h.get("mitsnist") in MITSNIST, f"{imya}: mitsnist"
         for o in h.get("oznaky", []):
             assert o["liniia"] in LINII, f"{imya}: лінія {o['liniia']}"
+    d = json.loads(FL.read_text(encoding="utf-8"))
+    vsi = {p["imya"]: p for p in d["lyudy"] + d.get("bez_viku", [])}
+    zgub = [f"{i}: {t}" for i, h in z["lyudy"].items() if i in vsi for t in h.get("nazavzhdy", []) if t not in vsi[i].get("hto", "")]
+    bezp = [i for i, h in z["lyudy"].items() if h.get("bezplidna") and h["bezplidna"].get("zapys") not in h.get("nazavzhdy", [])]
+    bez_ly = [i for i, h in z["lyudy"].items() if h.get("nazavzhdy") and i not in vsi]
     print("zdorovya.json: людей", len(z["lyudy"]), "; без запису в lyudy.json і без nar:", bad or "нема")
-    if bad:
+    print("назавжди (заборони, хронічне, пологи, смерть) — у hto lyudy.json:", "усе на місці" if not zgub else "ЗГУБЛЕНО:")
+    for r in zgub:
+        print(f"   {r}   ← повернути в hto (`zdorovya.py perevir --dopysaty`)")
+    for i in bezp:
+        print(f"   {i}: bezplidna без запису в nazavzhdy (поле zapys) — дописати")
+    for i in bez_ly:
+        print(f"   {i}: має «назавжди», але нема в lyudy.json — завести людину, інакше записи нікуди не потраплять")
+    if "--dopysaty" in sys.argv:
+        for r in zapysaty_v_lyudy(z):
+            print(f"→ дописано: {r}")
+        zgub = []
+    if bad or zgub or bezp or bez_ly:
         sys.exit(1)
 
 

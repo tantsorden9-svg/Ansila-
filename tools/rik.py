@@ -156,6 +156,8 @@ def main():
         else:
             pod = "живий; хвороби — кидком кожної пори: `tools/zdorovya.py pora`"
         print(f"- {p['imya']}, {v}: {pod}" + (f"  (здоров'я: {chomu})" if chomu else ""))
+        for t in zd.get(p["imya"], {}).get("nazavzhdy", []):
+            print(f"      назавжди: {t}")  # заборони й наслідки — не губити (вказівка Дена 14.12.2026)
 
     print("\n── 9б. Здоров'я року (tools/zdorovya.py: міцність, хронічне, пошесть у селі; doslidzhennya/zdorovya.md) ──")
     zdorovya.rik_(R, rik, kat, PROBA)

@@ -653,8 +653,14 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
         o.append('<h3>Ще при собі</h3><div class="sitka">' + "".join(kl(*r) for r in reshta) + "</div>")
     if a.get("vdoma"):
         o.append('<h3>Його снасті й речі вдома</h3><div class="sitka">' + "".join(kl(*r) for r in a["vdoma"]) + "</div>")
-    # --- люди двору
-    o.append(lyudy_dvoru(s))
+    # --- родове дерево (люди двору — у ньому); без даних — старий список
+    try:
+        import rodovid_page
+        dp = data_pory(d) or (386, 2)
+        MISN = ["", "січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд."]
+        o.append(rodovid_page.rodovid_html(dp[0], dp[1], f"кінець {MISN[dp[1]]} {dp[0]}"))
+    except FileNotFoundError:
+        o.append(lyudy_dvoru(s))
     # --- речі попереднього оповідача: куди пішли
     if hid != "ansila" and ans:
         rows = [r for r in ans.get("odyah", []) + ans.get("znaryaddya", []) + ans.get("zapysy", []) if len(r) > 3 and r[3] != "—"]
@@ -756,7 +762,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
     return sprite + "".join(o) + lyst
 
 
-CSS = r"""
+CSS = r"""__ROD__
 .geroi{display:grid;grid-template-columns:4.6rem 1fr 4.6rem;gap:.5rem;align-items:start;margin:1rem 0 .6rem}
 .geroi .col{display:flex;flex-direction:column;gap:.5rem}
 .geroi .mid{text-align:center}
@@ -830,6 +836,11 @@ ul.borhy li span{color:var(--soot-2);font-size:.78rem}
 ul.borhy li.zkr{opacity:.5;border-left-color:var(--rule)}
 .zakr{position:absolute;top:.4rem;right:.6rem;font-size:1.6rem;background:none;border:0;color:var(--soot-2);cursor:pointer}
 """
+try:
+    from rodovid_page import CSS as _ROD_CSS
+except ImportError:
+    _ROD_CSS = ""
+CSS = CSS.replace("__ROD__", _ROD_CSS)
 
 JS = r"""
 (function(){

@@ -443,6 +443,10 @@ def rodovid_storinka():
         return ""
     t = derevo_html(json.loads(f.read_text(encoding="utf-8")))
     t = re.sub(r"^<h3>Родове дерево</h3>", "", t)
+    # на всю ширину екрана, збільшення двома пальцями / кнопками — векторне, без втрати якості (14.12.2026)
+    kn = ('<div class="rodzum"><button data-z="-">−</button><button data-z="fit">Усе дерево</button>'
+          '<button data-z="1">Звичайний розмір</button><button data-z="+">+</button></div>')
+    t = t.replace('<div class="rodwrap">', kn + '<div class="rodwrap rodfull">', 1)
     return t + '<p class="maplink"><a href="#dvir">← Двір і господарство</a></p>' + LYST
 
 
@@ -710,6 +714,42 @@ function dvir(){
 function rodovid(){
   app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Родове дерево</h2><p class="sub">Рід Ансіли від його батьків до онуків і люди двору: імена, роки, від чого померли</p></header><article>${ROD}</article>`;
   window.scrollTo(0,0);
+  rodZum();
+}
+
+// Дерево як картинка: два пальці (або Ctrl+коліщатко) — ближче/далі, один палець — гортати.
+// Міняємо розмір самого SVG, а не розтягуємо знімок, тож при збільшенні все чітке.
+function rodZum(){
+  const w = document.querySelector('.rodfull'); if(!w) return;
+  const s = w.querySelector('svg.rodsvg'); if(!s) return;
+  const W0 = +s.getAttribute('width'), H0 = +s.getAttribute('height');
+  const kfit = () => Math.min(w.clientWidth / W0, w.clientHeight / H0);
+  let k = 1;
+  const set = (nk, cx, cy) => {
+    nk = Math.max(Math.min(kfit(), 1) * .9, Math.min(4, nk));
+    if(cx === undefined){ cx = w.clientWidth / 2; cy = w.clientHeight / 2; }
+    const px = (w.scrollLeft + cx) / k, py = (w.scrollTop + cy) / k;
+    k = nk;
+    s.style.width = (W0 * k) + 'px'; s.style.height = (H0 * k) + 'px';
+    w.scrollLeft = px * k - cx; w.scrollTop = py * k - cy;
+  };
+  set(Math.min(1, Math.max(kfit(), w.clientWidth / W0)));  // спершу — на всю ширину екрана
+  let d0 = 0, k0 = 1;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = t => { const r = w.getBoundingClientRect(); return [(t[0].clientX + t[1].clientX) / 2 - r.left, (t[0].clientY + t[1].clientY) / 2 - r.top]; };
+  w.addEventListener('touchstart', ev => { if(ev.touches.length === 2){ d0 = dist(ev.touches); k0 = k; } }, {passive:true});
+  w.addEventListener('touchmove', ev => {
+    if(ev.touches.length === 2 && d0){ ev.preventDefault(); const m = mid(ev.touches); set(k0 * dist(ev.touches) / d0, m[0], m[1]); }
+  }, {passive:false});
+  w.addEventListener('touchend', ev => { if(ev.touches.length < 2) d0 = 0; });
+  w.addEventListener('wheel', ev => {
+    if(!ev.ctrlKey) return; ev.preventDefault();
+    const r = w.getBoundingClientRect(); set(k * Math.exp(-ev.deltaY / 200), ev.clientX - r.left, ev.clientY - r.top);
+  }, {passive:false});
+  ['gesturestart','gesturechange'].forEach(t => w.addEventListener(t, ev => ev.preventDefault()));  // iOS: не збільшувати всю сторінку
+  document.querySelectorAll('.rodzum button').forEach(b => b.onclick = () => {
+    const z = b.dataset.z; set(z === '+' ? k * 1.4 : z === '-' ? k / 1.4 : z === 'fit' ? kfit() : 1);
+  });
 }
 
 function route(){

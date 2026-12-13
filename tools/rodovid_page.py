@@ -295,6 +295,11 @@ CSS = """
 .rodleg{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font-size:.75rem;color:var(--soot-2);margin:.2rem 0}
 .rodleg i{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;margin-right:.3rem;vertical-align:-1px}
 .lyst-in .big .pp{display:none}
+.rodfull{width:100vw;margin-left:calc(50% - 50vw);margin-right:0;padding:0;height:78vh;height:78dvh;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.rodfull .rodsvg{max-width:none}
+.rodzum{position:sticky;top:.4rem;z-index:3;display:flex;gap:.35rem;justify-content:center;margin:.6rem 0 .3rem}
+.rodzum button{font:inherit;font-size:.8rem;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:8px;padding:.35rem .7rem;cursor:pointer;min-width:2.4rem}
+.rodzum button[data-z="+"],.rodzum button[data-z="-"]{font-size:1.1rem;padding:.15rem .7rem}
 """
 
 if __name__ == "__main__":

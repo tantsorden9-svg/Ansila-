@@ -35,20 +35,21 @@ def plan_dvoru(d, proekty):
     s = d.get("selo", {})
     bud = s.get("budivli", [])
     rnd = random.Random(356)
+    # орієнтація — як на плані села: Буг і круча на півдні, брат на заході, Гайнин двір на сході
     o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="План двору Ансіли й Гайни" xmlns="http://www.w3.org/2000/svg">', DEFS,
          f'<rect width="{W}" height="{H}" fill="{PAP}"/><rect width="{W}" height="{H}" fill="{PAP}" filter="url(#KHpap)"/>']
     # трава довкола
     for _ in range(110):
         x, y = rnd.uniform(14, W - 14), rnd.uniform(40, H - 14)
         o.append(f'<use href="#KHtr" x="{x:.1f}" y="{y:.1f}"/>')
-    # круча й Буг на заході
-    kr = zhvyvyty([(30, 34), (24, 120), (30, 210), (22, H - 8)], rnd, 3, 12)
+    # круча й Буг — на півдні, як на плані села (tools/selo_plan.py)
+    kr = zhvyvyty([(8, 306), (120, 302), (240, 307), (360, 301), (472, 305)], rnd, 2.5, 12)
+    o.append(f'<path d="M0 312 H{W} V{H} H0 Z" fill="{VODA2}" opacity=".7"/><path d="M0 312 H{W} V{H} H0 Z" fill="url(#KHhv)"/>')
     o.append(f'<path d="{gladko(kr)}" fill="none" stroke="{INK}" stroke-width="1.3"/>')
-    for i in range(1, len(kr) - 1, 2):
-        x, y = kr[i]
-        o.append(f'<path d="M{x:.1f} {y:.1f} l-7 2" stroke="{INK2}" stroke-width=".7"/>')
-    o.append(f'<path d="M0 30 V{H} H14 V30 Z" fill="{VODA2}" opacity=".7"/><path d="M0 30 V{H} H14 V30 Z" fill="url(#KHhv)"/>')
-    o.append(f'<text transform="translate(10 250) rotate(-90)" font-family="Georgia,serif" font-size="9" fill="{VODA}" font-style="italic" letter-spacing=".2em">до кручі й Бугу</text>')
+    for i in range(0, 64):
+        x = 10 + i * 7.3
+        o.append(f'<path d="M{x:.1f} 305 l1.5 6" stroke="{INK2}" stroke-width=".7"/>')
+    napys(o, W / 2, 324, "к р у ч а   ·   д о   Б у г у", 8, kolir=VODA, ital=True)
 
     # тин двору
     cx, cy, rx, ry = 248, 170, 178, 120
@@ -58,12 +59,14 @@ def plan_dvoru(d, proekty):
     o.append(f'<path d="{gladko(P)}" fill="{PAP2}" opacity=".45"/>')
     o.append(f'<path d="{gladko(P)}" fill="none" stroke="{INK2}" stroke-width="2.4" stroke-dasharray="1 2.4" stroke-linecap="round"/>')
     # ворота на півночі — стежка до Дагамундового двору й до села
-    o.append(f'<path d="M268 50 Q 300 44 330 44 T 364 40" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
-    napys(o, 368, 38, "до Дагамунда", 7.6, kolir=INK2, ital=True, anchor="start")
-    napys(o, 368, 47, "≈100 кроків", 7.6, kolir=INK2, ital=True, anchor="start")
-    o.append(f'<path d="M262 292 Q 284 312 320 316" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
-    napys(o, 324, 319, "до криниці громади", 7.6, kolir=INK2, ital=True, anchor="start")
-    o.append(f'<path d="M414 200 Q 424 222 430 236" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
+    # брат — на захід (на плані села двір 2 лівіше двору 1)
+    o.append(f'<path d="M74 150 Q 50 146 26 138" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
+    napys(o, 24, 124, "до Дагамунда", 7.6, kolir=INK2, ital=True, anchor="start")
+    napys(o, 24, 133, "≈100 кроків", 7.6, kolir=INK2, ital=True, anchor="start")
+    o.append(f'<path d="M190 288 Q 150 296 112 298" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
+    napys(o, 108, 300, "до криниці громади", 7.6, kolir=INK2, ital=True, anchor="end")
+    o.append(f'<path d="M420 140 Q 430 146 434 152" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
+    o.append(f'<path d="M408 236 Q 424 246 434 254" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="3 2"/>')
 
     # город (північний захід)
     gx, gy = 128, 84
@@ -89,11 +92,10 @@ def plan_dvoru(d, proekty):
     # повітка
     px, py = 300, 112
     rb = _bud(bud, "повітка")
-    o.append(_klik("Повітка", rb[1] if rb else "1", (rb[2] if rb else "") + " Тут спить Мерила [запис mistsevist].",
+    o.append(_klik("Повітка", rb[1] if rb else "1", (rb[2] if rb else ""),
                    f'<rect x="{px - 30}" y="{py - 14}" width="60" height="28" fill="{PAP}" stroke="{INK}" stroke-width="1.1"/>'
                    f'<path d="M{px - 30} {py - 14} l60 28 M{px + 30} {py - 14} l-60 28" stroke="{POLE}" stroke-width=".6"/>'))
     napys(o, px, py + 25, "повітка", 9, kolir=INK, bold=True)
-    napys(o, px, py + 34, "тут спить Мерила", 7, kolir=INK2, ital=True)
 
     # яма громади — за повіткою
     yx, yy = 312, 68
@@ -143,12 +145,13 @@ def plan_dvoru(d, proekty):
     napys(o, kx, ky + 29, "стара землянка", 7, kolir=INK2, ital=True)
 
     # сусіди
-    o.append(f'<g transform="translate(58 292) scale(2.6)"><use href="#KHhata"/></g>')
-    napys(o, 58, 306, "Мерилин двір", 8, kolir=INK)
-    napys(o, 58, 315, "з боку землянки", 6.8, kolir=INK2, ital=True)
-    o.append(f'<g transform="translate(432 250) scale(2.8)"><use href="#KHhata"/></g>')
-    napys(o, 432, 266, "Гайнин двір", 8.2, kolir=INK, bold=True)
-    napys(o, 432, 275, "за тином", 6.8, kolir=INK2, ital=True)
+    # сусіди — як на плані села: Гайнин (двір 3) на північний схід, Мерилин (двір 4) на південний схід
+    o.append(f'<g transform="translate(446 160) scale(2.8)"><use href="#KHhata"/></g>')
+    napys(o, 440, 176, "Гайнин двір", 8.2, kolir=INK, bold=True)
+    napys(o, 440, 185, "за тином", 6.8, kolir=INK2, ital=True)
+    o.append(f'<g transform="translate(446 266) scale(2.6)"><use href="#KHhata"/></g>')
+    napys(o, 440, 282, "Мерилин двір", 8, kolir=INK)
+    napys(o, 440, 291, "свій з 365", 6.8, kolir=INK2, ital=True)
 
     # проєкти — пунктиром і номером
     for p in proekty:
@@ -173,7 +176,7 @@ def plan_dvoru(d, proekty):
     # рамка, картуш, троянда, легенда
     ramka(o, SimpleNamespace(W=W, H=H), "ДВІР АНСІЛИ", "тепер Гайнин · план умовний")
     troiandа(o, W - 34, 62, 13)
-    o.append(f'<g transform="translate(372 290)"><circle r="5" fill="{CHERV}"/><text x="9" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">треба</text>'
+    o.append(f'<g transform="translate(26 30)"><circle r="5" fill="{CHERV}"/><text x="9" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">треба</text>'
              f'<circle cx="44" r="5" fill="{ZOL}"/><text x="53" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">можна</text>'
              f'<text x="0" y="15" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">номер — зі списку нижче</text></g>')
     o.append(f'<rect width="{W}" height="{H}" fill="url(#KHvin)" pointer-events="none"/></svg>')

@@ -171,7 +171,7 @@ def selo_html(dv):
 
 
 CSS = """
-.selosvg .sh{cursor:pointer}.selosvg .sh:focus{outline:none}.selosvg .sh:hover path:first-of-type{filter:brightness(1.08)}
+.selosvg .sh{cursor:pointer}.selosvg .sh:focus-visible{outline:2px solid var(--notch)}.selosvg .sh:hover path:first-of-type{filter:brightness(1.08)}
 .selob{display:grid;grid-template-columns:repeat(auto-fill,minmax(14.5rem,1fr));gap:.45rem;margin:.6rem 0}
 .selob .sb{display:flex;gap:.55rem;align-items:flex-start;text-align:left;background:var(--daub-2);border:1px solid var(--rule);
   border-radius:8px;padding:.45rem .55rem;color:var(--soot);font:inherit;font-size:.8rem;line-height:1.35;cursor:pointer}

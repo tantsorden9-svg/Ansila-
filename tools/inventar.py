@@ -876,7 +876,9 @@ JS = r"""
     }
     if(ev.target===l || ev.target.closest('.zakr')) l.hidden=true;
   });
-  document.addEventListener('keydown',ev=>{ const l=document.getElementById('lyst'); if(l && ev.key==='Escape') l.hidden=true; });
+  document.addEventListener('keydown',ev=>{ const l=document.getElementById('lyst'); if(l && ev.key==='Escape') l.hidden=true;
+    const b=(ev.key==='Enter'||ev.key===' ') && ev.target.closest && ev.target.closest('[data-n][role="button"]');
+    if(b && b.tagName!=='BUTTON'){ ev.preventDefault(); b.dispatchEvent(new MouseEvent('click',{bubbles:true})); } });
 })();
 """
 

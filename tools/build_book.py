@@ -327,19 +327,14 @@ def hosp_page():
     o = ['<p class="legend">[запис] — є в книзі; [МОДЕЛЬ] — оцінка; [?] — невідомо. Числа змінюються після кожного розділу.</p>']
     # --- 1. Зараз
     o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(nd.get("selo", ""))}</span></h2>')
-    if nd.get("ansila") or a.get("de"):
-        o.append(f'<p class="tilo"><b>Ансіла:</b> {e(nd.get("ansila") or a.get("de", ""))}'
-                 + (f'. {e(a["rezhym"])}' if a.get("rezhym") else "") + "</p>")
     o.append(rechi_html())
-    kom0 = [x for x in s.get("komora", []) if str(x[0]).startswith("_")]
-    if kom0: o.append(f'<p class="legend">Комора: {e(" ".join(str(c) for c in kom0[0][1:]))}</p>')
-    for k, nazva in (("lyudy", "Люди двору"), ("zerno", "Зерно"), ("borhy", "Борги")):
-        if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
-    if s.get("yama_hromady"):
-        ya = s["yama_hromady"]
-        o.append("<h4>Яма громади</h4>" + ((tab(ya) if ya and isinstance(ya[0], list) else tab([ya])) if isinstance(ya, list) else f"<p>{e(ya if isinstance(ya, str) else json.dumps(ya, ensure_ascii=False))}</p>"))
-    for k, nazva in (("posada", "Ансіла: посада"), ("zapasy", "Ансіла: запаси"), ("zapysy", "Ансіла: записи")):
-        if a.get(k): o.append(f"<h4>{nazva}</h4>" + tab(a[k]))
+    # борги: відкриті — наперед, закриті — сірим (розбір «від зерна до кінця», 13.12.2026)
+    bh = s.get("borhy") or []
+    if bh:
+        zakr = lambda r: re.search(r"віддано|сплачено|нічого", str(r[1]))
+        o.append("<h3>Борги й обіцянки</h3><ul class=\"borhy\">" + "".join(
+            f'<li class="{"zkr" if zakr(r) else "vidkr"}"><b>{e(r[0])}</b> — {e(r[1])}. <span>{e(r[2])}</span></li>'
+            for r in sorted(bh, key=lambda r: bool(zakr(r)))) + "</ul>")
     # --- 2. Як живе двір
     o.append('<h2 class="rozdil">Як живе двір</h2>')
     for k, nazva in (("linii", "Лінії доходу"), ("vyroby", "Вироби й слава")):
@@ -384,6 +379,10 @@ def hosp_page():
             if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
     if d.get("rik_za_rokom"):
         o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
+    if s.get("zerno"):
+        o.append("<h3>Зерно — давні записи (382–383)</h3><p class=\"legend\">Поточне зерно — у коморі вгорі; тут — як рахували до рушія.</p>" + tab(s["zerno"]))
+    if a.get("posada") or a.get("zapasy"):
+        o.append("<h3>Ансіла: посада й плата</h3>" + tab((a.get("posada") or []) + (a.get("zapasy") or [])))
     zn = d.get("znos")
     if zn and zn.get("poshtuchno"):
         o.append("<h3>Знос поштучно</h3>" + tab(zn["poshtuchno"], ("Важлива річ", "Стан")))

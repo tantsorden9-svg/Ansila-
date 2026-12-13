@@ -106,8 +106,8 @@ def main():
     zn = md.get("znos", {})
     if zn:
         print("  знос (бали 0–10; поріг — лагодити): " + "; ".join(f"{r[0]} {r[1]}" for r in zn.get("hrupy", [])))
-    a = md.get("ansila", {})
-    print(f"  тіло героя: {a.get('tilo', 'НЕМА')}")
+    a = md.get(md.get("geroi", "ansila")) or md.get("ansila", {})  # герой-оповідач (з груд. 385 — Гайна, mayno.json → hayna)
+    print(f"  тіло героя ({md.get('geroi', 'ansila')}): {a.get('tilo', 'НЕМА')}")
 
     hdr("5. Їжа по порах (state/pobut.md §1) — що саме їдять, город, що бракує")
     pb = tekst("pobut.md") or ""

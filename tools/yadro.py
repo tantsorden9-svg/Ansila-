@@ -26,6 +26,9 @@
 """
 import json, pathlib, re, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
 FM = ROOT / "state" / "mayno.json"
@@ -121,8 +124,32 @@ def komora(m):
     return k
 
 
-def vrkh_ekv(m):
+def potochna_data(m):
+    """(рік, місяць) кінця останньої записаної пори — для stan/perevir без --rik."""
+    o = m.get("znos", {}).get("ostannia_pora") or ""
+    r = re.search(r"«([^»]+)»\s*(\d{3,4})(?:/\d+)?", o)
+    if not r:
+        return None
+    pora_, rik = r.group(1), int(r.group(2))
+    mis = PORY.get(pora_, [9])[-1]
+    return (rik + 1 if pora_ == "зима" else rik), mis
+
+
+def roky_misiaciv(pora_, args, misy):
+    """Календарний рік кожного місяця пори з --rik: зима «383/84» — груд. 383, січ.–лют. 384."""
+    base = int(re.match(r"\s*(\d{3,4})", args[args.index("--rik") + 1]).group(1))
+    return {mi: (base + 1 if pora_ == "зима" and mi in (1, 2) else base) for mi in misy}
+
+
+def vrkh_ekv(m, rik=None, mis=None):
+    """ВРХ-екв: зі stado за віком на (рік, місяць), якщо stado є; інакше — старий рахунок за selo.hudoba."""
     h = {r[0]: chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}
+    st = m["selo"].get("stado")
+    if st:
+        if rik is None:
+            rik, mis = potochna_data(m) or (None, None)
+        if rik is not None:
+            return STADO.sino_ekv(st, rik, mis), h
     return h.get("корови", 0) + h.get("воли", 0) + 0.5 * h.get("молодняк ВРХ", 0) + 0.1 * h.get("вівці", 0) + 0.8 * h.get("коні", 0), h
 
 
@@ -130,7 +157,7 @@ def dushi(m):
     return m["selo"].get("dushi") or 3
 
 
-def vytrata(z, mis, m, ef, druha_pich):
+def vytrata(z, mis, m, ef, druha_pich, rik=None):
     """Скільки запасу z піде за місяць mis (без псування). None — витрата не щомісячна (рішення, свята, сівба)."""
     v = z.get("vytrata", {})
     t = v.get("typ")
@@ -146,7 +173,7 @@ def vytrata(z, mis, m, ef, druha_pich):
             stiil.add(4)
         if mis not in stiil:
             return 0.0
-        e, _ = vrkh_ekv(m)
+        e, _ = vrkh_ekv(m, rik, mis)  # за віком на цей місяць (у березні молодняк переходить у старшу стадію)
         return e * v["kopytsi_na_vrkh_ekv_na_misiats"] * ef.get("sino", 1.0)
     if t == "na_pich":  # дрова
         x = v["na_misiats"][str(mis)] * ef.get("drova", 1.0) * ef.get("drova_mis", {}).get(mis, 1.0)
@@ -192,17 +219,31 @@ def pora(args):
     zn = znos_hrupy(m)
     dakh = zn.get("dakh_stiny")
     dakh_teche = bool(dakh and chyslo(dakh[1]) is not None and chyslo(dakh[1]) <= next(g["porih"] for g in y["znos"]["hrupy"] if g["id"] == "dakh_stiny"))
-    e, h = vrkh_ekv(m)
+    roky = roky_misiaciv(pora_, args, misy)
+    e, h = vrkh_ekv(m, roky[misy[0]], misy[0])
     print(f"═══ Рушій ядра: {pora_} — погода «{pohoda}» (з аркуша року; рушій не кидає) ═══")
     print(f"Душ: {dushi(m)}; поголів'я ≈{e:.1f} ВРХ-екв (корови {h.get('корови', 0):g}, воли {h.get('воли', 0):g}, молодняк {h.get('молодняк ВРХ', 0):g}, вівці {h.get('вівці', 0):g})"
           + ("; ДРУГА ПІЧ (хата Гайни)" if druha else ""))
     if ef.get("tekst"):
         print("Наслідки погоди (не в числах — врахувати в розділі): " + "; ".join(ef["tekst"]))
-    print()
     tysk, kinec = [], {}
+    sd = m["selo"].get("stado")
+    if sd:  # вік і стадії (khudoba-vik.md §7.1): лише тиск і події, рішень рушій не ухвалює
+        mi0 = (misy[0] - 2) % 12 + 1  # місяць перед порою: переходи за березень видно навесні
+        r0 = roky[misy[0]] - (1 if misy[0] == 1 else 0)
+        rk, mk = roky[misy[-1]], misy[-1]
+        print(STADO.ryadok(sd, rk, mk) + f" (вік весен на кінець пори, {MIS[mk]} {rk})")
+        zv, rozb = STADO.zvedennia(sd), []
+        for k_, n_ in h.items():
+            if k_ in zv and zv[k_] != n_:
+                rozb.append(f"{k_}: у зведенні {n_:g}, у stado {zv[k_]}")
+        if rozb:
+            print("!!! Розбіжність stado і selo.hudoba (сіно рахую зі stado): " + "; ".join(rozb))
+        tysk += ["стадо: " + x for x in STADO.tysk(sd, r0, mi0, rk, mk)]
+    print()
     for zid, z in zap.items():
         ye, nazva, _ = k.get(zid, [None, z["nazva"], ""])
-        mis_v = [vytrata(z, mis, m, ef, druha) for mis in misy]
+        mis_v = [vytrata(z, mis, m, ef, druha, roky[mis]) for mis in misy]
         if all(v is None for v in mis_v):
             continue
         if all((v or 0) == 0 for v in mis_v) and z.get("psuvannia", {}).get("na_misiats", 0) == 0:
@@ -227,13 +268,17 @@ def pora(args):
     if pora_ == "осінь":
         sz = zap["sino"]
         stiil = list(sz["vytrata"]["misiatsi_stiilovi"]["bazovo"]) + ([11] if ef.get("sino_lystopad") else [])
-        potreba = e * sz["vytrata"]["kopytsi_na_vrkh_ekv_na_misiats"] * len(stiil)
+        kp = sz["vytrata"]["kopytsi_na_vrkh_ekv_na_misiats"]
+        rik_o = roky[misy[0]]  # рік осені; стійло з грудня — січ.–квіт. наступного року
+        ekv = {mi: vrkh_ekv(m, rik_o + (1 if mi < 9 else 0), mi)[0] for mi in stiil + [4]}
+        potreba = kp * sum(ekv[mi] for mi in stiil)
+        e_ser = potreba / (kp * len(stiil))
         ye = k.get("sino", [None])[0]
-        print(f"\nСіно на зиму: потреба ≈{potreba:.0f} копиць ({len(stiil)} міс. стійла × {e:.1f} ВРХ-екв × 0,8); +квітень за пізньої весни ≈{e * 0.8:.0f}")
+        print(f"\nСіно на зиму: потреба ≈{potreba:.0f} копиць ({len(stiil)} міс. стійла × ≈{e_ser:.1f} ВРХ-екв за віком × {kp:g}); +квітень за пізньої весни ≈{ekv[4] * kp:.0f}")
         if ye is None:
             tysk.append("сіно: числа нема [?] — назвати, скільки накошено (ZADACHI 0, цикл 255), тоді рушій скаже, скільки голів зайві")
         elif ye < potreba:
-            zaivi = (potreba - ye) / (0.8 * len(stiil))
+            zaivi = (potreba - ye) / (kp * len(stiil))
             tysk.append(f"сіно: бракує ≈{potreba - ye:.0f} копиць → ≈{zaivi:.1f} ВРХ-екв зайві (кого різати чи міняти — рішення Ансіли)")
         # сіль: стіл до кінця серпня + засолювання
         sil = k.get("sil", [None])[0]
@@ -252,15 +297,16 @@ def pora(args):
         x = kinec.get(zid)
         if x is None or zid not in zap or pora_ not in pory_g:
             continue
-        mis, dali = misy[-1], []
+        mis, rr, dali = misy[-1], roky[misy[-1]], []
         while mis != do_mis:
             mis = mis % 12 + 1
-            dali.append(mis)
+            rr += 1 if mis == 1 else 0
+            dali.append((mis, rr))
             if len(dali) > 12:
                 break
         if not dali:
             continue
-        treba = sum(vytrata(zap[zid], mi, m, {}, druha) or 0 for mi in dali)
+        treba = sum(vytrata(zap[zid], mi, m, {}, druha, ri) or 0 for mi, ri in dali)
         print(f"Наперед — {zap[zid]['nazva']}: на кінець пори ≈{max(x, 0):.2f}, {slova} треба ще ≈{treba:.2f} {zap[zid]['odynytsia']}")
         if max(x, 0) < treba:  # дефіцит усередині пори вже показано вище — тут лише наступні місяці
             tysk.append(f"{zap[zid]['nazva']}: {slova} бракує ≈{treba - max(x, 0):.2f} {zap[zid]['odynytsia']} (звичайна погода) — дія пори: міняти, позичати, різати, рубати, збирати")
@@ -388,6 +434,8 @@ def stan():
     k = komora(m)
     e, _ = vrkh_ekv(m)
     print(f"Комора (state/mayno.json → selo.komora; [?] — числа нема): душ {dushi(m)}, ≈{e:.1f} ВРХ-екв")
+    if m["selo"].get("stado") and potochna_data(m):
+        print(STADO.ryadok(m["selo"]["stado"], *potochna_data(m)))
     for zid, (x, nazva, prym) in k.items():
         print(f"- {nazva}: {'[?]' if x is None else f'{x:g}'} — {prym[:90]}")
     print("Знос (бали 0–10):")
@@ -408,6 +456,22 @@ def perevir():
         assert r[0] in gids, f"знос: невідома група {r[0]}"
     for r in m["selo"]["komora"]:
         assert r[0] == "_пояснення" or r[0] in KOMORA_ID or r[0] in ("гриби сушені", "горіхи ліщини", "кізяк, солома на паливо") or r[0].startswith("сирі дрова"), f"комора: рядок без id — {r[0]}"
+    sd = m["selo"].get("stado")
+    if sd:
+        st = y.get("stadii")
+        assert st, "selo.stado є, а yadro-dani.json → stadii нема"
+        ryadky = {r[0] for r in m["selo"]["hudoba"]}
+        for _, vyd, stat, nar, n, o in STADO.odynytsi(sd):
+            assert vyd in st, f"stado: вид «{vyd}» не в stadii"
+            assert o.get("hrupa") in ryadky, f"stado: hrupa «{o.get('hrupa')}» не рядок selo.hudoba ({o.get('id') or stat})"
+        ids = [x["id"] for x in sd.get("holovy", [])]
+        assert len(ids) == len(set(ids)), "stado: id голів повторюються"
+        zv = STADO.zvedennia(sd)
+        h = {r[0]: chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}
+        rozb = [f"{k_}: зведення {h.get(k_, 0):g}, stado {n_}" for k_, n_ in zv.items() if h.get(k_, 0) != n_]
+        if rozb:
+            assert sd.get("rozbizhnosti"), "stado не сходиться з selo.hudoba і не записано в stado.rozbizhnosti: " + "; ".join(rozb)
+            print("yadro: увага — stado ≠ selo.hudoba (записано в stado.rozbizhnosti): " + "; ".join(rozb))
     print("yadro: гаразд")
 
 

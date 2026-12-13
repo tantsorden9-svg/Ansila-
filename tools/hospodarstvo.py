@@ -13,6 +13,9 @@
 """
 import json, pathlib, random, re, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 F = ROOT / "state" / "mayno.json"
 if hasattr(sys.stdout, "reconfigure"):
@@ -41,6 +44,50 @@ def pokaz(d):
     print(f"Ансіла (на {d['na_datu']['ansila']}): запаси — " + "; ".join(f"{n} {q}" for n, q, _ in d["ansila"]["zapasy"]))
 
 
+def narodzh(r, sd, vesna):
+    """Отел і окіт навесні року vesna за віком і стадією (khudoba-vik.md §7.1.3): отел — корови 3+ і покриті телиці,
+    імовірність зі стадії; окіт — лише вівці-самиці 2+; стать і загибель — кидок. Нові голови — нар. vesna."""
+    st = STADO.stadii()
+    tel, opys = [], []
+    for h in sd.get("holovy", []):
+        if h.get("vyd") != "ВРХ" or h.get("pomer") or h.get("vybuv"):
+            continue
+        v = STADO.vik(h.get("nar"), vesna, 4)
+        if v is None:
+            continue
+        if h["stat"] == "корова":
+            z = STADO.stadiia(st, "ВРХ", "корова", v)
+            p = z.get("otel", 0) if z else 0
+        elif h["stat"] == "телиця" and h.get("pokryta") and v >= 3:
+            p = next(z["otel"] for z in st["ВРХ"] if z.get("stat") == "корова" and "otel" in z)  # первістка — як корова в силі
+        else:
+            continue
+        if r.random() < p:
+            stat = "телиця" if r.random() < 0.5 else "бичок"
+            pomer = r.random() < 0.15
+            tel.append((h["id"], stat, pomer))
+        else:
+            opys.append(f"{h['id']} ({v} весен, імов. {p:g}) — яловіла")
+    yag = []
+    for k in sd.get("kohorty", []):
+        if k.get("vyd") != "вівця" or k.get("stat") not in STADO.SAMYTSI_OVETS:
+            continue
+        for nar, n in k["nar"].items():
+            v = STADO.vik(nar, vesna, 4)
+            z = STADO.stadiia(st, "вівця", k["stat"], v)
+            p = z.get("okit", 0) if z else 0
+            for _ in range(n if p else 0):
+                if r.random() < p:
+                    for _j in range(1 + (r.random() < 0.2)):
+                        yag.append(("ярка" if r.random() < 0.5 else "баранчик", r.random() < 0.2))
+    print(f"Отел {vesna} (за віком, selo.stado): {len(tel)} телят, з них загинуло {sum(x[2] for x in tel)}"
+          + (": " + "; ".join(f"{i} → {s}{' († при отелі)' if pm else ''}" for i, s, pm in tel) if tel else "")
+          + (f"; яловіли: {', '.join(opys)}" if opys else ""))
+    zhyvi = [s for s, pm in yag if not pm]
+    print(f"Окіт {vesna} (лише вівці 2+): {len(yag)} ягнят, загинуло {len(yag) - len(zhyvi)}; живих ярок {zhyvi.count('ярка')}, баранчиків {zhyvi.count('баранчик')}")
+    print(f"  → нові голови в selo.stado — з nar «{vesna}» (живі телята поштучно, ягнята когортою); рішення, кого лишити, — персонаж")
+
+
 def rik(d, rik_, kat=None):
     r = random.Random()
     s = d["selo"]
@@ -59,13 +106,17 @@ def rik(d, rik_, kat=None):
     print(f"=== Господарство {rik_}/{rik_ + 1} (двір у селі; кидок) ===")
     print(f"Урожай {rik_}: {ur[0]} → чистими ≈{zerno} мір (база {BAZA_ZERNA}); потреба {lyudy} душ × {NORMA} = {potreba} мір")
     print(f"  Дефіцит ≈{round(potreba - zerno, 1)} мір — закривати: молоко/сир, риба, город, забій, обмін, срібло (1 денарій ≈ 2 міри)")
-    kor = int(hud.get("корови", 0))
-    tel = sum(r.random() < 0.7 for _ in range(kor))
-    tel_pom = sum(r.random() < 0.15 for _ in range(tel))
-    ovtsi = int(hud.get("вівці", 0))
-    yag = sum(1 + (r.random() < 0.2) for _ in range(ovtsi) if r.random() < 0.85)
-    yag_pom = sum(r.random() < 0.2 for _ in range(yag))
-    print(f"Отел: {tel} телят, з них загинуло {tel_pom}; окіт: {yag} ягнят, загинуло {yag_pom}")
+    sd = s.get("stado")
+    if sd:
+        narodzh(r, sd, rik_ + 1)
+    else:  # старий рахунок — двір без selo.stado
+        kor = int(hud.get("корови", 0))
+        tel = sum(r.random() < 0.7 for _ in range(kor))
+        tel_pom = sum(r.random() < 0.15 for _ in range(tel))
+        ovtsi = int(hud.get("вівці", 0))
+        yag = sum(1 + (r.random() < 0.2) for _ in range(ovtsi) if r.random() < 0.85)
+        yag_pom = sum(r.random() < 0.2 for _ in range(yag))
+        print(f"Отел: {tel} телят, з них загинуло {tel_pom}; окіт: {yag} ягнят, загинуло {yag_pom}")
     lykho = []
     if r.random() < 0.25: lykho.append(f"вовки — {r.randint(1, 3)} вівці")
     if r.random() < 0.10: lykho.append("падіж — 1 голова ВРХ")

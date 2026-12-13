@@ -265,12 +265,32 @@ def obsiah_i_budova(path, t):
     return bad
 
 
+def stado_lint(roky):
+    """Тварини selo.stado, що пережили межу віку (yadro-dani.json → stadii, smert_vid) без запису смерті.
+    Лише для розділів не старших за стан mayno.json (стадо — теперішнє)."""
+    try:
+        m = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8"))
+        sd = m["selo"].get("stado")
+        stanu = max(int(x[0]) for x in m.get("rik_za_rokom", []) if str(x[0]).isdigit())
+    except (OSError, KeyError, ValueError):
+        return 0
+    roky = [r for r in roky if r is not None and r >= stanu]
+    if not sd or not roky:
+        return 0
+    sys.path.insert(0, str(ROOT / "tools"))
+    import stado as STADO
+    zle = STADO.perestarili(sd, max(roky))
+    for x in zle:
+        print(f"state/mayno.json → selo.stado: {x} (рік {max(roky)})")
+    return len(zle)
+
+
 def lint(paths):
     if not paths:
         print("Лінт: не вказано файлів.")
         return 2
     lyudy = DATA["lyudy"]
-    bad, pomylka = 0, False
+    bad, pomylka, roky = 0, False, []
     for path in failly(paths):
         try:
             t = pathlib.Path(path).read_text(encoding="utf-8")
@@ -285,6 +305,7 @@ def lint(paths):
                 bad += 1
         bad += obsiah_i_budova(path, t)
         r = rik_rozdilu(t)
+        roky.append(r)
         if r is None:
             print(f"{path}: не знайдено рядка дати з роком — перевірку померлих пропущено")
             bad += 1
@@ -312,6 +333,7 @@ def lint(paths):
                 else:
                     continue
                 break
+    bad += stado_lint(roky)
     if pomylka:
         print("Лінт: помилка виклику." + (f" Ще {bad} зауважень." if bad else ""))
         return 2

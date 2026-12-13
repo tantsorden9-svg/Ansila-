@@ -373,8 +373,9 @@ def hosp_page():
         if dl.get("nevidome"): o.append("<p><b>Невідоме:</b> " + e("; ".join(map(str, dl["nevidome"]))) + "</p>")
     # --- 3. Історія
     o.append('<h2 class="rozdil">Історія</h2>')
-    sh = d.get("shlyakh")
-    if sh:
+    for sh in [d.get("shlyakh")] + list(d.get("shlyakh_poperedni") or []):  # поточний оповідач, тоді попередні
+        if not sh:
+            continue
         o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>")
         if sh.get("shchabli"): o.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
         if sh.get("shlyakhy"): o.append("<h4>Шляхи, якими він ішов</h4>" + tab(sh["shlyakhy"], ("Шлях", "Коли", "Що це було", "Певність")))

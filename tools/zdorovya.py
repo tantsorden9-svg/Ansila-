@@ -339,6 +339,7 @@ def vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z):
     p *= 0.5 if v >= 40 else 1.0
     p *= 0.8 if h.get("mitsnist") == "кволий" else 1.0
     p *= 0.7 if holod else 1.0
+    p *= h.get("plidnist", 1.0)  # малоплідна (кидок минулого, journal/zdorovya_mynule.py)
     if R.random() < p:
         k_p = k + 3
         pp, rr = pora_z_indeksu(k_p)
@@ -495,6 +496,8 @@ def stan(args):
             print(f"   · {o['koly']}: {o['shcho']} [{o['liniia']}, {o.get('vazhkist')}]")
         if h.get("vahitnist"):
             print(f"   вагітна з {h['vahitnist']['vid']}, пологи ≈{h['vahitnist']['pology']}")
+        if imya in z.get("mynule", {}):
+            print(f"   роки без дітей {z['mynule'][imya]['roky']}: {z['mynule'][imya]['chomu']}")
         if h.get("pology"):
             print(f"   пологи: " + "; ".join(f"{x['koly']} — {x.get('dytyna')}" for x in h["pology"]))
 

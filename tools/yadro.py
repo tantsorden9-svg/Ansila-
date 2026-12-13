@@ -37,7 +37,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
 PORA_ID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "літо": "lito"}
-PYTTIA_NA_DUSHU = 0.15      # відра молока на душу на день — п'ють [МОДЕЛЬ, hospodarstvo-torhivlya.md §5.2]
+PYTTIA_NA_DUSHU = 0.08      # відра свіжого молока на душу на день — п'ють; решта — у сир і кисле [МОДЕЛЬ, hospodarstvo-torhivlya.md §5.2; поправка 13.12.2026, рішення Д. «Підправити»]
+VIDRA_NA_HOLOVKU = 4        # відра надлишку на головку (≈2–3 кг сиру ≈ 20–30 л молока) [МОДЕЛЬ, там само]
 MEZHA_SYRU_LITO = 20        # головок за літо на одну сироварку, що веде ще й двір [МОДЕЛЬ, розд. 058–143]
 MEZHA_POMICHNYTSI = 10      # +головок за літо з помічницею [МОДЕЛЬ]
 SIL_NA_HOLOVKU = 0.005      # міри солі на головку (yadro-dani.json → syr)
@@ -215,7 +216,7 @@ def doini(m, rik):
 
 
 def syr_za_misiats(y, m, rik, mis):
-    """Головок сиру за місяць (hospodarstvo-torhivlya.md §5.2): min(надлишок молока ÷ 2 відра, межа рук). [МОДЕЛЬ]"""
+    """Головок сиру за місяць (hospodarstvo-torhivlya.md §5.2): min(надлишок молока ÷ VIDRA_NA_HOLOVKU, межа рук). [МОДЕЛЬ]"""
     z = next((z for z in y["zapasy"] if z["id"] == "syr"), None)
     zm = next((z for z in y["zapasy"] if z["id"] == "moloko"), None)
     if not z or not zm or mis not in z["popovnennia"][0]["misiatsi"]:
@@ -224,7 +225,7 @@ def syr_za_misiats(y, m, rik, mis):
     nadlyshok = (doini(m, rik) * na_den - dushi(m) * PYTTIA_NA_DUSHU) * 30
     lin = liniia(m, "молоко") or {}
     ruky = MEZHA_SYRU_LITO * lin.get("syrovarky", 1) + MEZHA_POMICHNYTSI * lin.get("pomichnytsi", 0)
-    return max(0.0, min(nadlyshok / 2, ruky / len(z["popovnennia"][0]["misiatsi"])))
+    return max(0.0, min(nadlyshok / VIDRA_NA_HOLOVKU, ruky / len(z["popovnennia"][0]["misiatsi"])))
 
 
 def roky_do_serpnia(mis0, rik0):

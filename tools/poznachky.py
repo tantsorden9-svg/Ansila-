@@ -75,12 +75,12 @@ def _span(vn, tema=False):
         if tema:
             t, _, dod = zn.partition(",")
             return f'<span class="tg">{t.strip()}</span>' + (_span(dod.strip()) if dod.strip() else "")
-        return f'<span class="mk i">{zn}</span>'
+        return f'<span class="pz i">{zn}</span>'
     t = _h.escape(_h.unescape(poiasn), quote=True)
     if kl == "v":
         zn = "".join('<i class="on"></i>' if c == "●" else "<i></i>" for c in zn)
-        return f'<span class="mk v" data-t="{t}" title="{t}" aria-label="{t}" role="button" tabindex="0">{zn}</span>'
-    return f'<span class="mk {kl}" data-t="{t}" title="{t}" role="button" tabindex="0">{zn}</span>'
+        return f'<span class="pz v" data-t="{t}" title="{t}" aria-label="{t}" role="button" tabindex="0">{zn}</span>'
+    return f'<span class="pz {kl}" data-t="{t}" title="{t}" role="button" tabindex="0">{zn}</span>'
 
 
 def _plain(vn):
@@ -137,19 +137,19 @@ def ochystyty(s):
 
 
 CSS = r"""
-.mk{font-size:.8em;vertical-align:.3em;line-height:1;margin:0 .1em;padding:0 .15em;border-radius:.3em;
+.pz{font-size:.8em;vertical-align:.3em;line-height:1;margin:0 .1em;padding:0 .15em;border-radius:.3em;
   color:var(--soot-2);cursor:pointer;font-family:system-ui,-apple-system,sans-serif;white-space:nowrap;
   -webkit-tap-highlight-color:transparent}
-.mk.z{color:#6E9A62}.mk.m{color:var(--notch)}.mk.p{color:#B0745A}.mk.k{color:var(--river)}
-.mk.v{vertical-align:.12em;color:var(--notch);padding:.1em .2em}
-.mk.v i{display:inline-block;width:.45em;height:.45em;border-radius:50%;border:1.5px solid var(--notch);margin:0 .07em;
+.pz.z{color:#6E9A62}.pz.m{color:var(--notch)}.pz.p{color:#B0745A}.pz.k{color:var(--river)}
+.pz.v{vertical-align:.12em;color:var(--notch);padding:.1em .2em}
+.pz.v i{display:inline-block;width:.45em;height:.45em;border-radius:50%;border:1.5px solid var(--notch);margin:0 .07em;
   vertical-align:middle;box-sizing:border-box}
-.mk.v i.on{background:var(--notch)}
-.legend .mk{font-size:1em;vertical-align:0;margin:0 .05em}
-.mk.i{cursor:default;font-style:italic;font-size:.8em;vertical-align:0}
-.mk.vid::after{content:" " attr(data-t);font-size:.95em;color:var(--soot-2);white-space:normal;
+.pz.v i.on{background:var(--notch)}
+.legend .pz{font-size:1em;vertical-align:0;margin:0 .05em}
+.pz.i{cursor:default;font-style:italic;font-size:.8em;vertical-align:0}
+.pz.vid::after{content:" " attr(data-t);font-size:.95em;color:var(--soot-2);white-space:normal;
   font-family:"Literata",Georgia,serif;font-style:italic;letter-spacing:0;vertical-align:0}
-.mk.v.vid::after{font-size:1.15em}
+.pz.v.vid::after{font-size:1.15em}
 .tg{font-family:system-ui,-apple-system,sans-serif;font-size:.68em;text-transform:uppercase;letter-spacing:.06em;
   color:var(--soot-2);border:1px solid var(--rule);border-radius:.6em;padding:.05em .5em;margin-right:.35em;
   vertical-align:.12em;white-space:nowrap}
@@ -159,16 +159,16 @@ JS = r"""
 (function(){
   function tog(el){ el.classList.toggle('vid'); }
   document.addEventListener('click',ev=>{
-    const m=ev.target.closest('.mk[data-t]'); if(!m || m.closest('[data-n]')) return;
+    const m=ev.target.closest(".pz[data-t]")); if(!m || m.closest('[data-n]')) return;
     ev.preventDefault(); tog(m);
   });
   document.addEventListener('keydown',ev=>{
-    const m=ev.target.closest && ev.target.closest('.mk[data-t]');
+    const m=ev.target.closest && ev.target.closest(".pz[data-t]"));
     if(m && (ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); tog(m); }
   });
 })();
 """
 
-LEGENDA = ('<span class="mk z">✓</span> є в книзі · <span class="mk m">≈</span> оцінка · '
-           '<span class="mk n">?</span> невідомо · <span class="mk p">~</span> припущення · '
-           '<span class="mk k">⚄</span> кидок кубика. Натисни на знак — побачиш, звідки.')
+LEGENDA = ('<span class="pz z">✓</span> є в книзі · <span class="pz m">≈</span> оцінка · '
+           '<span class="pz n">?</span> невідомо · <span class="pz p">~</span> припущення · '
+           '<span class="pz k">⚄</span> кидок кубика. Натисни на знак — побачиш, звідки.')

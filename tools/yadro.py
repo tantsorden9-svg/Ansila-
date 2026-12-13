@@ -37,6 +37,12 @@ if hasattr(sys.stdout, "reconfigure"):
 
 PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
 PORA_ID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "літо": "lito"}
+PYTTIA_NA_DUSHU = 0.15      # відра молока на душу на день — п'ють [МОДЕЛЬ, hospodarstvo-torhivlya.md §5.2]
+MEZHA_SYRU_LITO = 20        # головок за літо на одну сироварку, що веде ще й двір [МОДЕЛЬ, розд. 058–143]
+MEZHA_POMICHNYTSI = 10      # +головок за літо з помічницею [МОДЕЛЬ]
+SIL_NA_HOLOVKU = 0.005      # міри солі на головку (yadro-dani.json → syr)
+KORM_PTYTSI_NA_ZYMU = 0.05  # міри зерна на птицю на зиму [МОДЕЛЬ, §5.4]
+KORM_MISIATSI = (11, 12, 1, 2, 3)
 MIS = {1: "січ.", 2: "лют.", 3: "бер.", 4: "квіт.", 5: "трав.", 6: "черв.", 7: "лип.", 8: "серп.", 9: "вер.", 10: "жовт.", 11: "лист.", 12: "груд."}
 
 # рядок selo.komora (назва) → id запасу в yadro-dani.json
@@ -183,6 +189,69 @@ def vytrata(z, mis, m, ef, druha_pich, rik=None):
     return None
 
 
+def liniia(m, nazva_pochatok):
+    lin = m["selo"].get("linii", {}).get("riadky", [])
+    return next((x for x in lin if x["liniia"].startswith(nazva_pochatok)), None)
+
+
+def ptytsia(m):
+    """(кури, гуси, чи є півень) зі stado, інакше — з selo.hudoba."""
+    sd = m["selo"].get("stado")
+    if sd:
+        k = sum(n for k_ in sd.get("kohorty", []) if k_["vyd"] == "кури" for n in k_["nar"].values())
+        g = sum(n for k_ in sd.get("kohorty", []) if k_["vyd"] == "гуси" for n in k_["nar"].values())
+        return k, g, STADO.ye_samets(sd.get("kohorty", []), "кури", "півень", "piven")
+    h = {r[0]: chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}
+    return int(h.get("кури", 0)), int(h.get("гуси", 0)), None  # без stado — невідомо, тиску не дає
+
+
+def doini(m, rik):
+    """Корови в доїнні в календарному році rik: телились цього року (otely); без stado — усі корови."""
+    sd = m["selo"].get("stado")
+    if not sd:
+        return int(next((chyslo(r[1]) or 0 for r in m["selo"]["hudoba"] if r[0] == "корови"), 0))
+    return sum(1 for h in sd.get("holovy", []) if h.get("stat") == "корова" and not h.get("vybuv") and not h.get("pomer")
+               and str(rik) in [str(x) for x in h.get("otely", [])])
+
+
+def syr_za_misiats(y, m, rik, mis):
+    """Головок сиру за місяць (hospodarstvo-torhivlya.md §5.2): min(надлишок молока ÷ 2 відра, межа рук). [МОДЕЛЬ]"""
+    z = next((z for z in y["zapasy"] if z["id"] == "syr"), None)
+    zm = next((z for z in y["zapasy"] if z["id"] == "moloko"), None)
+    if not z or not zm or mis not in z["popovnennia"][0]["misiatsi"]:
+        return 0.0
+    na_den = next((v for k, v in zm["popovnennia"][0]["na_korovu_vidro_na_den"].items() if mis in misiatsi(k)), 0.0)
+    nadlyshok = (doini(m, rik) * na_den - dushi(m) * PYTTIA_NA_DUSHU) * 30
+    lin = liniia(m, "молоко") or {}
+    ruky = MEZHA_SYRU_LITO * lin.get("syrovarky", 1) + MEZHA_POMICHNYTSI * lin.get("pomichnytsi", 0)
+    return max(0.0, min(nadlyshok / 2, ruky / len(z["popovnennia"][0]["misiatsi"])))
+
+
+def roky_do_serpnia(mis0, rik0):
+    """[(місяць, календарний рік)] від mis0 року rik0 до кінця серпня включно."""
+    out, mi, ri = [], mis0, rik0
+    while True:
+        out.append((mi, ri))
+        if mi == 8:
+            return out
+        mi, ri = (1, ri + 1) if mi == 12 else (mi + 1, ri)
+
+
+def dodatky(zid, y, m, rik, mis):
+    """(додаткова витрата, прихід) за місяць понад vytrata(): сир — прихід із молока; сіль — на сир;
+    зерно — корм птиці взимку (hospodarstvo-torhivlya.md §5.2, §5.4) [МОДЕЛЬ]."""
+    if rik is None:
+        return 0.0, 0.0
+    if zid == "syr":
+        return 0.0, syr_za_misiats(y, m, rik, mis)
+    if zid == "sil":
+        return syr_za_misiats(y, m, rik, mis) * SIL_NA_HOLOVKU, 0.0
+    if zid == "zerno" and mis in KORM_MISIATSI:
+        k, g, _ = ptytsia(m)
+        return (k + g) * KORM_PTYTSI_NA_ZYMU / len(KORM_MISIATSI), 0.0
+    return 0.0, 0.0
+
+
 def psuvannia(z, mis, ef, dakh_teche):
     p = z.get("psuvannia", {})
     x = p.get("na_misiats", 0.0)
@@ -244,20 +313,22 @@ def pora(args):
     for zid, z in zap.items():
         ye, nazva, _ = k.get(zid, [None, z["nazva"], ""])
         mis_v = [vytrata(z, mis, m, ef, druha, roky[mis]) for mis in misy]
-        if all(v is None for v in mis_v):
+        dod = [dodatky(zid, y, m, roky[mis], mis) for mis in misy]
+        if all(v is None for v in mis_v) and not any(a or b for a, b in dod):
             continue
-        if all((v or 0) == 0 for v in mis_v) and z.get("psuvannia", {}).get("na_misiats", 0) == 0:
+        if all((v or 0) == 0 for v in mis_v) and not any(a or b for a, b in dod) and z.get("psuvannia", {}).get("na_misiats", 0) == 0:
             continue
         rjad = []
         x = ye
-        for mis, v in zip(misy, mis_v):
-            v = v or 0.0
+        for mis, v, (dv, pr) in zip(misy, mis_v, dod):
+            v = (v or 0.0) + dv
+            plus = f"+{pr:.2f} " if pr >= 0.005 else ""
             if x is None:
-                rjad.append(f"{MIS[mis]} −{v:.2f}")
+                rjad.append(f"{MIS[mis]} {plus}−{v:.2f}")
                 continue
             ps = x * psuvannia(z, mis, ef, dakh_teche) if x > 0 else 0
-            x2 = x - v - ps
-            rjad.append(f"{MIS[mis]} −{v:.2f}" + (f" псув. −{ps:.2f}" if ps >= 0.005 else "") + f" → {x2:.2f}")
+            x2 = x - v - ps + pr
+            rjad.append(f"{MIS[mis]} {plus}−{v:.2f}" + (f" псув. −{ps:.2f}" if ps >= 0.005 else "") + f" → {x2:.2f}")
             if x2 < 0 <= x:
                 tysk.append(f"{z['nazva']}: СКІНЧИТЬСЯ в {MIS[mis]} (бракує ≈{-x2:.2f} {z['odynytsia']})")
             x = x2
@@ -284,9 +355,10 @@ def pora(args):
         sil = k.get("sil", [None])[0]
         do_serpnia = (12 - misy[0] + 8) % 12 + 1  # місяців від першого місяця пори до кінця серпня включно
         st = dushi(m) * zap["sil"]["vytrata"]["stil_na_doroslyi_na_misiats"] * do_serpnia
+        st += sum(dodatky("sil", y, m, rik_mis, mi)[0] for mi, rik_mis in roky_do_serpnia(misy[0], roky[misy[0]]))  # сіль на сир
         if sil is not None:
             vilno = sil - st
-            print(f"Сіль: є {sil:g} міри; стіл {dushi(m)} душ до кінця серпня ({do_serpnia} міс.) ≈{st:.2f}; на засолювання лишається ≈{max(vilno, 0):.2f} (кадка солонини бере 0,1, квашене 0,02)")
+            print(f"Сіль: є {sil:g} міри; стіл {dushi(m)} душ і сир до кінця серпня ({do_serpnia} міс.) ≈{st:.2f}; на засолювання лишається ≈{max(vilno, 0):.2f} (кадка солонини бере 0,1, квашене 0,02)")
             if vilno < 0.1:
                 tysk.append("сіль: на кадку солонини не вистачить — міняти сир чи вівцю на сіль, або м'ясо в дим (в'ялене)")
     # наперед: чи стане сіна, дров і зерна до кінця «горизонту» (рахунок за звичайною погодою наступних пір)
@@ -306,7 +378,7 @@ def pora(args):
                 break
         if not dali:
             continue
-        treba = sum(vytrata(zap[zid], mi, m, {}, druha, ri) or 0 for mi, ri in dali)
+        treba = sum((vytrata(zap[zid], mi, m, {}, druha, ri) or 0) + dodatky(zid, y, m, ri, mi)[0] - dodatky(zid, y, m, ri, mi)[1] for mi, ri in dali)
         print(f"Наперед — {zap[zid]['nazva']}: на кінець пори ≈{max(x, 0):.2f}, {slova} треба ще ≈{treba:.2f} {zap[zid]['odynytsia']}")
         if max(x, 0) < treba:  # дефіцит усередині пори вже показано вище — тут лише наступні місяці
             tysk.append(f"{zap[zid]['nazva']}: {slova} бракує ≈{treba - max(x, 0):.2f} {zap[zid]['odynytsia']} (звичайна погода) — дія пори: міняти, позичати, різати, рубати, збирати")
@@ -328,6 +400,26 @@ def pora(args):
             mark = f"  ← ТРЕБА ЛАГОДИТИ: {g['chym_chynyat']['robota']} ({g['chym_chynyat']['material']}); не лагодити — {g['yakshcho_ne_chynyty']}"
             tysk.append(f"знос «{g['nazva']}»: {b2:g} ≤ {g['porih']}")
         print(f"- {g['nazva']}: {b:g} → {b2:g}{mark}")
+    # птиця й молоко (hospodarstvo-torhivlya.md §5.2, §5.4): лише рахунок і тиск, кидків нема
+    k_, g_, piven = ptytsia(m)
+    yai = [mi for mi in misy if mi in (4, 5, 6, 7, 8)]
+    if yai and k_:
+        nesuchky = max(k_ - (1 if piven else 0), 0)
+        print(f"Яйця: ≈{2 * nesuchky} на тиждень ({nesuchky} несучок × 2; {', '.join(MIS[mi] for mi in yai)}) — на стіл, не в комору [МОДЕЛЬ]")
+    syr_pory = sum(syr_za_misiats(y, m, roky[mi], mi) for mi in misy)
+    if syr_pory:
+        print(f"Сир: +{syr_pory:.1f} головки за пору (корів у доїнні {doini(m, roky[misy[-1]])}; межа рук — {MEZHA_SYRU_LITO} за літо на сироварку) [МОДЕЛЬ]")
+    if pora_ == "осінь" and (k_ or g_):
+        korm = (k_ + g_) * KORM_PTYTSI_NA_ZYMU
+        tysk.append(f"птиця на зиму: кур {k_}, гусей {g_} — корму ≈{korm:.2f} міри зерна (лист.–бер.); що понад зимову зграю — під ніж чи на плату (рішення)")
+    if pora_ == "весна" and k_ and piven is not None:
+        husak = STADO.ye_samets(m["selo"]["stado"].get("kohorty", []), "гуси", "гусак", "husak")
+        tysk.append("птиця: " + ("півень є — квочка сідає (виводок — кидок року, hospodarstvo.py)" if piven else "півня нема — курчат не буде (міняти?)")
+                    + ("; гусака нема — гусенят не буде" if g_ and not husak else ""))
+    if pora_ in ("весна", "літо") and doini(m, roky[misy[-1]]) == 0 and any(r_[0] == "корови" and (chyslo(r_[1]) or 0) > 0 for r_ in m["selo"]["hudoba"]):
+        tysk.append("молоко: корів у доїнні цього року нема (яловіли) — сиру не буде; молоко лише з торішніх, що не запущені")
+    elif pora_ == "літо" and 0 < syr_pory < 3:
+        tysk.append(f"сир: за літо лише ≈{syr_pory:.1f} головки — у доїнні {doini(m, roky[misy[-1]])} корова, питво двору забирає решту; на продаж нема")
     print("\n── Тиск (рішення — за персонажем; рушій не вирішує) ──")
     print("\n".join("! " + t for t in tysk) if tysk else "нема")
     pz = next(p for p in y["sezonnyi_lantsiuh"]["pory"] if p["pora"] == pora_)

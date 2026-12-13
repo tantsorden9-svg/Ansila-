@@ -155,6 +155,9 @@ def main():
     for shcho, p in SELO:
         print(f"{shcho}: {'ТАК' if R.random() < p else 'ні'}")
 
+    print("\n── 10б. Двори села (тріска; selo.dvory — hospodarstvo-torhivlya.md §5.7) ──")
+    svit.dvory_rik(d, kat, R)
+
     print("\n── 11. Стосунки (state/stosunky.json — 2 пари зсуваються; причину взяти з подій року) ──")
     st = json.loads((ROOT / "state" / "stosunky.json").read_text(encoding="utf-8"))
     for a, b, s, chomu, koly in R.sample(st["pary"], min(2, len(st["pary"]))):

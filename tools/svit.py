@@ -69,6 +69,105 @@ def main():
         print(f"- {imya}{vs} [{grupa}]: {pod}")
 
 
+# ── Тріска дворів (hospodarstvo-torhivlya.md §5.7, 5.7а) ──────────────────────────────
+LINII_DVORU = [("свій хліб і худоба — нічого понад", 30), ("наймити, толока", 12), ("рибалка", 8), ("ткаля, полотно", 8),
+               ("тесля, кадки", 6), ("бортник", 6), ("воли напрокат", 6), ("гончар", 4), ("коваль", 2),
+               ("пастух громади", 6), ("гребені, кістка", 4), ("вівці, вовна на обмін", 8)]
+STATOK_NAZVA = {1: "голод", 2: "бідний", 3: "середній", 4: "заможний", 5: "багатий"}
+
+
+def _chysla(s):
+    import re
+    return [int(x) for x in re.findall(r"(?<![\d.])([1-5])(?![\d.])", str(s))]
+
+
+def dvory_rik(d, kat, r=None):
+    """Щорічний кидок дворів села: (1) поки є [?] — заповнює їх (скільки дворів, мовчазні, руки, статок,
+    лінія, тягло, сусідні села); (2) статок кожного двору ±1 за урожаєм, руками й лихом; наслідки — що Ансіла бачить.
+    Записане в книзі не чіпає: лише поля з «[?]». Рушій не пише в mayno.json."""
+    r = r or random.Random()
+    dv = d.get("selo", {}).get("dvory")
+    if not dv:
+        print("selo.dvory нема — пропуск")
+        return
+    riadky = dv["riadky"]
+    # (1) скільки дворів і мовчазні
+    if "[?]" in str(dv.get("kilkist", "")):
+        kilk = r.choices([19, 20, 21], [25, 50, 25])[0]
+        kruha = r.choice([1, 2])
+        vidomi = len(riadky) - 1 + kruha  # «двоє з-під кручі» — 1 чи 2 двори
+        treba = kilk - vidomi
+        print(f"Скільки дворів зараз (кидок): {kilk}; «двоє з-під кручі» — {kruha} двір(и); відомих {vidomi} → бракує {treba}")
+        zhyvi = 0
+        for m in dv.get("movchazni", []):
+            if "[?]" not in str(m.get("stan", "")):
+                continue
+            if zhyvi < treba and r.random() < 0.6:
+                zhyvi += 1
+                st = "живий"
+            else:
+                st = r.choices(["вимер", "злився (до рідні, вдови)"], [45, 55])[0]
+            print(f"  мовчазний двір {m['dvir']}: {st}")
+        if treba > zhyvi:
+            print(f"  + {treba - zhyvi} незгаданих дворів — хто вони, назвати з книги (лист. 383, тріска) чи з таблиці ліній")
+        elif treba < zhyvi:
+            print(f"  ! живих мовчазних більше, ніж бракує ({zhyvi} > {treba}) — звірити")
+    # (2) заповнити [?] у рядках
+    zapovneno = {}
+    for rd in riadky:
+        dod = []
+        if "[?]" in str(rd.get("ruky", "")):
+            if "[?]" in str(rd.get("hto", "[?]")):
+                dod.append(f"руки: {r.randint(1, 4)} дорослі, {r.randint(0, 4)} дітей")
+            else:
+                dod.append("руки — порахувати з «hto» і lyudy.json (люди відомі, не кидати)")
+        if "[?]" in str(rd.get("statok", "")):
+            ch = _chysla(rd["statok"])
+            s = r.randint(min(ch), max(ch)) if len(ch) > 1 else (ch[0] if ch else r.choices([1, 2, 3, 4], [10, 35, 40, 15])[0])
+            zapovneno[rd["n"]] = s
+            dod.append(f"статок {s} ({STATOK_NAZVA[s]})" + (" — підтверджено" if len(ch) == 1 else ""))
+        if "[?]" in str(rd.get("liniia", "")):
+            if str(rd["liniia"]).startswith("[?]"):
+                dod.append(f"лінія: {r.choices(*zip(*LINII_DVORU))[0]}")
+            else:
+                dod.append(f"лінія — {'жива' if r.random() < 0.5 else 'згасла'} ({rd['liniia'].split(' — ')[0]})")
+        if "[?]" in str(rd.get("tiahlo", "")):
+            st_ = zapovneno.get(rd["n"]) or (_chysla(rd.get("statok")) or [3])[0]
+            dod.append("тягло: " + ("є" if r.random() < 0.2 * st_ else "позичає"))
+        if dod:
+            print(f"  двір {rd['n']} ({rd['dvir']}) — заповнити: " + "; ".join(dod))
+    # (3) рух статку за рік
+    zsuv = {"поганий": -1, "добрий": 1}.get(kat, 0)
+    print(f"Статок дворів за рік (урожай — {kat}; d6 {zsuv:+d}, ремесло +1, одні руки −1, лихо −1: ≤2 → −1, ≥6 → +1) [МОДЕЛЬ]:")
+    print("  (двір Ансіли — не кидається: його статок рахує hospodarstvo.py з лишку; щойно заповнені — рухаються з наступного року)")
+    for rd in riadky:
+        ch = _chysla(rd.get("statok"))
+        if rd["n"] == 1 or len(ch) != 1 or "[?]" in str(rd.get("statok")):
+            continue
+        lykho = r.random() < 0.1
+        lin = str(rd.get("liniia", ""))
+        remeslo = bool(lin) and "[?]" not in lin and not lin.startswith("свій хліб")
+        ruky = _chysla(rd.get("ruky"))
+        odni = bool(ruky) and "[?]" not in str(rd.get("ruky")) and ruky[0] <= 1
+        k = r.randint(1, 6) + zsuv - lykho + remeslo - odni
+        nove = max(1, min(5, ch[0] + (-1 if k <= 2 else 1 if k >= 6 else 0)))
+        nasl = ""
+        if nove == 1:
+            nasl = " → голод: віддає дитину в наймити / позичає зерно / продає корову / повертає смугу / іде геть"
+        elif nove >= 4 and nove > ch[0]:
+            nasl = " → наймає, бере смугу, купує тягло, дає в борг; заздрять"
+        print(f"  {rd['dvir']}: {ch[0]} → {nove} (кидок {k}{'; лихо — падіж, пожежа чи смерть годувальника' if lykho else ''}){nasl}")
+    print("  яма громади: внесок від дворів зі статком 3+ — кидок волі (≈1 з 3) у кожного; не автомат")
+    for s in dv.get("susidni_sela", []):
+        dod = []
+        if "[?]" in str(s.get("statok", "")):
+            dod.append(f"статок {r.choices([2, 3, 4], [30, 50, 20])[0]}")
+        if "[?]" in str(s.get("vidkryto", "")):
+            dod.append("дорога " + ("відкрита" if r.random() < 0.5 else "закрита"))
+        if dod:
+            print(f"  сусіднє село {s['selo']}: " + "; ".join(dod))
+
+
 def _main_body():
     main()
 

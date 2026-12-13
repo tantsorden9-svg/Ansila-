@@ -142,3 +142,17 @@ def perestarili(stado, rik, mis=9, st=None):
         if v is not None and mezha is not None and v > mezha:
             out.append(f"{opys} ({vyd}) нар. {nar}{f' ×{n}' if n > 1 else ''}: вік {v} > межі {mezha} — нема запису смерті (з межі щопори кидок природної смерті)")
     return out
+
+
+def ye_samets(kohorty, vyd, slovo, pole):
+    """Чи є півень/гусак (hospodarstvo-torhivlya.md §5.4): окрема когорта зі stat == slovo, або поле pole
+    в когорті виду: True чи рядок, що починається з «є». Рядок «нема…», False, None — нема."""
+    for k in kohorty:
+        if k.get("vyd") != vyd:
+            continue
+        if k.get("stat") == slovo and sum(k.get("nar", {}).values() or [1]) > 0:
+            return True
+        v = k.get(pole)
+        if v is True or (isinstance(v, str) and v.strip().startswith("є")):
+            return True
+    return False

@@ -4,6 +4,7 @@
   python3 tools/build_book.py
 """
 import html, json, pathlib, re, sys
+from inventar import rechi_page, CSS as INV_CSS, JS as INV_JS  # сторінка «Ансіла: речі й двір» (tools/inventar.py)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
@@ -326,6 +327,16 @@ def hosp_page():
     return "".join(o)
 
 
+def rechi_html():
+    """«Ансіла: речі й двір» — фігура зі слотами й інвентар у картинках, з state/mayno.json."""
+    f = ROOT / "state" / "mayno.json"
+    if not f.exists():
+        return ""
+    y = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
+    return rechi_page(json.loads(f.read_text(encoding="utf-8")),
+                      json.loads(y.read_text(encoding="utf-8")) if y.exists() else None)
+
+
 def build():
     chapters = []
     def num(f):
@@ -357,7 +368,9 @@ def build():
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
                 .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False))
                 .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False))
-                .replace("__HOSP__", json.dumps(hosp_page(), ensure_ascii=False)))
+                .replace("__HOSP__", json.dumps(hosp_page(), ensure_ascii=False))
+                .replace("__RECHI__", json.dumps(rechi_html(), ensure_ascii=False))
+                .replace("/*__INV_CSS__*/", INV_CSS).replace("/*__INV_JS__*/", INV_JS))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 
@@ -500,6 +513,7 @@ table.geo{width:100%;border-collapse:collapse;font-size:.85rem;margin:.6rem 0 2r
 table.geo th,table.geo td{text-align:left;padding:.35rem .4rem;border-bottom:1px solid var(--rule);vertical-align:top}
 table.geo th{color:var(--notch);font-weight:600}
 .mapwrap{overflow-x:hidden}
+/*__INV_CSS__*/
 </style>
 </head>
 <body>
@@ -509,6 +523,7 @@ const CH = __DATA__;
 const MAP = __MAP__;
 const PEOPLE = __PEOPLE__;
 const HOSP = __HOSP__;
+const RECHI = __RECHI__;
 const app = document.getElementById("app");
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
@@ -542,6 +557,7 @@ function toc(){
   h += `<div class="year">Довідка</div>`;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
+  if(RECHI) h += `<p class="maplink"><a href="#rechi">Ансіла: речі й двір у картинках →</a></p>`;
   if(HOSP) h += `<p class="maplink"><a href="#hosp">Господарство: що є, що прибуло, що втрачено →</a></p>`;
   app.innerHTML = h;
 }
@@ -575,13 +591,20 @@ function hosp(){
   window.scrollTo(0,0);
 }
 
+function rechi(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Ансіла: речі й двір</h2><p class="sub">Що на ньому, що в торбі, у коморі й у дворі</p></header><article>${RECHI}</article>`;
+  window.scrollTo(0,0);
+}
+
 function route(){
+  if(location.hash === "#rechi") return rechi();
   if(location.hash === "#hosp") return hosp();
   if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#mapa") return mapa();
   const n = parseInt(location.hash.slice(1),10);
   isNaN(n) ? toc() : chapter(n);
 }
+/*__INV_JS__*/
 addEventListener("hashchange", route);
 route();
 </script>

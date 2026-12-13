@@ -19,7 +19,9 @@ ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
-import hospodarstvo, shlyakh, svit, kydky_log  # noqa: E402
+import hospodarstvo, shlyakh, svit, kydky_log, zdorovya  # noqa: E402
+
+PROBA = False
 
 R = random.Random()
 
@@ -39,7 +41,7 @@ PRYRODA = {
 ZNAKY = [("знаку нема — рік як рік", 40), ("птах залетів у хату", 6), ("собака вив три ночі", 6), ("грім без дощу", 6), ("сова на стрісі", 6), ("затемнення сонця чи місяця — б'ють у казани", 3), ("дуб біля поля поховань уразило громом", 3), ("вода в джерелі під кручею стала каламутна", 5), ("теля чи ягня з вадою", 5), ("сон про мертвого — просить їсти", 10), ("комета або падуча зоря", 4), ("вогонь у печі згас сам", 6)]
 OBRIADY = [("обряди року — як звичай, без пригод", 40), ("весняна жертва: хтось не дав свою частку — сварка громади", 10), ("весняна жертва: тварина впала не на той бік / кров не пішла — поганий знак", 8), ("найдовша ніч: слово сказали не так — шепочуться", 6), ("хтось не їв жертовного — підозра (християнин? образився?)", 6), ("поминання: на могилах хтось копав — вкрали посуд", 5), ("ворожіння на прутах (материн звичай) — випало ясне «так» чи «ні»", 8), ("чужі (гуни, втікачі) побачили обряд — сміялися або приєдналися", 5), ("оберіг: дитині чи худобі чіпляють ікло, раковину, червону нитку — після хвороби", 12)]
 DVIR = [("здоровий рік", 55), ("хворіє легко (кашель, живіт, зуб, нарив) — тиждень-два", 25), ("травма (поріз, падіння, опік, удар худоби) — місяць", 9), ("тяжка хвороба — місяць, непевно", 6), ("старіє помітно (зір, коліна, спина, зуби)", 5)]
-SELO = [("сватання або весілля в селі", 0.6), ("народилась дитина в рідні чи сусідів", 0.7), ("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45), ("сварка на раді (межа, толока, данина)", 0.4), ("злодійство в селі", 0.2), ("пожежа", 0.07), ("вовки взяли худобу в когось", 0.35), ("хтось пішов із села (на захід, у найми, з гунами)", 0.2), ("хтось чужий оселився", 0.2)]
+SELO = [("сватання або весілля в селі", 0.6), ("народилась дитина в сусідів (свої двори й близька рідня — кидок вагітності в tools/zdorovya.py)", 0.7), ("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45), ("сварка на раді (межа, толока, данина)", 0.4), ("злодійство в селі", 0.2), ("пожежа", 0.07), ("вовки взяли худобу в когось", 0.35), ("хтось пішов із села (на захід, у найми, з гунами)", 0.2), ("хтось чужий оселився", 0.2)]
 
 
 def vybir(tabl):
@@ -119,37 +121,48 @@ def main():
 
     print("\n── 8. Живий світ ──")
     ly = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
+    zd = zdorovya.load()["lyudy"]  # двір і близька рідня (state/zdorovya.json) — у §9, кожен щороку
     blyzki, daleki = [], []
     for p in ly["lyudy"]:
-        if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or p.get("grupa") == "Родина Ансіли":
+        if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or p.get("grupa") == "Родина Ансіли" or p["imya"] in zd:
             continue
         (blyzki if p.get("grupa") in ("Родина брата", "Село над гирлом Синюхи") else daleki).append((p["imya"], vik(p, rik), p.get("grupa", "")))
     for p in ly.get("bez_viku", []):
-        if "†" in p.get("hto", ""):
+        if "†" in p.get("hto", "") or p["imya"] in zd:
             continue
         (blyzki if p.get("grupa") in ("Родина брата", "Село над гирлом Синюхи", "Родина Ансіли") else daleki).append((p["imya"], None, p.get("grupa", "")))
     podii, vagy = zip(*svit.PODII)
     print("Поруч (село, рідня) — 5:")
     for imya, v, g in R.sample(blyzki, min(5, len(blyzki))):
-        pod = "ПОМИРАЄ (перевір причину й пору)" if R.random() < svit.shans_smerti(v) else R.choices(podii, vagy)[0]
-        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {pod}")
+        m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, kat == "поганий")
+        pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert`" if R.random() < svit.shans_smerti(v) * m else R.choices(podii, vagy)[0]
+        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {pod}" + (f"  (здоров'я: {chomu})" if chomu else ""))
     print("Далеко (двір reiks, сусіди) — 2; у розділ лише якщо дійде вість (збирач, солевози):")
     for imya, v, g in R.sample(daleki, min(2, len(daleki))):
         pod = "ПОМИРАЄ" if R.random() < svit.shans_smerti(v) else R.choices(podii, vagy)[0]
         print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {pod}")
 
-    print("\n── 9. Двір (кожен, хто їсть із двору, і близька рідня) ──")
-    for p in ly["lyudy"]:
-        if p.get("grupa") not in ("Родина Ансіли",) or (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik:
+    print("\n── 9. Двір і близька рідня (Родина Ансіли + усі з state/zdorovya.json; кожен щороку) ──")
+    dvir = [p for p in ly["lyudy"] if p.get("grupa") == "Родина Ансіли" or p["imya"] in zd]
+    dvir += [dict(p, nar=zd[p["imya"]]["nar"], mis=zd[p["imya"]].get("mis", 1)) for p in ly.get("bez_viku", [])
+             if p["imya"] in zd and "nar" in zd[p["imya"]] and "†" not in p.get("hto", "")]
+    for p in dvir:
+        if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or zd.get(p["imya"], {}).get("smert"):
             continue
         v = vik(p, rik)
-        if R.random() < svit.shans_smerti(v):
-            pod = "ПОМИРАЄ (перевір причину й пору)"
+        m, chomu = zdorovya.mnozhnyk_smerti(p["imya"], rik, kat == "поганий")
+        if R.random() < svit.shans_smerti(v) * m:
+            pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert` (з ознак людини; ознака — в тексті раніше)"
         else:
-            pod = vybir(DVIR)
-            if pod.startswith("старіє") and v < 45:
-                pod = "здоровий рік"
-        print(f"- {p['imya']}, {v}: {pod}")
+            pod = "живий; хвороби — кидком кожної пори: `tools/zdorovya.py pora`"
+        print(f"- {p['imya']}, {v}: {pod}" + (f"  (здоров'я: {chomu})" if chomu else ""))
+
+    print("\n── 9б. Здоров'я року (tools/zdorovya.py: міцність, хронічне, пошесть у селі; doslidzhennya/zdorovya.md) ──")
+    zdorovya.rik_(R, rik, kat, PROBA)
+    print("Кидок здоров'я кожної пори (ознаки, вагітність, пологи наперед; --holod, коли рушій показав нестачу їжі):")
+    for pora_, r_ in (("осінь", n), ("зима", n), ("весна", rik), ("літо", rik)):
+        print(f"  python3 tools/zdorovya.py pora {pora_} --rik {r_}")
+    print(f"Смерть з аркуша: python3 tools/zdorovya.py smert <ім'я> --rik {rik} [--vid-misiatsia M]")
 
     print("\n── 10. Село ──")
     for shcho, p in SELO:
@@ -170,6 +183,7 @@ def main():
 if __name__ == "__main__":
     if "--proba" in sys.argv:  # пробний запуск: перевірити, що скрипт працює; у журнал кидків не пишеться й кидком не вважається
         sys.argv.remove("--proba")
+        PROBA = True
         print("!!! ПРОБА — не кидок, у розділ не брати !!!")
         main()
     else:

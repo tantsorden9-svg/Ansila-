@@ -28,15 +28,26 @@ PODII = [  # (подія, вага)
 
 
 def shans_smerti(vik):
+    """Шанс померти за рік за віком [МОДЕЛЬ: римська демографія й таблиці Коула–Демені «Захід, рівень 3–4»,
+    doslidzhennya/zdorovya.md §2]: до року — чверть немовлят, до п'яти — третина-дві п'ятих.
+    Множник людини (міцність, хронічні лінії, тяжка хвороба за рік) — tools/zdorovya.py mnozhnyk_smerti."""
     if vik is None:
         return 0.02
+    if vik < 1:
+        return 0.27
     if vik < 5:
-        return 0.06
+        return 0.055
+    if vik < 15:
+        return 0.01
+    if vik < 40:
+        return 0.013
     if vik < 50:
-        return 0.015
+        return 0.02
     if vik < 60:
-        return 0.04
-    return 0.08
+        return 0.037
+    if vik < 70:
+        return 0.065
+    return 0.13
 
 
 def main():

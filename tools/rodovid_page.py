@@ -47,7 +47,7 @@ def roky(o, L, rik, mis):
     """(народження, смерть, вік зараз або на смерть, живий?)"""
     nar = o.get("nar", L.get("nar"))
     pom = o.get("pom", L.get("pom"))
-    pryb = L.get("pryblyzno")
+    pryb = L.get("pryblyzno") or o.get("pryblyzno")
     zhyvyi = pom is None
     if zhyvyi:
         v = vik(nar, L.get("mis", o.get("mis")), rik, mis)
@@ -105,7 +105,11 @@ def podii(hto):
 def karta(o, L, rody, rik, mis, koly=""):
     n, pom, v, zhyvyi = roky(o, L, rik, mis)
     rid = rody.get(o["rid"], ["", ""])[0]
-    if zhyvyi:
+    if o.get("rq"):
+        rq = o["rq"]
+    elif o.get("dolia_nevidoma"):
+        rq = "доля після останнього запису невідома"
+    elif zhyvyi:
         rq = f"нар. {n}" + (f" · {v} на {koly or rik}" if v is not None else "")
     else:
         rq = f"{n} — † {pom}" + (f" · прожив{'ла' if o['stat'] == 'ж' else ''} {v}" if v is not None else "")
@@ -113,7 +117,9 @@ def karta(o, L, rody, rik, mis, koly=""):
     if o.get("zviazok"):
         z.append(f"Зв'язок із двором: {o['zviazok']}")
     if o.get("imia_nema"):
-        z.append("Ім'я в книзі не записано.")
+        z.append("Ім'я в книзі не записано." + (" Стать теж не записана — малюнок умовний." if o.get("stat_nema") else ""))
+    if o.get("dolia_nevidoma"):
+        z.append("Чи живі на 386 — книга не каже [?].")
     if o.get("rysy"):
         z.append("\nРиси:\n" + "\n".join(f"• {r}" for r in o["rysy"]))
     if o.get("shliakh"):
@@ -188,7 +194,8 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         L = LM.get(o.get("lyudy", ""), {})
         rq, z, (n, pom, v, zhyvyi) = karta(o, L, rody, rik, mis, koly)
         kol = rody.get(o["rid"], ["", "#888"])[1]
-        symb.append(portret(o["id"], o["stat"], v, zhyvyi, kol, o.get("volossia")))
+        zh_p = zhyvyi and not o.get("rq")
+        symb.append(portret(o["id"], o["stat"], o.get("v_portret", v), zh_p, kol, o.get("volossia")))
         x, y = pos(o)
         im = o["imya"]
         if o.get("hurt"):
@@ -201,7 +208,11 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         rk = f"{n}–{pom}" if not zhyvyi else f"{n} · {v}" if v is not None else n
         if not zhyvyi and o.get("pom") == "малими":
             rk = "† малими"
-        klas = "rt" + ("" if zhyvyi else " rm") + (" rg" if o.get("heroi") else "")
+        if o.get("dolia_nevidoma"):
+            rk = "доля невідома"
+        if o.get("rk"):
+            rk, zhyvyi = o["rk"], False
+        klas = "rt" + ("" if zhyvyi else " rm") + (" rg" if o.get("heroi") else "") + (" ru" if o.get("dolia_nevidoma") else "")
         tiles.append(
             f'<g class="{klas}" data-n="{e(o["imya"])}" data-q="{e(rq)}" data-z="{e(z)}" data-i="p-{o["id"]}" tabindex="0" role="button">'
             f'<rect x="{x}" y="{y}" width="{TW}" height="{TH}" rx="9" class="rb" style="stroke:{kol}"/>'
@@ -225,7 +236,7 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
            + "".join(lines) + "".join(tiles) + "</svg>")
     return ("<h3>Родове дерево</h3>"
             '<p class="de">Від батьків Ансіли до онуків; знизу — люди двору не за кров\'ю. Гортай убік, торкни людину — '
-            "картка: роки, риси, шлях і всі події з книги. Сіре з † — померлі. Портрети умовні: облич і волосся книга не описує.</p>"
+            "картка: роки, риси, шлях і всі події з книги. Сіре з † — померлі; рамка крапками — доля після останнього запису невідома. Портрети умовні: облич і волосся книга не описує.</p>"
             f'<div class="rodleg">{leg}</div>'
             f'<svg width="0" height="0" style="position:absolute">{"".join(symb)}</svg>'
             f'<div class="rodwrap">{svg}</div>')
@@ -238,6 +249,7 @@ CSS = """
 .rodsvg .rt{cursor:pointer}
 .rodsvg .rt:hover .rb,.rodsvg .rt:focus .rb{fill:color-mix(in srgb,var(--notch) 14%,var(--daub-2))}
 .rodsvg .rg .rb{stroke-width:2.6}
+.rodsvg .ru .rb{stroke-dasharray:1.5 3}
 .rodsvg .rm .rb{fill:color-mix(in srgb,var(--daub) 70%,var(--daub-2));stroke-dasharray:4 3}
 .rodsvg .rn{fill:var(--soot);font-size:11.5px;font-weight:600;text-anchor:middle}
 .rodsvg .rm .rn{fill:var(--soot-2)}

@@ -571,6 +571,7 @@ def hudoba_za_stattiu(d, yadro):
             pid = f"{v} р." if v is not None else "?"
             if stat == "кури" and kur and kur.get("piven") and i_ == 0:
                 ik_, zn_, sdn = "piven", "♂", "півень — " + kur["piven"]
+                pid, v = "?", None
             z = f"народився: {nar}; вік на кінець пори: {v if v is not None else '?'}" + (f"; стадія: {sdn}" if sdn else "") + (f"\n{dod}" if dod else "")
             kartky.append(f'<button class="hk" data-n="{e(nazva)} {zn_}" data-q="{e(pid)}" data-z="{e(z)}" data-i="{ik_}">'
                           f'<svg class="mi"><use href="#i-{ik_}"/></svg><i class="st">{zn_}</i><span>{e(pid)}</span></button>')
@@ -578,7 +579,13 @@ def hudoba_za_stattiu(d, yadro):
             continue
         if not kartky:
             kartky.append('<span class="nema">нема — 7 під ніж, жовт.–лист. 385</span>')
-        o.append(f'<div class="hr2"><span class="hn">{znak} {e(nazva)} <b>{len(hol)}</b></span><span class="hi">{"".join(kartky)}</span></div>')
+        nadp = f'{znak} {e(nazva)} <b>{len(hol)}</b>'
+        if stat == "кури" and kur and kur.get("piven") and hol:
+            nadp = f'♀ кури <b>{len(hol) - 1}</b> + ♂ півень <b>1</b>'
+        if stat == "віл":
+            vy = sum(1 for h in hol if (h[5].get("hrupa") == "воли"))
+            nadp += f' <span class="age">у ярмі {vy}' + (f' · молодий холощений {len(hol) - vy}' if len(hol) > vy else "") + "</span>"
+        o.append(f'<div class="hr2"><span class="hn">{nadp}</span><span class="hi">{"".join(kartky)}</span></div>')
     gus = next((k for k in st.get("kohorty", []) if k.get("stat") == "гуски"), None)
     if gus is not None and gus.get("husak") is False:
         o.append('<div class="hr2"><span class="hn">♂ гусак <b>0</b></span><span class="hi"><span class="nema">нема — гуски не несуть на виплід</span></span></div>')
@@ -629,7 +636,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
              f'<p class="hto"><b>{e(imia)}</b> <span>{e(vik)}</span></p></div>')
     o.append(f'<div class="col">{"".join(sl["r"])}</div></section>')
     if hid == "hayna":
-        o.append('<p class="legend">Колір волосся Гайни в книзі не записано — малюнок умовний. Рубець на правій долоні — з 367.</p>')
+        o.append('<p class="legend">Колір волосся й борода Гайни в книзі не записані — малюнок умовний. Рубець на правій долоні — з 367.</p>')
     if a.get("de"):
         o.append(f'<p class="tilo"><b>Де живе:</b> {e(a["de"])}</p>')
     if a.get("tilo"):
@@ -665,7 +672,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
     if hid != "ansila" and ans:
         rows = [r for r in ans.get("odyah", []) + ans.get("znaryaddya", []) + ans.get("zapysy", []) if len(r) > 3 and r[3] != "—"]
         if rows:
-            o.append(f'<h3>Речі Ансіли — куди пішли <span class="age">{e(nd.get("ansila", ""))[:60]}</span></h3>'
+            o.append(f'<h3>Речі Ансіли — куди пішли <span class="age">{e(nd.get("ansila", "").split(",")[0].split(" — ")[0])}</span></h3>'
                      '<p class="de">Небіжчика кладуть в одязі; що лишилось — кидок і звичай (journal/kydky.md, 13.12.2026). Сіре — у могилі.</p>'
                      '<div class="sitka">')
             for r in rows:

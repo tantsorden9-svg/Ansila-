@@ -4,7 +4,7 @@
   python3 tools/build_book.py
 """
 import html, json, pathlib, re, sys
-from inventar import rechi_page, CSS as INV_CSS, JS as INV_JS  # сторінка «Ансіла: речі й двір» (tools/inventar.py)
+from inventar import rechi_page, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
@@ -269,8 +269,32 @@ def people_page(chapters):
     return "".join(out)
 
 
+def opovidach():
+    """Поточний оповідач — живий із «оповідач» у state/lyudy.json (без pom)."""
+    f = ROOT / "state" / "lyudy.json"
+    if not f.exists():
+        return ""
+    d = json.loads(f.read_text(encoding="utf-8"))
+    for p in d.get("lyudy", []):
+        if "оповідач" in p.get("hto", "") and not p.get("pom"):
+            return p.get("imya", "")
+    return ""
+
+
+# підписи стовпців для рядків-словників (selo.linii, vyroby, dvory, dilianky)
+KOL = {"liniia": "Лінія", "stan": "Стан", "potrebuie": "Що треба", "daie": "Що дає", "komu": "Кому", "istoriia": "Історія",
+       "vyrib": "Виріб", "sekret": "Секрет", "slava": "Слава 0–4", "kanal": "Канал", "kleimo": "Клеймо", "nasliduvachi": "Наслідувачі",
+       "prodano_torik": "Продано торік", "n": "№", "dvir": "Двір", "hto": "Хто", "maiut": "Що мають", "statok": "Статок 1–5",
+       "ruky": "Руки", "tiahlo": "Тягло", "khid": "Хід", "rozd": "Розділи", "nazva": "Що", "chastka": "Частка", "zvidky": "Звідки",
+       "chyia": "Чия", "mira_seredni": "Мір у середній рік", "torik": "Торік", "mitka": "Примітка", "selo": "Село", "shcho": "Що там",
+       "vidkryto": "Дорога", "kopytsi": "Копиць", "syrovarky": "Сироварок", "pomichnytsi": "Помічниць", "piven": "Півень", "husak": "Гусак"}
+PRYKHOVANI = {"id", "dzherelo_kydka"}
+
+
 def hosp_page():
-    """«Господарство» з state/mayno.json: що є в Ансіли, у дворі в селі, при дворі reiks; рік за роком; ціни; демографія."""
+    """«Двір і господарство» (злиття #hosp і #rechi, 13.12.2026): Зараз — картинки (inventar.rechi_page) і таблиці лише
+    там, де картинки нема; Як живе двір — лінії, вироби, ціни року, двори села, ділянки; Історія — шлях, рік за роком,
+    знос поштучно, двір Гайни, двір reiks, демографія, ціни, міри. Усе з state/mayno.json."""
     f = ROOT / "state" / "mayno.json"
     if not f.exists():
         return ""
@@ -280,11 +304,75 @@ def hosp_page():
     def tab(rows, head=("Що", "Скільки", "Звідки / стан")):
         h = "".join(f"<th>{e(x)}</th>" for x in head)
         b = "".join("<tr>" + "".join(f"<td>{e(str(c))}</td>" for c in r) + "</tr>" for r in rows)
-        return f'<table class="geo">{"<tr>" + h + "</tr>"}{b}</table>'
+        return f'<div class="tw"><table class="geo">{"<tr>" + h + "</tr>"}{b}</table></div>'
+
+    def tabd(rows):
+        """Таблиця з рядків-словників: стовпці — ключі в порядку появи, без службових."""
+        rows = [r for r in rows if isinstance(r, dict)]
+        if not rows:
+            return ""
+        kl = []
+        for r in rows:
+            for k in r:
+                if k not in kl and not k.startswith("_") and k not in PRYKHOVANI:
+                    kl.append(k)
+        tak = lambda v: "так" if v is True else "ні" if v is False else v
+        return tab([[tak(r.get(k, "")) for k in kl] for r in rows], [KOL.get(k, k) for k in kl])
+
+    def pro(x):
+        return f'<p class="legend">{e(x["_pro"])}</p>' if isinstance(x, dict) and x.get("_pro") else ""
 
     nd = d.get("na_datu", {})
     a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
     o = ['<p class="legend">[запис] — є в книзі; [МОДЕЛЬ] — оцінка; [?] — невідомо. Числа змінюються після кожного розділу.</p>']
+    # --- 1. Зараз
+    o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(nd.get("selo", ""))}</span></h2>')
+    if nd.get("ansila") or a.get("de"):
+        o.append(f'<p class="tilo"><b>Ансіла:</b> {e(nd.get("ansila") or a.get("de", ""))}'
+                 + (f'. {e(a["rezhym"])}' if a.get("rezhym") else "") + "</p>")
+    o.append(rechi_html())
+    kom0 = [x for x in s.get("komora", []) if str(x[0]).startswith("_")]
+    if kom0: o.append(f'<p class="legend">Комора: {e(" ".join(str(c) for c in kom0[0][1:]))}</p>')
+    for k, nazva in (("lyudy", "Люди двору"), ("zerno", "Зерно"), ("borhy", "Борги")):
+        if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
+    if s.get("yama_hromady"):
+        ya = s["yama_hromady"]
+        o.append("<h4>Яма громади</h4>" + ((tab(ya) if ya and isinstance(ya[0], list) else tab([ya])) if isinstance(ya, list) else f"<p>{e(ya if isinstance(ya, str) else json.dumps(ya, ensure_ascii=False))}</p>"))
+    for k, nazva in (("posada", "Ансіла: посада"), ("zapasy", "Ансіла: запаси"), ("zapysy", "Ансіла: записи")):
+        if a.get(k): o.append(f"<h4>{nazva}</h4>" + tab(a[k]))
+    # --- 2. Як живе двір
+    o.append('<h2 class="rozdil">Як живе двір</h2>')
+    for k, nazva in (("linii", "Лінії доходу"), ("vyroby", "Вироби й слава")):
+        x = s.get(k)
+        if x: o.append(f"<h3>{nazva}</h3>" + pro(x) + tabd(x.get("riadky", [])))
+    tr = d.get("tsiny_roku")
+    if tr:
+        vsi = [k for k in tr if not k.startswith("_") and k != "bazovi" and isinstance(tr[k], dict)]
+        tovary = [k for k in tr.get("bazovi", {}) if not k.startswith("_")]
+        roky = [k for k in vsi if any(t_ in tr[k] for t_ in tovary)]
+        rows = [[t_, tr["bazovi"].get(t_, "")] + [tr[rk].get(t_, "") for rk in roky] for t_ in tovary]
+        o.append("<h3>Ціни року (у мірах зерна)</h3>" + pro(tr) + pro(tr.get("bazovi")) + tab(rows, ["Що", "Добрий рік"] + roky))
+        for rk in vsi:
+            for kk, nz in (("_pro", "звідки"), ("koef", "ринок"), ("torh", "торг")):
+                if tr[rk].get(kk): o.append(f"<p><b>{e(rk)}, {nz}:</b> {e(tr[rk][kk])}</p>")
+    dv = s.get("dvory")
+    if dv:
+        o.append(f"<h3>Двори села — {e(str(dv.get('kilkist', '')))}</h3>" + pro(dv)
+                 + (f'<p class="legend">Скільки дворів — звідки: {e(dv["kilkist_dzherelo"])}</p>' if dv.get("kilkist_dzherelo") else "")
+                 + tabd(dv.get("riadky", [])))
+        if dv.get("trisky_zarubky"): o.append(f"<p><b>Тріска:</b> {e(dv['trisky_zarubky'])}</p>")
+        for k, nazva in (("movchazni", "Мовчазні двори"), ("znykly", "Зникли")):
+            v = dv.get(k)
+            if v: o.append(f"<h4>{nazva}</h4>" + (tabd(v) if isinstance(v[0], dict) else "<p>" + e("; ".join(map(str, v))) + "</p>"))
+        if dv.get("susidni_sela"): o.append("<h4>Сусідні села</h4>" + tabd(dv["susidni_sela"]))
+    dl = s.get("dilianky")
+    if dl:
+        o.append("<h3>Смуги, луки, город</h3>" + pro(dl))
+        for k, nazva in (("smuhy", "Смуги"), ("luky", "Луки"), ("horody", "Городи")):
+            if dl.get(k): o.append(f"<h4>{nazva}</h4>" + tabd(dl[k]))
+        if dl.get("nevidome"): o.append("<p><b>Невідоме:</b> " + e("; ".join(map(str, dl["nevidome"]))) + "</p>")
+    # --- 3. Історія
+    o.append('<h2 class="rozdil">Історія</h2>')
     sh = d.get("shlyakh")
     if sh:
         o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>")
@@ -293,28 +381,14 @@ def hosp_page():
         if sh.get("istoriia"): o.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
         for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
             if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
-    o.append(f"<h3>Ансіла при собі <span class=\"age\">{e(nd.get('ansila',''))}</span></h3>")
-    if a.get("de"): o.append(f"<p>{e(a['de'])}. {e(a.get('rezhym',''))}</p>")
-    for k, nazva in (("posada", "Посада"), ("odyah", "Одяг"), ("znaryaddya", "Знаряддя й снасть"),
-                     ("zapasy", "Запаси"), ("zapysy", "Записи"), ("pry_sobi_v_dorozi", "У дорогу")):
-        if a.get(k): o.append(f"<h4>{nazva}</h4>" + tab(a[k]))
-    for k, nazva in (("kharch", "Що їсть"), ("tilo", "Тіло")):
-        if a.get(k): o.append(f"<p><b>{nazva}:</b> {e(a[k])}</p>")
-    o.append(f"<h3>Двір у селі <span class=\"age\">{e(nd.get('selo',''))}</span></h3>")
-    if s.get("de"): o.append(f"<p>{e(s['de'])}</p>")
-    for k, nazva in (("lyudy", "Люди"), ("zerno", "Зерно"), ("komora", "Комора — запаси на зиму"), ("hudoba", "Худоба"), ("rechi", "Речі й срібло"),
-                     ("budivli", "Будівлі"), ("zemlya", "Земля"), ("borhy", "Борги")):
-        if s.get(k): o.append(f"<h4>{nazva}</h4>" + tab(s[k], ("Хто", "Що", "Примітка") if k == "lyudy" else ("Що", "Скільки", "Звідки / стан")))
+    if d.get("rik_za_rokom"):
+        o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
     zn = d.get("znos")
-    if zn:
-        NZ = {"dakh_stiny": "дах і стіни", "pich": "піч і долівка", "instrument": "інструмент", "odyah": "одяг і взуття", "posud": "посуд і кадки", "snasti": "снасті"}
-        o.append("<h4>Знос (бали 0–10; на порозі — лагодити)</h4>" + tab([[NZ.get(r[0], r[0]), r[1], r[2]] for r in zn.get("hrupy", [])], ("Група", "Бали", "Стан")))
-        if zn.get("poshtuchno"): o.append(tab(zn["poshtuchno"], ("Важлива річ", "Стан")))
+    if zn and zn.get("poshtuchno"):
+        o.append("<h3>Знос поштучно</h3>" + tab(zn["poshtuchno"], ("Важлива річ", "Стан")))
     dh = d.get("dvir_hayny")
     if dh:
         o.append(f"<h3>Двір Гайни</h3><p>{e(dh.get('de',''))}</p>" + tab(dh.get("maino", [])))
-    if d.get("rik_za_rokom"):
-        o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
     o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3>")
     for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")):
         if r.get(k): o.append(f"<h4>{nazva}</h4>" + tab(r[k]))
@@ -325,6 +399,12 @@ def hosp_page():
     if d.get("odynytsi"):
         o.append("<h3>Міри</h3>" + tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це")))
     return "".join(o)
+
+
+def dvir_sub():
+    """Підзаголовок сторінки «Двір і господарство»: чий двір і хто розповідає."""
+    hto = html.escape(opovidach())
+    return "Двір над гирлом Синюхи" + (f" — тепер розповідає {hto}" if hto else "") + ": що є, як живе, що було"
 
 
 def rechi_html():
@@ -369,7 +449,7 @@ def build():
                 .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False))
                 .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False))
                 .replace("__HOSP__", json.dumps(hosp_page(), ensure_ascii=False))
-                .replace("__RECHI__", json.dumps(rechi_html(), ensure_ascii=False))
+                .replace("__DVIR_SUB__", json.dumps(dvir_sub(), ensure_ascii=False))
                 .replace("/*__INV_CSS__*/", INV_CSS).replace("/*__INV_JS__*/", INV_JS))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
@@ -513,6 +593,8 @@ table.geo{width:100%;border-collapse:collapse;font-size:.85rem;margin:.6rem 0 2r
 table.geo th,table.geo td{text-align:left;padding:.35rem .4rem;border-bottom:1px solid var(--rule);vertical-align:top}
 table.geo th{color:var(--notch);font-weight:600}
 .mapwrap{overflow-x:hidden}
+.tw{overflow-x:auto;max-width:100%}
+h2.rozdil{font-size:1.25rem;font-weight:600;margin:2.6rem 0 .4rem;padding-top:.6rem;border-top:2px solid var(--notch)}
 /*__INV_CSS__*/
 </style>
 </head>
@@ -523,7 +605,7 @@ const CH = __DATA__;
 const MAP = __MAP__;
 const PEOPLE = __PEOPLE__;
 const HOSP = __HOSP__;
-const RECHI = __RECHI__;
+const DVIR_SUB = __DVIR_SUB__;
 const app = document.getElementById("app");
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
@@ -557,8 +639,7 @@ function toc(){
   h += `<div class="year">Довідка</div>`;
   if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
-  if(RECHI) h += `<p class="maplink"><a href="#rechi">Ансіла: речі й двір у картинках →</a></p>`;
-  if(HOSP) h += `<p class="maplink"><a href="#hosp">Господарство: що є, що прибуло, що втрачено →</a></p>`;
+  if(HOSP) h += `<p class="maplink"><a href="#dvir">Двір і господарство: що є, як живе, що було →</a></p>`;
   app.innerHTML = h;
 }
 
@@ -586,19 +667,13 @@ function lyudy(){
   window.scrollTo(0,0);
 }
 
-function hosp(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Господарство</h2><p class="sub">Що має Ансіла, що є в дворі, рік за роком</p></header><article>${HOSP}</article>`;
-  window.scrollTo(0,0);
-}
-
-function rechi(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Ансіла: речі й двір</h2><p class="sub">Що на ньому, що в торбі, у коморі й у дворі</p></header><article>${RECHI}</article>`;
+function dvir(){
+  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Двір і господарство</h2><p class="sub">${DVIR_SUB}</p></header><article>${HOSP}</article>`;
   window.scrollTo(0,0);
 }
 
 function route(){
-  if(location.hash === "#rechi") return rechi();
-  if(location.hash === "#hosp") return hosp();
+  if(["#dvir","#hosp","#rechi"].includes(location.hash)) return dvir();  // старі посилання #hosp і #rechi ведуть сюди
   if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#mapa") return mapa();
   const n = parseInt(location.hash.slice(1),10);

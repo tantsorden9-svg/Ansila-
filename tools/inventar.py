@@ -848,6 +848,11 @@ try:
 except ImportError:
     _ROD_CSS = ""
 CSS = CSS.replace("__ROD__", _ROD_CSS)
+for _m in ("karty_hud", "selo_plan"):
+    try:
+        CSS += __import__(_m).CSS
+    except ImportError:
+        pass
 
 JS = r"""
 (function(){

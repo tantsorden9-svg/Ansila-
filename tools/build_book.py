@@ -352,9 +352,14 @@ def hosp_page():
                 if tr[rk].get(kk): o.append(f"<p><b>{e(rk)}, {nz}:</b> {e(tr[rk][kk])}</p>")
     dv = s.get("dvory")
     if dv:
-        o.append(f"<h3>Двори села — {e(str(dv.get('kilkist', '')))}</h3>" + pro(dv)
+        try:
+            import selo_plan
+            o.append(selo_plan.selo_html(dv))
+        except ImportError:
+            pass
+        o.append(f"<details class=\"tabl\"><summary>Двори села таблицею — {e(str(dv.get('kilkist', '')))}, для звірки</summary>" + pro(dv)
                  + (f'<p class="legend">Скільки дворів — звідки: {e(dv["kilkist_dzherelo"])}</p>' if dv.get("kilkist_dzherelo") else "")
-                 + tabd(dv.get("riadky", [])))
+                 + tabd(dv.get("riadky", [])) + "</details>")
         if dv.get("trisky_zarubky"): o.append(f"<p><b>Тріска:</b> {e(dv['trisky_zarubky'])}</p>")
         for k, nazva in (("movchazni", "Мовчазні двори"), ("znykly", "Зникли")):
             v = dv.get(k)
@@ -366,6 +371,12 @@ def hosp_page():
         for k, nazva in (("smuhy", "Смуги"), ("luky", "Луки"), ("horody", "Городи")):
             if dl.get(k): o.append(f"<h4>{nazva}</h4>" + tabd(dl[k]))
         if dl.get("nevidome"): o.append("<p><b>Невідоме:</b> " + e("; ".join(map(str, dl["nevidome"]))) + "</p>")
+    # --- карти (13.12.2026, п. 11): місцевість, двір reiks, шлях Ансіли в масштабі
+    try:
+        import karty_hud
+        o.append('<h2 class="rozdil">Карти</h2>' + karty_hud.karty_html())
+    except (ImportError, FileNotFoundError):
+        pass
     # --- 3. Історія
     o.append('<h2 class="rozdil">Історія</h2>')
     for sh in [d.get("shlyakh")] + list(d.get("shlyakh_poperedni") or []):  # поточний оповідач, тоді попередні

@@ -5,6 +5,7 @@
 """
 import html, json, pathlib, re, sys
 from inventar import rechi_page, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
+from poznachky import ochystyty, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
@@ -324,7 +325,7 @@ def hosp_page():
 
     nd = d.get("na_datu", {})
     a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
-    o = ['<p class="legend">[запис] — є в книзі; [МОДЕЛЬ] — оцінка; [?] — невідомо. Числа змінюються після кожного розділу.</p>']
+    o = ['<p class="legend">' + MK_LEG + ' Числа змінюються після кожного розділу.</p>']
     # --- 1. Зараз
     o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(nd.get("selo", ""))}</span></h2>')
     o.append(rechi_html())
@@ -460,14 +461,17 @@ def build():
         chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor, "hody": hody,
                          "year": (yr.group(0) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
+        c = chapters[-1]
+        for k in ("title", "sub", "kor", "body"):
+            c[k] = ochystyty(c[k])
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
-                .replace("__MAP__", json.dumps(map_page(), ensure_ascii=False))
-                .replace("__PEOPLE__", json.dumps(people_page(chapters), ensure_ascii=False))
-                .replace("__HOSP__", json.dumps(hosp_page(), ensure_ascii=False))
-                .replace("__DVIR_SUB__", json.dumps(dvir_sub(), ensure_ascii=False))
-                .replace("/*__INV_CSS__*/", INV_CSS).replace("/*__INV_JS__*/", INV_JS))
+                .replace("__MAP__", json.dumps(ochystyty(map_page()), ensure_ascii=False))
+                .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
+                .replace("__HOSP__", json.dumps(ochystyty(hosp_page()), ensure_ascii=False))
+                .replace("__DVIR_SUB__", json.dumps(ochystyty(dvir_sub()), ensure_ascii=False))
+                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 

@@ -34,8 +34,8 @@ def inline(t):
 
 
 def md_to_html(md):
-    """Мінімальний markdown: #, ##, *курсив*, **жирний**, абзаци, --- як розрив."""
-    title, sub, parts, para, items = "", "", [], [], []
+    """Мінімальний markdown: #, ##, ### (сцена; ✦ — вузол), *курсив*, **жирний**, абзаци, списки, таблиці |…|, --- як розрив."""
+    title, sub, parts, para, items, rows = "", "", [], [], [], []
 
     def flush():
         if para:
@@ -44,11 +44,31 @@ def md_to_html(md):
         if items:
             parts.append('<ul class="notes">' + "".join("<li>" + inline(i) + "</li>" for i in items) + "</ul>")
             items.clear()
+        if rows:
+            cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows if not re.fullmatch(r"\|[\s|:-]+\|", r)]
+            if not cells:
+                rows.clear()
+                return
+            h = "".join(f"<th>{inline(c)}</th>" for c in cells[0])
+            b = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in cells[1:])
+            parts.append(f'<table class="geo"><tr>{h}</tr>{b}</table>')
+            rows.clear()
 
     for line in md.splitlines():
         s = line.strip()
+        if s.startswith("|") and s.endswith("|") and len(s) > 1:
+            if not rows:
+                flush()  # абзац чи список перед таблицею
+            rows.append(s)
+            continue
+        elif rows:
+            flush()
         if s.startswith("# ") and not title:
             title = s[2:].strip()
+        elif s.startswith("### "):
+            flush()
+            hd = s[4:].strip()
+            parts.append(('<h4 class="key">' if hd.startswith("✦") else "<h4>") + inline(hd) + "</h4>")
         elif s.startswith("## "):
             flush()
             hd = s[3:].strip()
@@ -439,6 +459,8 @@ ul.who{list-style:none;padding:0;margin:.4rem 0 1.4rem}
 ul.who li{padding:.35rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;line-height:1.45}
 ul.who li b{color:var(--soot)} ul.who .age,h3 .age{color:var(--notch);font-size:.85rem;font-weight:400}
 ul.who li.dead{opacity:.6}
+article h4{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--soot)}
+article h4.key{font-size:1.05rem;border-top:1px solid var(--notch);padding-top:.8rem;margin-top:2.4rem}
 article h3.key{color:var(--soot);font-size:1.12rem;border-top:1px solid var(--notch);padding-top:.9rem;margin-top:2.8rem}
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
 hr.notes-hr{border:0;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}

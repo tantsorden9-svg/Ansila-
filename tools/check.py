@@ -122,6 +122,47 @@ KINETS_RE = re.compile(r"^## (Наслідки року|Науковий ком�
 PORIADOK = ["Осінь", "Зима", "Весна", "Літо"]
 
 
+def tablytsia_pory(p, pislia, nazva, zle):
+    """format.md §2: після «Підсумку пори» — таблиця «Господарство на кінець пори», числа якої
+    збігаються зі знімком рушія (state/mayno.json → pidsumky_por, пише tools/yadro.py --zapysaty)."""
+    mr = re.match(r"## (Осінь|Зима|Весна|Літо) (\d{3})(?:/\d?(\d{2}))?(?![\d/])", p.group(0))
+    if not mr:
+        zle(f"«{nazva}» — у заголовку пори нема року («## Осінь 383», «## Зима 383/84»)")
+        return
+    rik = mr.group(2) + (f"/{mr.group(3)}" if mr.group(3) else "")  # «383/384» і «383/84» — як yadro.znak_pory
+    znak = f"«{mr.group(1).lower()}» {rik}"
+    # перша таблиця, що починається з «Господарство на кінець пори», — лише її рядки (до першого не-табличного рядка)
+    ryadky, v_tabl = [], False
+    for l in pislia.splitlines():
+        l = l.strip()
+        if l.startswith("|"):
+            if re.fullmatch(r"\|[\s|:-]+\|", l):
+                continue
+            klit = [c.strip() for c in l.strip("|").split("|")]
+            if not v_tabl and klit[0].startswith("Господарство на кінець пори"):
+                v_tabl = True
+            if v_tabl:
+                ryadky.append(klit)
+        elif v_tabl:
+            break
+    if not ryadky or not ryadky[0][0].startswith("Господарство на кінець пори"):
+        zle(f"«{nazva}» — після «Підсумку пори» нема таблиці «Господарство на кінець пори» (`python3 tools/yadro.py pidsumok {mr.group(1).lower()} --rik {rik}`)")
+        return
+    try:
+        znimky = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8")).get("pidsumky_por", {})
+    except Exception as e:  # noqa: BLE001
+        zle(f"не вдалося прочитати state/mayno.json — {e}")
+        return
+    if znak not in znimky:
+        zle(f"«{nazva}» — нема знімка рушія {znak} (спершу `yadro.py pora … --zapysaty`)")
+        return
+    treba = [list(r) for r in znimky[znak]["tablytsia"]]
+    ye = [r[:2] for r in ryadky[1:]]
+    if ye != treba:
+        rizne = [f"«{' | '.join(a)}» ≠ «{' | '.join(b)}»" for a, b in zip(ye, treba) if a != b] or [f"рядків {len(ye)}, треба {len(treba)}"]
+        zle(f"«{nazva}» — таблиця не збігається зі знімком рушія {znak}: " + "; ".join(rizne[:3]))
+
+
 def budova_roku(path, t):
     """state/format.md §2, §5: розділ з 255 — пори по порядку, у кожній «**Стан.**», ≥2 сцени, «**Підсумок пори.**»;
     рік дописано — усі 4 пори, потім «## Наслідки року» і «## Науковий коментар», без «Далі»;
@@ -161,6 +202,8 @@ def budova_roku(path, t):
             zle(f"«{nazva}» — менше 2 сцен «###» (pravyla.md §0)")
         if "**Підсумок пори.**" not in chast:
             zle(f"«{nazva}» — нема «**Підсумок пори.**»")
+        else:
+            tablytsia_pory(p, chast.split("**Підсумок пори.**", 1)[1], nazva, zle)
     ostannii = proza.rstrip().splitlines()[-1].strip()
     dali = re.match(r"^\*Далі — .+\*$", ostannii)
     dopysano = nazvy[-1] == "Літо" and len(nazvy) == len(PORIADOK[PORIADOK.index(nazvy[0]):])

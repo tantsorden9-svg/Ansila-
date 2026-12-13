@@ -4,7 +4,13 @@
   python3 tools/yadro.py stan                                   — що в коморі, худоба, знос (з state/mayno.json)
   python3 tools/yadro.py pora <осінь|зима|весна|літо> "<погода з аркуша року>" --rik N [--vid <місяць>] [--druha-pich] [--zapysaty]
       --vid 10 — почати пору з жовтня (перехідний цикл 255: стан — кінець вересня 383, вересень уже прожито)
+  python3 tools/yadro.py pidsumok <пора> --rik N               — таблиця «Господарство на кінець пори» зі знімка (вставити в «Підсумок пори»)
+  python3 tools/yadro.py znimok <пора> --rik N                 — зробити знімок для пори, вже записаної до 13.12.2026 (лише якщо його нема)
   python3 tools/yadro.py perevir                                — дані читаються, поля на місці
+
+Знімок: з --zapysaty рушій кладе в state/mayno.json → pidsumky_por["«пора» рік"] таблицю на кінець пори
+(худоба по головах, зерно, сіно, сіль, дрова, солонина, знос) і тиск цього запуску. tools/check.py --lint
+звіряє таблицю в «Підсумку пори» розділу з цим знімком — числа беруться з рушія, не з голови.
 
 Дані: doslidzhennya/yadro/yadro-dani.json (норми, псування, знос — переважно [МОДЕЛЬ]);
 поточні числа — state/mayno.json → selo.komora, selo.hudoba, selo.rechi (сіль), znos.
@@ -238,6 +244,26 @@ def pora(args):
             print(f"Сіль: є {sil:g} міри; стіл {dushi(m)} душ до кінця серпня ({do_serpnia} міс.) ≈{st:.2f}; на засолювання лишається ≈{max(vilno, 0):.2f} (кадка солонини бере 0,1, квашене 0,02)")
             if vilno < 0.1:
                 tysk.append("сіль: на кадку солонини не вистачить — міняти сир чи вівцю на сіль, або м'ясо в дим (в'ялене)")
+    # наперед: чи стане сіна, дров і зерна до кінця «горизонту» (рахунок за звичайною погодою наступних пір)
+    # лише до найближчого поповнення: сіно й дрова — осінь і зима (далі трава, сінокіс, рубка); зерно — до жнив (не влітку)
+    GORYZONT = {"sino": (3, "до кінця березня", ("осінь", "зима")), "drova": (3, "до кінця березня", ("осінь", "зима")),
+                "zerno": (7, "до жнив (кінець липня)", ("осінь", "зима", "весна"))}
+    for zid, (do_mis, slova, pory_g) in GORYZONT.items():
+        x = kinec.get(zid)
+        if x is None or zid not in zap or pora_ not in pory_g:
+            continue
+        mis, dali = misy[-1], []
+        while mis != do_mis:
+            mis = mis % 12 + 1
+            dali.append(mis)
+            if len(dali) > 12:
+                break
+        if not dali:
+            continue
+        treba = sum(vytrata(zap[zid], mi, m, {}, druha) or 0 for mi in dali)
+        print(f"Наперед — {zap[zid]['nazva']}: на кінець пори ≈{max(x, 0):.2f}, {slova} треба ще ≈{treba:.2f} {zap[zid]['odynytsia']}")
+        if max(x, 0) < treba:  # дефіцит усередині пори вже показано вище — тут лише наступні місяці
+            tysk.append(f"{zap[zid]['nazva']}: {slova} бракує ≈{treba - max(x, 0):.2f} {zap[zid]['odynytsia']} (звичайна погода) — дія пори: міняти, позичати, різати, рубати, збирати")
     # знос
     print("\nЗнос за пору (бали 0–10; поріг — «треба лагодити»):")
     pid = PORA_ID[pora_]
@@ -262,7 +288,7 @@ def pora(args):
     print("Рішення пори: " + "; ".join(pz["rishennia_personazha"]))
     print("Вихід пори (вхід наступної): " + "; ".join(pz["vykhid"]))
     if "--zapysaty" in args:
-        zapys(m, kinec, nove_zn, pora_, args)
+        zapys(m, kinec, nove_zn, pora_, args, tysk)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")
 
@@ -270,11 +296,35 @@ def pora(args):
 MITKA = re.compile(r"^рахунок рушія на кінець пори «[^»]+» \S+ \[МОДЕЛЬ\]; запис до рушія: ")
 
 
-def zapys(m, kinec, nove_zn, pora_, args):
+def znak_pory(pora_, args):
+    if "--rik" not in args or args.index("--rik") + 1 >= len(args):
+        sys.exit("потрібно --rik N (напр. --rik 383/84)")
     rik = re.sub(r"\s+", "", args[args.index("--rik") + 1])
     rik = re.sub(r"^(\d{3})/\d?(\d{2})$", r"\1/\2", rik)  # «383/384» і «383/84» — той самий рік
+    return f"«{pora_}» {rik}"
+
+
+ZNOS_KOROTKO = {"dakh_stiny": "дах і стіни", "pich": "піч", "instrument": "інструмент", "odyah": "одяг", "posud": "посуд", "snasti": "снасті"}
+
+
+def znimok(m):
+    """Рядки таблиці «Господарство на кінець пори» — з mayno.json як він є (після --zapysaty)."""
     s = m["selo"]
-    znak = f"«{pora_}» {rik}"
+    hud = " · ".join(f"{r[0]} {r[1]}" for r in s.get("hudoba", []) if r[0] not in ("собака", "кіт"))
+    kom = {r[0]: r[1] for r in s.get("komora", [])}
+    sil = next((r[1] for r in s.get("rechi", []) if r[0] == "сіль"), kom.get("сіль", "[?]"))
+    zn = " · ".join(f"{ZNOS_KOROTKO.get(r[0], r[0])} {r[1]}" for r in m.get("znos", {}).get("hrupy", []))
+    return [["Худоба", hud], ["Зерно", kom.get("зерно", "[?]")], ["Сіно", kom.get("сіно", "[?]")], ["Сіль", sil],
+            ["Дрова", kom.get("дрова", "[?]")], ["Солонина", kom.get("солонина", "[?]")], ["Знос (бали 0–10)", zn]]
+
+
+def tablytsia(rjadky):
+    return "\n".join(["| Господарство на кінець пори (рушій, [МОДЕЛЬ]) | |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rjadky])
+
+
+def zapys(m, kinec, nove_zn, pora_, args, tysk=()):
+    s = m["selo"]
+    znak = znak_pory(pora_, args)
     zn = m.setdefault("znos", {})
     zapysani = zn.setdefault("zapysani_pory", [zn["ostannia_pora"]] if zn.get("ostannia_pora") else [])
     if znak in zapysani:
@@ -308,8 +358,29 @@ def zapys(m, kinec, nove_zn, pora_, args):
             r[1] = f"{nove_zn[r[0]]:g}".replace(".", ",")
     zn["ostannia_pora"] = znak
     zapysani.append(znak)
+    m.setdefault("pidsumky_por", {})[znak] = {"tablytsia": znimok(m), "tysk_zapysu": list(tysk)}
     FM.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"\nЗаписано в state/mayno.json: залишки комори й бали зносу на кінець пори {znak} (позначено [МОДЕЛЬ] — рахунок рушія).")
+    print("Таблиця для «Підсумку пори» (python3 tools/yadro.py pidsumok …):\n" + tablytsia(m["pidsumky_por"][znak]["tablytsia"]))
+
+
+def pidsumok(args, stvoryty=False):
+    if not args or args[0] not in PORY or "--rik" not in args:
+        sys.exit("pidsumok|znimok <пора> --rik N")
+    y, m = load()
+    znak = znak_pory(args[0], args)
+    ps = m.setdefault("pidsumky_por", {})
+    if stvoryty:
+        if znak in ps:
+            sys.exit(f"Знімок {znak} уже є — не переписую.")
+        if znak not in m.get("znos", {}).get("zapysani_pory", []) or m["znos"].get("ostannia_pora") != znak:
+            sys.exit(f"Знімок можна зробити лише для останньої записаної пори (зараз — {m.get('znos', {}).get('ostannia_pora')}).")
+        ps[znak] = {"tablytsia": znimok(m), "tysk_zapysu": ["(знімок зроблено після запису, 13.12.2026; тиск першого запуску — у журналі циклу)"]}
+        FM.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Знімок {znak} записано в state/mayno.json → pidsumky_por.")
+    if znak not in ps:
+        sys.exit(f"Знімка {znak} нема: спершу `pora … --zapysaty`.")
+    print(tablytsia(ps[znak]["tablytsia"]))
 
 
 def stan():
@@ -336,12 +407,13 @@ def perevir():
     for r in m["znos"]["hrupy"]:
         assert r[0] in gids, f"знос: невідома група {r[0]}"
     for r in m["selo"]["komora"]:
-        assert r[0] == "_пояснення" or r[0] in KOMORA_ID or r[0] in ("гриби сушені", "горіхи ліщини", "кізяк, солома на паливо"), f"комора: рядок без id — {r[0]}"
+        assert r[0] == "_пояснення" or r[0] in KOMORA_ID or r[0] in ("гриби сушені", "горіхи ліщини", "кізяк, солома на паливо") or r[0].startswith("сирі дрова"), f"комора: рядок без id — {r[0]}"
     print("yadro: гаразд")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in ("stan", "pora", "perevir") or (a[0] == "pora" and len(a) < 3):
+    if not a or a[0] not in ("stan", "pora", "perevir", "pidsumok", "znimok") or (a[0] == "pora" and len(a) < 3):
         print(__doc__); sys.exit(2)
-    {"stan": lambda: stan(), "perevir": lambda: perevir(), "pora": lambda: pora(a[1:])}[a[0]]()
+    {"stan": lambda: stan(), "perevir": lambda: perevir(), "pora": lambda: pora(a[1:]),
+     "pidsumok": lambda: pidsumok(a[1:]), "znimok": lambda: pidsumok(a[1:], stvoryty=True)}[a[0]]()

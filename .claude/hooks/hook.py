@@ -163,6 +163,21 @@ def perevirka_cyklu():
         problemy.append(f"розділ {n:03d} є, а journal/{n:03d}.md нема (крок 6 /dali)")
     if f"після циклу {n}" not in chytaj("state/stan.md", 6).lower():
         problemy.append(f"state/stan.md не каже «після циклу {n}» (крок 7 /dali)")
+    jf = ROOT / "journal" / f"{n:03d}.md"
+    rozd = next((f for f in (ROOT / "chapters").glob(f"{n:03d}-*.md")), None)
+    if n >= 255 and jf.exists() and rozd:
+        # pravyla.md §0г: «нестача → дія» — рядок у журналі для кожної написаної пори
+        j = jf.read_text(encoding="utf-8")
+        pory_r = list(re.finditer(r"^## ((?:Осінь|Зима|Весна|Літо) \S+)", rozd.read_text(encoding="utf-8"), re.M))
+        sek = j.split("## Тиск → дія", 1)[1].split("\n## ", 1)[0] if "## Тиск → дія" in j else None
+        if not pory_r:
+            pass  # розділ-вузол без пір — рядків «Тиск → дія» не треба
+        elif sek is None:
+            problemy.append(f"journal/{n:03d}.md без розділу «## Тиск → дія» (pravyla.md §0г)")
+        else:
+            for pm in pory_r:
+                if not re.search(rf"^- {re.escape(pm.group(1))}:", sek, re.M):
+                    problemy.append(f"journal/{n:03d}.md «Тиск → дія»: нема рядка «- {pm.group(1)}: …» (pravyla.md §0г)")
     return problemy
 
 

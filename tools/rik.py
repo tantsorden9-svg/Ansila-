@@ -121,31 +121,40 @@ def main():
 
     print("\n── 8. Живий світ ──")
     ly = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
-    zd = zdorovya.load()["lyudy"]  # двір і близька рідня (state/zdorovya.json) — у §9, кожен щороку
+    zd_ = zdorovya.load()
+    zd, ne = zd_["lyudy"], zd_.get("ne_vidstezhuiutsia", {})  # двір і рідня — у §9; решта зі здоров'ям — тут, смерть щороку кожному
     blyzki, daleki = [], []
-    for p in ly["lyudy"]:
-        if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or p.get("grupa") == "Родина Ансіли" or p["imya"] in zd:
+    for p in ly["lyudy"] + ly.get("bez_viku", []):
+        h = zd.get(p["imya"], {})
+        nar = p.get("nar", h.get("nar"))
+        if zdorovya.mertvyi(p, h, rik) or (nar is not None and nar > rik) \
+                or p.get("grupa") in zdorovya.DVIR_GRUPY or p["imya"] in ne:
             continue
-        (blyzki if p.get("grupa") in ("Родина брата", "Село над гирлом Синюхи") else daleki).append((p["imya"], vik(p, rik), p.get("grupa", "")))
-    for p in ly.get("bez_viku", []):
-        if "†" in p.get("hto", "") or p["imya"] in zd:
-            continue
-        (blyzki if p.get("grupa") in ("Родина брата", "Село над гирлом Синюхи", "Родина Ансіли") else daleki).append((p["imya"], None, p.get("grupa", "")))
+        v = None if nar is None else vik(dict(p, nar=nar, mis=p.get("mis", h.get("mis", 1))), rik)
+        (blyzki if p.get("grupa") == "Село над гирлом Синюхи" else daleki).append((p["imya"], v, p.get("grupa", "")))
     podii, vagy = zip(*svit.PODII)
-    print("Поруч (село, рідня) — 5:")
-    for imya, v, g in R.sample(blyzki, min(5, len(blyzki))):
+    print("Смерть — кидок кожному (здоров'я: tools/zdorovya.py; причину й місяць дає `zdorovya.py smert`):")
+    pomerly = set()
+    for imya, v, g in blyzki + daleki:
         m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, kat == "поганий")
-        pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert`" if R.random() < svit.shans_smerti(v) * m else R.choices(podii, vagy)[0]
-        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {pod}" + (f"  (здоров'я: {chomu})" if chomu else ""))
-    print("Далеко (двір reiks, сусіди) — 2; у розділ лише якщо дійде вість (збирач, солевози):")
+        if R.random() < svit.shans_smerti(v) * m:
+            pomerly.add(imya)
+            print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: ПОМИРАЄ" + (f"  (здоров'я: {chomu})" if chomu else ""))
+    if not pomerly:
+        print("- ніхто")
+    blyzki = [x for x in blyzki if x[0] not in pomerly]
+    daleki = [x for x in daleki if x[0] not in pomerly]
+    print("Поруч (село) — події, 3:")
+    for imya, v, g in R.sample(blyzki, min(3, len(blyzki))):
+        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(podii, vagy)[0]}")
+    print("Далеко (коло при дворі, двір reiks, сусіди) — події, 2; у розділ лише якщо дійде вість (збирач, солевози):")
     for imya, v, g in R.sample(daleki, min(2, len(daleki))):
-        pod = "ПОМИРАЄ" if R.random() < svit.shans_smerti(v) else R.choices(podii, vagy)[0]
-        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {pod}")
+        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(podii, vagy)[0]}")
 
-    print("\n── 9. Двір і близька рідня (Родина Ансіли + усі з state/zdorovya.json; кожен щороку) ──")
-    dvir = [p for p in ly["lyudy"] if p.get("grupa") == "Родина Ансіли" or p["imya"] in zd]
+    print("\n── 9. Двір і близька рідня (Родина Ансіли й Родина брата; кожен щороку; решта учасників — у §8) ──")
+    dvir = [p for p in ly["lyudy"] if p.get("grupa") in zdorovya.DVIR_GRUPY]
     dvir += [dict(p, nar=zd[p["imya"]]["nar"], mis=zd[p["imya"]].get("mis", 1)) for p in ly.get("bez_viku", [])
-             if p["imya"] in zd and "nar" in zd[p["imya"]] and "†" not in p.get("hto", "")]
+             if p.get("grupa") in zdorovya.DVIR_GRUPY and p["imya"] in zd and "nar" in zd[p["imya"]] and "†" not in p.get("hto", "")]
     for p in dvir:
         if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or zd.get(p["imya"], {}).get("smert"):
             continue

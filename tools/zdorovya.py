@@ -15,13 +15,16 @@
         аркуш року (tools/rik.py N — вересень N−1 … серпень N) дав «ПОМИРАЄ»: причина — з ліній ознак людини;
         місяць — так, щоб ознака була в тексті раніше. M — перший місяць, який ще не написаний (за замовчуванням вересень).
   Пора: --rik — рік, коли пора почалась: осінь 386 → 386, зима 386/87 → 386, весна 387 → 387, літо 387 → 387.
+  python3 tools/zdorovya.py zavesty <ім'я> --vahy K/Z/D --chomu "чому такі ваги" [--nar ВІД-ДО] [--oznaka "пора|рік|коли|що|лінія|легко/тяжко"]… [--nazavzhdy "…"]… [--proba]
+        нова названа людина (у lyudy.json) — запис здоров'я: міцність кидком з вагами, рік народження кидком у межах книги
+        (коли в lyudy.json його нема), ознаки з книги, що назавжди. Кидок — у journal/kydky.md.
   python3 tools/zdorovya.py perevir [--dopysaty]                — дані читаються, імена є в lyudy.json, усе «назавжди» є в hto (--dopysaty повертає згублене)
 
 Рік кидка в rik.py (tools/rik.py §9б) робить річну частину: зміна міцності (кволий може зміцніти,
 хронічна лінія — загоїтись), пошесть у селі на рік. Без --proba кожен запуск — кидок: пишеться в
 journal/kydky.md і в state/zdorovya.json. Числа — [МОДЕЛЬ], джерела — doslidzhennya/zdorovya.md.
 """
-import json, pathlib, random, sys
+import json, pathlib, random, re, sys
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -92,6 +95,60 @@ def save(z):
 def lyudy():
     d = json.loads(FL.read_text(encoding="utf-8"))
     return {p["imya"]: p for p in d["lyudy"]}
+
+
+DVIR_GRUPY = ("Родина Ансіли", "Родина брата")  # кожен щороку в §9 аркуша; решта — §8 (смерть щороку кожному, події вибірково)
+
+
+def mertvyi(p, h=None, rik=None):
+    """Чи людина мертва: pom (до року rik), smert у zdorovya.json, mertvyi у записі або «†» на початку запису hto
+    (на початку тексту чи після «; » / «, »). «Дочка † серп. 368» — це про дочку, не про саму людину."""
+    if p.get("pom") and (rik is None or p["pom"] <= rik):
+        return True
+    if (h or {}).get("smert") or p.get("mertvyi"):
+        return True
+    return bool(re.search(r"(^|[;,]\s*)\**†", p.get("hto", "")))
+
+
+def zavesty(args):
+    if not args or "--vahy" not in args or "--chomu" not in args:
+        print(__doc__); sys.exit(2)
+    imya = args[0]
+    proba = "--proba" in args
+    z = load()
+    d = json.loads(FL.read_text(encoding="utf-8"))
+    vsi = {p["imya"]: p for p in d["lyudy"] + d.get("bez_viku", [])}
+    if imya not in vsi:
+        print(f"«{imya}» нема в lyudy.json — спершу вписати людину туди."); sys.exit(1)
+    if imya in z["lyudy"]:
+        print(f"«{imya}» уже має запис здоров'я — не перекидати."); sys.exit(1)
+    vahy = [int(x) for x in args[args.index("--vahy") + 1].split("/")]
+    chomu = args[args.index("--chomu") + 1]
+    k = R.random() * 100
+    m = "кволий" if k < vahy[0] else "звичайна" if k < vahy[0] + vahy[1] else "дужий"
+    h = {"mitsnist": m, "mitsnist_chomu": f"кидок {k:.0f} з 100 (ваги {'/'.join(map(str, vahy))}: {chomu})", "linii": {}, "oznaky": []}
+    print(f"- {imya}: {m} (кидок {k:.0f}; ваги {'/'.join(map(str, vahy))}: {chomu})")
+    if m != "звичайна":
+        zakripyty(h, "кволого здоров'я змалку" if m == "кволий" else "міцного здоров'я")
+    if "--nar" in args and vsi[imya].get("nar") is None:
+        vid, do = (int(x) for x in args[args.index("--nar") + 1].split("-"))
+        h["nar"] = R.randint(vid, do)
+        h["nar_chomu"] = f"кидок {vid}–{do}"
+        print(f"  рік народження: {h['nar']} (кидок {vid}–{do})")
+    for i, x in enumerate(args):
+        if x == "--oznaka":
+            p_, rik, koly, shcho, liniia, vazh = args[i + 1].split("|")
+            h["oznaky"].append({"k": indeks(p_, int(rik)), "koly": koly, "shcho": shcho, "liniia": liniia, "vazhkist": vazh,
+                                "dzherelo": "книга (lyudy.json)", "rozihrano": True})
+            h["linii"].setdefault(liniia, {"khronichna": False})
+            print(f"  ознака з книги: {koly} — {shcho} [{liniia}, {vazh}]")
+        elif x == "--nazavzhdy":
+            zakripyty(h, args[i + 1])
+    if proba:
+        print("ПРОБА — нічого не записано."); return
+    z["lyudy"][imya] = h
+    zberehty(z)
+    print("→ записано в state/zdorovya.json")
 
 
 def zakripyty(h, tekst):
@@ -246,8 +303,15 @@ def pora(args):
         if (pom and pom <= rv) or h.get("smert") or (nar is not None and nar > rv):
             continue
         zhyvi.append(imya)
+    grupy = {p["imya"]: p.get("grupa") for p in json.loads(FL.read_text(encoding="utf-8"))["lyudy"]
+             + json.loads(FL.read_text(encoding="utf-8")).get("bez_viku", [])}
+    zhyvi.sort(key=lambda i: grupy.get(i) not in DVIR_GRUPY)
+    dali = False
     for imya in zhyvi:
         h = z["lyudy"][imya]
+        if not dali and grupy.get(imya) not in DVIR_GRUPY:
+            dali = True
+            print("\nСело, коло при дворі, двір reiks — у розділ, коли оповідач бачить сам або дійде вість; ознака лишається в стані й рахується далі:")
         v = vik(imya, z, ly, rv)
         ryadky = []
         # 0. тяжкі ознаки з минулих пір: лікували чи ні → хронічна (вказівка Дена 13.12.2026)
@@ -565,6 +629,8 @@ def perevir():
     zgub = [f"{i}: {t}" for i, h in z["lyudy"].items() if i in vsi for t in h.get("nazavzhdy", []) if t not in vsi[i].get("hto", "")]
     bezp = [i for i, h in z["lyudy"].items() if h.get("bezplidna") and h["bezplidna"].get("zapys") not in h.get("nazavzhdy", [])]
     bez_ly = [i for i, h in z["lyudy"].items() if h.get("nazavzhdy") and i not in vsi]
+    ne = z.get("ne_vidstezhuiutsia", {})
+    bez_zd = [i for i, p in vsi.items() if i not in z["lyudy"] and i not in ne and not mertvyi(p)]
     print("zdorovya.json: людей", len(z["lyudy"]), "; без запису в lyudy.json і без nar:", bad or "нема")
     print("назавжди (заборони, хронічне, пологи, смерть) — у hto lyudy.json:", "усе на місці" if not zgub else "ЗГУБЛЕНО:")
     for r in zgub:
@@ -577,7 +643,9 @@ def perevir():
         for r in zapysaty_v_lyudy(z):
             print(f"→ дописано: {r}")
         zgub = []
-    if bad or zgub or bezp or bez_ly:
+    print("живі учасники без запису здоров'я:", "нема" if not bez_zd else ", ".join(bez_zd)
+          + " — `zdorovya.py zavesty` (міцність кидком, ознаки з книги) або в ne_vidstezhuiutsia з причиною")
+    if bad or zgub or bezp or bez_ly or bez_zd:
         sys.exit(1)
 
 
@@ -610,6 +678,17 @@ def main():
         perevir()
     elif c == "likuvannia":
         likuvannia(rest)
+    elif c == "zavesty":
+        if rest and rest[0] in load()["lyudy"]:
+            print(f"«{rest[0]}» уже має запис здоров'я — не перекидати."); sys.exit(1)
+        if "--proba" in rest:
+            zavesty(rest); return
+        import kydky_log
+        t = kydky_log.start()
+        try:
+            zavesty(rest)
+        finally:
+            kydky_log.finish(t)
     elif c in ("pora", "smert"):
         peredperevirka(c, rest)  # помилки й повтори — до журналу кидків, щоб відмова не писалась як кидок
         if "--proba" in rest:

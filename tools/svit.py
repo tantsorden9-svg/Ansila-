@@ -7,7 +7,7 @@
 вибирає випадково N і кидає кожному подію сезону. Шанс смерті залежить від віку (якщо відомий).
 Результат — у журнал (рядок «Живий світ»), у розділ — хоч частина, як плітка, вість чи сцена.
 """
-import json, pathlib, random, sys
+import json, pathlib, random, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 if hasattr(sys.stdout, "reconfigure"):
@@ -64,7 +64,7 @@ def main():
         vik = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0)
         lyudy.append((p["imya"], max(vik, 0), p.get("grupa", "")))
     for p in d.get("bez_viku", []):
-        if "†" in p.get("hto", ""):
+        if re.search(r"(^|[;,]\s*)\**†", p.get("hto", "")):  # «† …» про саму людину, не «дитина †» (як zdorovya.mertvyi)
             continue
         lyudy.append((p["imya"], None, p.get("grupa", "")))
     r = random.Random()

@@ -159,11 +159,11 @@ JS = r"""
 (function(){
   function tog(el){ el.classList.toggle('vid'); }
   document.addEventListener('click',ev=>{
-    const m=ev.target.closest(".pz[data-t]")); if(!m || m.closest('[data-n]')) return;
+    const m=ev.target.closest('.pz[data-t]'); if(!m || m.closest('[data-n]')) return;
     ev.preventDefault(); tog(m);
   });
   document.addEventListener('keydown',ev=>{
-    const m=ev.target.closest && ev.target.closest(".pz[data-t]"));
+    const m=ev.target.closest && ev.target.closest('.pz[data-t]');
     if(m && (ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); tog(m); }
   });
 })();

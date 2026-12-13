@@ -14,8 +14,8 @@ from pathlib import Path
 KOR = Path(__file__).resolve().parent.parent
 e = html.escape
 
-W, H = 96, 150          # крок колонки й ряду
-TW, TH = 86, 128        # плитка
+W, H = 96, 164          # крок колонки й ряду
+TW, TH = 86, 142        # плитка
 PAD = 10
 MIS = {"січ": 1, "лют": 2, "бер": 3, "квіт": 4, "трав": 5, "черв": 6, "лип": 7, "серп": 8, "вер": 9, "жовт": 10, "лист": 11, "груд": 12}
 SKIN = "#E3B58E"
@@ -52,7 +52,12 @@ def roky(o, L, rik, mis):
     if zhyvyi:
         v = vik(nar, L.get("mis", o.get("mis")), rik, mis)
     elif isinstance(pom, int) and isinstance(nar, int):
-        v = max(pom - nar - (1 if (L.get("mis") or 1) > 3 else 0), 0)
+        m_n = L.get("mis", o.get("mis"))
+        m_p = L.get("pom_mis", o.get("pom_mis"))
+        if m_n and m_p:      # обидва місяці відомі — точно
+            v = max(pom - nar - (1 if m_p < m_n else 0), 0)
+        else:
+            v = max(pom - nar - (1 if (m_n or 1) > 3 else 0), 0)
     else:
         v = None
     n = ("≈" if pryb else "") + str(nar) if nar is not None else "?"
@@ -94,6 +99,15 @@ def portret(pid, stat, v, zhyvyi, kolir, volossia=None):
     return f'<symbol id="i-p-{pid}" viewBox="0 0 64 72">{g}</symbol>'
 
 
+def roky_slovo(v):
+    """1 рік, 2 роки, 5 років."""
+    if v % 10 == 1 and v % 100 != 11:
+        return f"{v} рік"
+    if 2 <= v % 10 <= 4 and not 12 <= v % 100 <= 14:
+        return f"{v} роки"
+    return f"{v} років"
+
+
 def podii(hto):
     """Події з рядка lyudy.json: частини між «;» — по рядку."""
     if not hto:
@@ -105,19 +119,22 @@ def podii(hto):
 def karta(o, L, rody, rik, mis, koly=""):
     n, pom, v, zhyvyi = roky(o, L, rik, mis)
     rid = rody.get(o["rid"], ["", ""])[0]
+    rol = (o["rol"] + " · ") if o.get("rol") else ""
     if o.get("rq"):
-        rq = o["rq"]
+        rq = rol + o["rq"]
     elif o.get("dolia_nevidoma"):
-        rq = "доля після останнього запису невідома"
+        rq = rol + "доля після останнього запису невідома"
     elif zhyvyi:
-        rq = f"нар. {n}" + (f" · {v} на {koly or rik}" if v is not None else "")
+        rq = rol + f"нар. {n}" + (f" · {v} на {koly or rik}" if v is not None else "")
     else:
-        rq = f"{n} — † {pom}" + (f" · прожив{'ла' if o['stat'] == 'ж' else ''} {v}" if v is not None else "")
+        rq = rol + f"{n} — † {pom}" + (f" · прожив{'ла' if o['stat'] == 'ж' else ''} {roky_slovo(v) if v else 'менше року'}" if v is not None else "")
     z = [f"Рід: {rid}"]
     if o.get("zviazok"):
         z.append(f"Зв'язок із двором: {o['zviazok']}")
     if o.get("imia_nema"):
-        z.append("Ім'я в книзі не записано." + (" Стать теж не записана — малюнок умовний." if o.get("stat_nema") else ""))
+        z.append(o["imia_prychyna"] if o.get("imia_prychyna") else ("Ім'я дадуть навесні — так звичай." if o.get("imya", "").startswith("Ще") else "Імені не мала — не дожила до того, як дають ім'я." if o.get("stat") == "ж" and not o.get("stat_nema") else "Імені не мав — не дожив до того, як дають ім'я." if not o.get("stat_nema") else "Імені не мало — не дожило до того, як дають ім'я.") + (" Стать теж не записана — малюнок умовний." if o.get("stat_nema") else ""))
+    if o.get("prych_chomu") or o.get("prych"):
+        z.append(f"Від чого помер{'ла' if o.get('stat') == 'ж' else '' if not o.get('stat_nema') else 'ло'}: " + (o.get("prych_chomu") or o["prych"]))
     if o.get("dolia_nevidoma"):
         z.append("Чи живі на 386 — книга не каже [?].")
     if o.get("rysy"):
@@ -205,7 +222,11 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         if len(im) > 12 and len(slova) > 1:
             r1 = " ".join(slova[: (len(slova) + 1) // 2])
             r2 = " ".join(slova[(len(slova) + 1) // 2:])
-        rk = f"{n}–{pom}" if not zhyvyi else f"{n} · {v}" if v is not None else n
+        # роль — під ім'ям, дрібніше; довга — у два рядки
+        rol = o.get("rol", "")
+        rs = [rol] if len(rol) <= 15 else [rol[: rol.rfind(" ", 0, 16)], rol[rol.rfind(" ", 0, 16) + 1:]] if " " in rol[:16] else [rol]
+        rs = [t for t in rs if t] if rol else []
+        rk = (f"{n}–{pom}" + (f" · {v} р." if v else " · до року" if v == 0 else "")) if not zhyvyi else f"{n} · {v}" if v is not None else n
         if not zhyvyi and o.get("pom") == "малими":
             rk = "† малими"
         if o.get("dolia_nevidoma"):
@@ -213,15 +234,27 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         if o.get("rk"):
             rk, zhyvyi = o["rk"], False
         klas = "rt" + ("" if zhyvyi else " rm") + (" rg" if o.get("heroi") else "") + (" ru" if o.get("dolia_nevidoma") else "")
+        yy = y + 86
+        txt = f'<text x="{x + TW / 2}" y="{yy}" class="rn">{e(r1)}</text>'
+        if r2:
+            yy += 12
+            txt += f'<text x="{x + TW / 2}" y="{yy}" class="rn">{e(r2)}</text>'
+        for t in rs:
+            yy += 10.5
+            txt += f'<text x="{x + TW / 2}" y="{yy}" class="rr">{e(t)}</text>'
+        pr = o.get("prych") if not zhyvyi else None
+        yy = min(yy + 12.5, y + TH - (18 if pr else 6))
+        txt += f'<text x="{x + TW / 2}" y="{yy}" class="ry">{e(rk)}</text>'
+        if pr:
+            txt += f'<text x="{x + TW / 2}" y="{yy + 11.5}" class="rr">† {e(pr)}</text>'
         tiles.append(
-            f'<g class="{klas}" data-n="{e(o["imya"])}" data-q="{e(rq)}" data-z="{e(z)}" data-i="p-{o["id"]}" tabindex="0" role="button">'
+            f'<g class="{klas}" data-n="{e(o["imya"])}" data-q="{e(rq)}" data-z="{e(z)}" data-i="p-{o["id"]}" tabindex="0" role="button"'
+            f' aria-label="{e(o["imya"] + (", " + rol if rol else ""))}">'
             f'<rect x="{x}" y="{y}" width="{TW}" height="{TH}" rx="9" class="rb" style="stroke:{kol}"/>'
-            f'<use href="#i-p-{o["id"]}" x="{x + 13}" y="{y + 6}" width="60" height="66"/>'
+            f'<use href="#i-p-{o["id"]}" x="{x + 13}" y="{y + 4}" width="60" height="66"/>'
             + (f'<text x="{x + TW - 8}" y="{y + 16}" class="rx">†</text>' if not zhyvyi else "")
             + (f'<text x="{x + 8}" y="{y + 16}" class="rx">×2</text>' if o.get("hurt") else "")
-            + f'<text x="{x + TW / 2}" y="{y + 86}" class="rn">{e(r1)}</text>'
-            + (f'<text x="{x + TW / 2}" y="{y + 99}" class="rn">{e(r2)}</text>' if r2 else "")
-            + f'<text x="{x + TW / 2}" y="{y + (114 if r2 else 104)}" class="ry">{e(rk)}</text></g>')
+            + txt + "</g>")
     # підпис смуги людей двору
     y4 = PAD + 4 * H + 2
     lines.append(f'<text x="{PAD}" y="{y4}" class="rs">Люди двору — не за кров\'ю (наймити, учень)</text>')
@@ -236,7 +269,7 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
            + "".join(lines) + "".join(tiles) + "</svg>")
     return ("<h3>Родове дерево</h3>"
             '<p class="de">Від батьків Ансіли до онуків; знизу — люди двору не за кров\'ю. Гортай убік, торкни людину — '
-            "картка: роки, риси, шлях і всі події з книги. Сіре з † — померлі; рамка крапками — доля після останнього запису невідома. Портрети умовні: облич і волосся книга не описує.</p>"
+            "картка: роки, риси, шлях і всі події з книги. Під ім'ям — хто кому. Сіре з † — померлі. Імена, яких книга не дала, кинуто за звичаєм (журнал кидків); під роками померлих — від чого (з книги або кидком; пояснення в картці); «Без імені» — не дожили до того, як дають ім'я; «Ім'я втрачене» — було, та ніхто не пам'ятає. Портрети умовні: облич і волосся книга не описує.</p>"
             f'<div class="rodleg">{leg}</div>'
             f'<svg width="0" height="0" style="position:absolute">{"".join(symb)}</svg>'
             f'<div class="rodwrap">{svg}</div>')
@@ -253,6 +286,7 @@ CSS = """
 .rodsvg .rm .rb{fill:color-mix(in srgb,var(--daub) 70%,var(--daub-2));stroke-dasharray:4 3}
 .rodsvg .rn{fill:var(--soot);font-size:11.5px;font-weight:600;text-anchor:middle}
 .rodsvg .rm .rn{fill:var(--soot-2)}
+.rodsvg .rr{fill:var(--soot-2);font-size:9px;font-style:italic;text-anchor:middle}
 .rodsvg .ry{fill:var(--soot-2);font-size:10px;text-anchor:middle}
 .rodsvg .rx{fill:var(--soot-2);font-size:11px;text-anchor:middle}
 .rodsvg .rs{fill:var(--soot-2);font-size:10.5px;font-style:italic}

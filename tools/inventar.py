@@ -565,13 +565,19 @@ def hudoba_za_stattiu(d, yadro):
         hol = ryady.get(stat, [])
         znak, nazva, ik = STAT[stat]
         kartky = []
-        for i_, (sg, v, sdn, dod, nar, ob) in enumerate(sorted(hol, key=lambda h: -(h[1] or 0))):
+        hol_s = sorted(hol, key=lambda h: -(h[1] or 0))
+        # півень: голова його року (piven_nar, кидок 14.12.2026); без року — перша, вік «?»
+        i_p = next((i for i, h in enumerate(hol_s) if str(h[4]) == str(kur.get("piven_nar"))), None) if stat == "кури" and kur else None
+        if i_p is not None:
+            hol_s.insert(0, hol_s.pop(i_p))
+        for i_, (sg, v, sdn, dod, nar, ob) in enumerate(hol_s):
             ik_ = ik
             zn_ = znak
             pid = f"{v} р." if v is not None else "?"
             if stat == "кури" and kur and kur.get("piven") and i_ == 0:
                 ik_, zn_, sdn = "piven", "♂", "півень — " + kur["piven"]
-                pid, v = "?", None
+                if i_p is None:
+                    pid, v = "?", None
             z = f"народився: {nar}; вік на кінець пори: {v if v is not None else '?'}" + (f"; стадія: {sdn}" if sdn else "") + (f"\n{dod}" if dod else "")
             kartky.append(f'<button class="hk" data-n="{e(nazva)} {zn_}" data-q="{e(pid)}" data-z="{e(z)}" data-i="{ik_}">'
                           f'<svg class="mi"><use href="#i-{ik_}"/></svg><i class="st">{zn_}</i><span>{e(pid)}</span></button>')

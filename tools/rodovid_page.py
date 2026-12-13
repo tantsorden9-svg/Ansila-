@@ -157,7 +157,7 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
     byid = {o["id"]: o for o in os_}
     maxx = max(o["x"] for o in os_)
     maxr = max(o["ryad"] for o in os_)
-    SW = int(PAD * 2 + (maxx + 1) * W)
+    SW = int(PAD * 2 + (maxx + 1) * W + 90)  # +90 — підписи поколінь праворуч не лізуть на плитки
     SH = int(PAD * 2 + (maxr + 1) * H + 30)
 
     def pos(o):
@@ -186,6 +186,20 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         if o.get("bat"):
             grupy.setdefault(tuple(sorted(o["bat"])), []).append(o)
     lich = {}
+
+    # гілки кольором (14.12.2026, читач: «під Ансілою діти Дагамунда» — не видно, куди йде гілка):
+    # нащадки Дагамунда — помаранчева лінія, нащадки Ансіли — золота, решта — колір роду батьків
+    GILKY = {"dahamund": "#D9874A", "ansila": "#E8C35A"}
+
+    def gilka(pid):
+        o, krok = byid.get(pid), 0
+        while o and krok < 8:
+            if o["id"] in GILKY:
+                return GILKY[o["id"]]
+            o = next((byid[b] for b in o.get("bat", []) if b in byid and byid[b].get("rid") == "ansila"), None)
+            krok += 1
+        return None
+
     for bat, dity in grupy.items():
         bb = [byid[b] for b in bat if b in byid]
         if not bb:
@@ -201,6 +215,11 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
         lich[dity[0]["ryad"]] = k + 1
         bar = dit_y - 8 - 10 * (k % 2)
         dash = ' stroke-dasharray="3 3"' if dity[0]["ryad"] == 4 else ""
+        kol = next((gilka(b["id"]) for b in bb if gilka(b["id"])), None)
+        if not kol and bb[0].get("rid") not in ("ansila", "dvir"):  # батьки Ансіли — сіра лінія; інші роди — свій колір
+            kol = rody.get(bb[0].get("rid"), ["", ""])[1]
+        if kol and dity[0]["ryad"] != 4:
+            dash += f' style="stroke:{kol};stroke-width:2.4;opacity:.9"'
         cx = [pos(d)[0] + TW / 2 for d in dity]
         lines.append(f'<path d="M{sx} {sy} V{bar}" class="rd"{dash}/>')
         lines.append(f'<path d="M{min(cx + [sx])} {bar} H{max(cx + [sx])}" class="rd"{dash}/>')
@@ -271,6 +290,7 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
             '<p class="de">Від батьків Ансіли до онуків; знизу — люди двору не за кров\'ю. Гортай убік, торкни людину — '
             "картка: роки, риси, шлях і всі події з книги. Під ім'ям — хто кому. Сіре з † — померлі. Імена, яких книга не дала, кинуто за звичаєм (журнал кидків); під роками померлих — від чого (з книги або кидком; пояснення в картці); «Без імені» — не дожили до того, як дають ім'я; «Ім'я втрачене» — було, та ніхто не пам'ятає. Портрети умовні: облич і волосся книга не описує.</p>"
             f'<div class="rodleg">{leg}</div>'
+            '<div class="rodleg"><span><i style="background:#E8C35A;height:.25rem"></i>лінія гілки Ансіли</span><span><i style="background:#D9874A;height:.25rem"></i>лінія гілки Дагамунда</span></div>'
             f'<svg width="0" height="0" style="position:absolute">{"".join(symb)}</svg>'
             f'<div class="rodwrap">{svg}</div>')
 

@@ -346,7 +346,10 @@ def build():
         if jf.exists():
             m2 = re.search(r"## Коротко\s*\n(.+)", jf.read_text(encoding="utf-8"))
             kor = m2.group(1).strip() if m2 else ""
-        chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor,
+        # Хід = частина: пора («## Осінь 383», «## Зима 384/85 — грудень»); розділ без пір (старі, вузли) — 1 хід
+        _md = f.read_text(encoding="utf-8")
+        hody = len(re.findall(r"^## (?:Осінь|Зима|Весна|Літо)\b", _md, re.M)) or 1
+        chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor, "hody": hody,
                          "year": (yr.group(0) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
     OUT.parent.mkdir(exist_ok=True)
@@ -533,7 +536,7 @@ function toc(){
   CH.forEach(c=>{ const y = c.year || "Передмова"; let g = roky.find(x=>x.y===y); if(!g){ g={y,ch:[]}; roky.push(g); } g.ch.push(c); });
   h += `<div class="year">Усі роки — натисни рік</div><div class="roky">`;
   roky.forEach(g=>{
-    h += `<details class="rik"><summary>${g.y}${/^\d/.test(g.y)?'':''}<span>${g.ch.length}</span></summary><ol class="toc">${g.ch.map(li).join("")}</ol></details>`;
+    h += `<details class="rik"><summary>${g.y}<span title="ходів · тис. слів">${g.ch.reduce((a,c)=>a+(c.hody||1),0)}${/^\d/.test(g.y)?` · ${(g.ch.reduce((a,c)=>a+(c.words||0),0)/1000).toFixed(1)}т`:''}</span></summary><ol class="toc">${g.ch.map(li).join("")}</ol></details>`;
   });
   h += `</div>`;
   h += `<div class="year">Довідка</div>`;

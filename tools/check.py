@@ -18,7 +18,7 @@
 Згадка померлого не рахується, якщо вона — частина довшої форми живої людини
 («Аудагісового меншого» — живий, хоч містить «Аудагіс»). Живим теж можна дати "formy" для цього.
 """
-import glob, json, sys, pathlib, re
+import glob, itertools, json, sys, pathlib, re
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує ≈ і →
@@ -146,7 +146,7 @@ def tablytsia_pory(p, pislia, nazva, zle):
         elif v_tabl:
             break
     if not ryadky or not ryadky[0][0].startswith("Господарство на кінець пори"):
-        zle(f"«{nazva}» — після «Підсумку пори» нема таблиці «Господарство на кінець пори» (`python3 tools/yadro.py pidsumok {mr.group(1).lower()} --rik {rik}`)")
+        zle(f"«{nazva}» — після «Підсумку пори/місяця» нема таблиці «Господарство на кінець пори» (`python3 tools/yadro.py pidsumok {mr.group(1).lower()} --rik {rik}`)")
         return
     try:
         znimky = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8")).get("pidsumky_por", {})
@@ -185,7 +185,18 @@ def budova_roku(path, t):
             return bad
         zle("нема жодної пори «## Осінь|Зима|Весна|Літо …» (format.md §2)")
         return bad
-    nazvy = [p.group(1) for p in pory]
+    # Темп за інтересом (format.md §1): пора по місяцях — кілька частин «## Зима 384/85 — грудень» підряд = одна пора.
+    # Згортаються лише частини-місяці тієї самої пори й того самого року; дві цілі пори підряд — повтор.
+    def klyuch(p):
+        return re.sub(r"\s—\s.*$", "", p.group(0)[3:]).strip()
+    nazvy_vsi = [klyuch(p) for p in pory]
+    mis_chast = [bool(re.search(r"\s—\s\S", p.group(0)[3:])) for p in pory]
+    nazvy = []
+    for k, grp in itertools.groupby(range(len(pory)), key=lambda i: nazvy_vsi[i]):
+        grp = list(grp)
+        if len(grp) > 1 and not all(mis_chast[i] for i in grp):
+            zle(f"«{k}» повторюється: ціла пора разом із частинами-місяцями чи двічі (format.md §1)")
+        nazvy.extend([pory[grp[0]].group(1)] if all(mis_chast[i] for i in grp) else [pory[i].group(1) for i in grp])
     if nazvy != PORIADOK[PORIADOK.index(nazvy[0]):][:len(nazvy)]:
         zle(f"пори не по порядку або повторюються: {', '.join(nazvy)} (format.md §1)")
     kinets_m = KINETS_RE.search(proza, pory[0].end())
@@ -200,6 +211,15 @@ def budova_roku(path, t):
             zle(f"«{nazva}» — нема «**Стан.**»")
         if len(re.findall(r"^### ", chast, re.M)) < 2:
             zle(f"«{nazva}» — менше 2 сцен «###» (pravyla.md §0)")
+        if re.search(r"\s—\s\S", nazva):  # частина пори по місяцях
+            ostannia_chast = i + 1 == len(pory) or nazvy_vsi[i + 1] != nazvy_vsi[i]
+            if "**Підсумок місяця.**" not in chast:
+                zle(f"«{nazva}» — нема «**Підсумок місяця.**» (format.md §1, темп)")
+            elif ostannia_chast:
+                tablytsia_pory(p, chast.split("**Підсумок місяця.**", 1)[1], nazva, zle)
+            elif "Господарство на кінець пори" in chast:
+                zle(f"«{nazva}» — таблиця пори стоїть не в останньому місяці пори (format.md §1, темп)")
+            continue
         if "**Підсумок пори.**" not in chast:
             zle(f"«{nazva}» — нема «**Підсумок пори.**»")
         else:

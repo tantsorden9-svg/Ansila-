@@ -732,6 +732,12 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV):
                      f'<span class="zt">{e(NZ.get(gid, gid))}</span><span class="zb"><span style="width:{bal * 10:.0f}%"></span>'
                      f'<i style="left:{p_ * 10:.0f}%"></i></span><span class="zv">{bal:.1f}</span></button>')
         o.append("</div>")
+    # --- план двору й що можна збудувати (дослідження, не рушій)
+    try:
+        from dvir_plan import dvir_plan_html
+        o.append(dvir_plan_html(d))
+    except Exception as ex:  # план — прикраса; книга не падає через нього
+        print("dvir_plan:", ex)
     # --- земля
     if s.get("zemlya"):
         o.append('<h3>Земля</h3><div class="sitka">' + "".join(kl(*r) for r in s["zemlya"]) + "</div>")
@@ -848,7 +854,7 @@ try:
 except ImportError:
     _ROD_CSS = ""
 CSS = CSS.replace("__ROD__", _ROD_CSS)
-for _m in ("karty_hud", "selo_plan"):
+for _m in ("karty_hud", "selo_plan", "dvir_plan"):
     try:
         CSS += __import__(_m).CSS
     except ImportError:

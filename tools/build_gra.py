@@ -21,6 +21,9 @@ import budova  # noqa: E402  будівлі двору
 import build_book  # noqa: E402  карта
 
 
+# Таблиця подій двору — лише для гри (docs/gra.html); з аркуша року прибрано 14.12.2026: двір хворіє кидком пори (tools/zdorovya.py).
+DVIR = [("здоровий рік", 55), ("хворіє легко (кашель, живіт, зуб, нарив) — тиждень-два", 25), ("травма (поріз, падіння, опік, удар худоби) — місяць", 9), ("тяжка хвороба — місяць, непевно", 6), ("старіє помітно (зір, коліна, спина, зуби)", 5)]
+
 def j(p):
     return json.loads((ROOT / "state" / p).read_text(encoding="utf-8"))
 
@@ -140,7 +143,7 @@ def mapcss():
 def build():
     m = j("mayno.json")
     stan = (ROOT / "state" / "stan.md").read_text(encoding="utf-8")
-    kat = "поганий" if "урожай **поганий**" in stan else "середній"
+    kat = next((k for k in ("провал", "поганий", "добрий") if f"урожай **{k}**" in stan), "середній")
     ly, bez = lyudy_start(382)
     for p in ly:
         if p["imya"] == "Гайна":
@@ -160,7 +163,7 @@ def build():
         "tabl": {
             "urozhai": [[n, k, w] for n, k, w in hospodarstvo.UROZHAI], "baza": hospodarstvo.BAZA_ZERNA, "norma": hospodarstvo.NORMA,
             "pohoda": rik.POHODA, "prychyna": rik.PRYCHYNA_POHANOHO, "pryroda": rik.PRYRODA, "znaky": rik.ZNAKY,
-            "obriady": rik.OBRIADY, "dvir": rik.DVIR, "selo": rik.SELO, "svit": svit.PODII,
+            "obriady": rik.OBRIADY, "dvir": DVIR, "selo": rik.SELO + [("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45)], "svit": svit.PODII,
         },
         "tsiny": m.get("tsiny", []), "odynytsi": m.get("odynytsi", []),
         "khronika": j("khronika.json"), "shlyakhy": j("shlyakhy.json")["epokhy"],

@@ -47,6 +47,12 @@ KOR = pathlib.Path(__file__).resolve().parent.parent
 ST = KOR / "state"
 sys.path.insert(0, str(KOR / "tools"))
 
+
+def zdorovya_komanda(pora, rik):
+    """Команда кидка пори здоров'я з погодою з аркуша (tools/zdorovya.py komanda_pory)."""
+    import zdorovya
+    return zdorovya.komanda_pory(pora, rik)
+
 ZAKINCH = "аяоеиіїуюьйє"
 # сучасні країни й міста — бувають у коментарях і порівняннях, не факти симуляції
 SUCHASNI = {"Києв", "Київ", "Одес", "Микол", "Молдо", "Украї", "Туреч", "Будап", "Румун", "Польщ", "Варша", "Хмель"}
@@ -676,7 +682,7 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
             if kod_z not in ZD.get("pory", {}):
                 m = re.match(r"(\S+) (\d{3})", kod_z)
                 Z.dodaj("Здоров'я", f"пора {kod_z}: кидка здоров'я не було (zdorovya.json → pory)",
-                        f"python3 tools/zdorovya.py pora {m.group(1)} --rik {m.group(2)} — до тексту пори")
+                        f"{zdorovya_komanda(m.group(1), int(m.group(2)))} — до тексту пори")
 
     # 9. Шлюби з глави → rodovid.json → para (обидва боки), lyudy.json
     SHLIUB = (r"одружи(?:вся|лась|лися|лись)|вийш(?:ла|ов) (?:заміж )?за\b|взя(?:в|ла) (?:собі )?(?:за жінку|заміж|жінкою)|"

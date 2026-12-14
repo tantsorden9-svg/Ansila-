@@ -4,10 +4,13 @@
 й ознаками наперед»; «кволий може одужати, а хто захворів і не лікувався — став хронічно хворий, може здати»).
 
   python3 tools/zdorovya.py stan [ім'я]                       — стан здоров'я (state/zdorovya.json)
-  python3 tools/zdorovya.py pora <осінь|зима|весна|літо> --rik N [--holod] [--proba]
+  python3 tools/zdorovya.py pora <осінь|зима|весна|літо> --rik N --pohoda "<погода пори з аркуша>" [--holod] [--proba]
         кидок пори для двору й близької рідні: ознаки по лініях, вагітність, пологи (кидок пологів —
         за пору ДО пологів, щоб ознаки встигли з'явитися в тексті), ризик удару/серця 45+ з ознакою наперед.
         --holod — рушій показав нестачу їжі цієї пори (yadro.py «тиск»). Один раз на пору (повтор відмовить).
+        --pohoda — погода пори з аркуша року (rik.py §2): люта чи м'яка зима, дощова осінь, велика вода — груди частіше;
+        суховій — живіт [POHODA_ZDOROVYA]; у середньому за роки частота та сама. Аркуш друкує команди з погодою.
+        Без --pohoda рушій бере погоду пори з аркуша року в journal/kydky.md; іншої, ніж в аркуші, не приймає.
   python3 tools/zdorovya.py likuvannia <ім'я> <так|ні> [--liniia L] — чи лікували/відлежали тяжку ознаку
         (останню, або останню на лінії L, коли тяжких кілька)
         (рішення персонажів у циклі). «ні» → великий шанс хронічної лінії на наступній порі.
@@ -86,8 +89,14 @@ SEZON_LINII = {"груди": ["зима", "весна"], "живіт": ["літ�
                "суглоби": ["зима"], "серце й голова": ["зима", "літо"], "рана": PORY, "очі": ["зима"], "виснаження": ["весна", "зима"],
                "вагітність": PORY}
 NESHCHASNI = ["нещасний випадок: вода (лід, розлив)", "нещасний випадок: кінь чи віл", "нещасний випадок: упав, придавило"]
-POSHESTI = [("кишкова", "літо", 40, "живіт", "діти 1–4 і старі"), ("гарячка з висипом", "весна", 20, "гарячка", "діти"),
-            ("горло й задуха в дітей", "осінь", 20, "груди", "діти"), ("груди взимку", "зима", 20, "груди", "старі")]
+# Пошесть: (що, пора, вага, лінія, кого б'є, вікові межі [від, до), шанс померти кожному з групи = частка хворих × смертність хворих).
+# [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §5.4 п. 3]: кір на Фарерах 1846 — захворіли ≈6100 з 7782, померло 102 (Panum);
+# у голодних громадах смертність кору серед дітей бувала 10 % і вище; дифтерія до сироватки — помирала третина–половина хворих
+# (потребує перевірки); кишкова й грудна — з тієї ж логіки. Число померлих виходить із того, скільки в селі таких людей.
+POSHESTI = [("кишкова", "літо", 40, "живіт", "діти 1–4 і старі", ((1, 5), (60, 200)), 0.15),
+            ("гарячка з висипом", "весна", 20, "гарячка", "діти", ((0, 15),), 0.09),
+            ("горло й задуха в дітей", "осінь", 20, "груди", "діти", ((1, 15),), 0.06),
+            ("груди взимку", "зима", 20, "груди", "старі", ((60, 200),), 0.12)]
 
 
 def rik_arg(args):
@@ -212,6 +221,36 @@ def rik_pory(pora, rik):
     return rik + 1 if pora == "зима" else rik
 
 
+def pohoda_arkusha(rik_ark):
+    """Погода чотирьох пір з аркуша року rik_ark (journal/kydky.md, розділ «── N. Погода …»): {пора: текст}; нема — {}."""
+    f = ROOT / "journal" / "kydky.md"
+    if not f.exists():
+        return {}
+    tekst = f.read_text(encoding="utf-8")
+    blok = tekst.split(f"серпень {rik_ark} ════")  # з 384 аркуш — вересень–серпень
+    if len(blok) < 2:
+        blok = tekst.split(f"вересень {rik_ark} ════")  # до 383 — жовтень–вересень
+    if len(blok) < 2:
+        return {}
+    pohoda, tut = {}, False
+    for ryadok in blok[-1].splitlines():
+        if ryadok.startswith("── "):
+            if tut:
+                break
+            tut = "Погода" in ryadok
+        elif tut:
+            for p_ in PORY:
+                if ryadok.startswith(f"{p_}: "):
+                    pohoda[p_] = ryadok[len(p_) + 2:]
+    return pohoda
+
+
+def komanda_pory(p_, rik):
+    """Команда кидка пори — з погодою пори з аркуша року, якщо аркуш уже є."""
+    ph = pohoda_arkusha(rik_tsyklu(p_, rik)).get(p_)
+    return f"python3 tools/zdorovya.py pora {p_} --rik {rik}" + (f' --pohoda "{ph}"' if ph else "")
+
+
 def rik_tsyklu(pora, rik):
     """Рік аркуша (tools/rik.py N: вересень N−1 … серпень N), до якого належить пора: осінь і зима 386 → 387, весна й літо 387 → 387."""
     return rik + 1 if pora in ("осінь", "зима") else rik
@@ -282,9 +321,9 @@ VAHA_PORY = {  # середнє 1,0: річна смертність та сам
 }
 # Немовля [МОДЕЛЬ, zdorovya.md §11]: доіндустріальна Австрія 1630–1908 — 28,6 % до року, з них 9,9 % у перший місяць
 # (≈35 % смертей немовлят). Отже: перший місяць — кидок при народженні 0,35 × 0,27 ≈ 0,095; решта першого року —
-# 1 − (1 − 0,27)/(1 − 0,095) ≈ 0,19 на рік, розкладено на 4 пори після народження; основа 0,17, бо множник хвороб зверху.
+# 1 − (1 − 0,27)/(1 − 0,095) ≈ 0,19 на рік, розкладено на 4 пори після народження; основа 0,145, бо зверху множник хвороб і пошесті.
 NEONAT = 0.095
-NEMOVLYA_RIK = 0.17  # з хворобами пори (×1,3 тяжко хворів) дає ≈19 % — разом до року ≈27 % (рев'ю 14.12.2026, 3000 немовлят)
+NEMOVLYA_RIK = 0.145  # з хворобами пори й пошестями дає ≈19 % — разом до року ≈27 % (симуляція 14.12.2026: tools/symuliatsiia_zdorovya.py, 6×4000)
 # Мати 16–45 заміжня: таблиця віку вже містить смерть від пологів, а рушій кидає її окремо (kydok_pologiv).
 # Щоб не рахувати двічі — з річного шансу віднімається власна частка пологів рушія [МОДЕЛЬ, з частоти пологів і шансу смерті при них]:
 MATERYNSKA_CHASTKA = ((35, 0.006), (40, 0.011), (46, 0.007))  # симуляція пологів рушія (рев'ю 14.12.2026, 4000 жінок): 16–34 — 0,6 %, 35–39 — 1,1 %, 40–45 — 0,7 % на рік; нижче 0,7 % на рік не опускається
@@ -299,7 +338,21 @@ def mis_vid_narodzhennia(nar, mis, p_, rik):
     return (r_m * 12 + m) - (nar * 12 + (mis or 1))
 
 
-def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False):
+# Вирівнювання множників смерті [kydky-shansy.md §5.4 п. 2]: множник людини (кволий, хронічне, тяжко хворів, голод) у середньому
+# більший за 1, тож без поділу смертність ішла б вище таблиці. Ділимо на середній множник віку — з симуляції рушія
+# (tools/symuliatsiia_zdorovya.py, 6 прогонів по 4000 людей від народження до 90, усі ознаки, погода, голод і пошесті;
+# 14.12.2026): дорослі 15–89 — у межах ±4 % від таблиці; діти 1–14 — ±12 %, бо пошесть рідка й б'є гуртом.
+# Тоді в середньому — таблиця, а слабкий і хворий помирає частіше за міцного. Змінив шанси ознак чи хронічного — прогнати знову.
+NORMA_SMERTI = ((5, 1.3), (15, 1.2), (40, 1.09), (50, 1.05), (60, 1.23), (70, 1.47), (200, 1.64))
+
+
+def norma_smerti(v):
+    if v is None:
+        return 1.0
+    return next(n for do, n in NORMA_SMERTI if v < do)
+
+
+def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False, posh=(), v_seli=True):
     """Шанс померти цієї пори й чому. v — вік у роках (за березневим правилом); немовля, заведене рушієм, — за порами
     від народження; мала дитина без k_nar — за місяцями від народження (mis_vik), бо березневе правило тримає «вік 0» до 20 місяців."""
     from svit import shans_smerti
@@ -318,8 +371,12 @@ def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False
     else:
         if h.get("k_nar") is not None:
             v = (k - h["k_nar"]) // 4
-        q = shans_smerti(v)
-        chomu.append(f"вік {v if v is not None else '?'}: {q:.1%} на рік")
+        if v_seli:  # у селі пошесть кидається окремо — шанс за віком без її частки
+            q = shans_bez_poshestei(v) if v is not None else shans_smerti(v)
+            chomu.append(f"вік {v if v is not None else '?'}: {q:.1%} на рік (без пошестей — вони окремо)")
+        else:  # поза селом пошесть села не б'є — таблиця ціла (у ній і пошесті тих місць)
+            q = shans_smerti(v)
+            chomu.append(f"вік {v if v is not None else '?'}: {q:.1%} на рік (не в селі — повна таблиця)")
     if h.get("zaminya") and not h.get("bezplidna") and v is not None and 16 <= v <= 45:
         for do, dp in MATERYNSKA_CHASTKA:
             if v < do:
@@ -327,13 +384,22 @@ def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False
                 chomu.append(f"мінус частка пологів {q - q2:.1%} (пологи кидаються окремо)"); q = q2
                 break
     m, ch = mnozhnyk_h(h, k + 1, holod)
+    nema_nemovlia = not (k_nar is not None and k - k_nar <= 4)
+    if nema_nemovlia and norma_smerti(v) != 1.0:
+        m /= norma_smerti(v)
+        ch = (ch + ", " if ch else "") + f"вирівняно на середнє віку ÷{norma_smerti(v):g}"
     if ch:
         chomu.append(ch)
     q_rik = min(q * m, 0.95)
     hrupa = "діти" if (v is not None and v < 15) or (k_nar is not None and k - k_nar <= 4) else "50+" if (v is not None and v >= 50) else "дорослі"
     w = VAHA_PORY[hrupa][p_]
     chomu.append(f"пора «{p_}» ×{w:g}")
-    return (1 - (1 - q_rik) ** 0.25) * w, "; ".join(chomu)
+    q_p = (1 - (1 - q_rik) ** 0.25) * w
+    for x in posh:
+        if v_hrupi(v, x.get("hrupa", [])):
+            q_p = 1 - (1 - q_p) * (1 - x["p_smerti"])
+            chomu.append(f"пошесть «{x['shcho']}» — {x['p_smerti']:.0%} кожному з групи")
+    return q_p, "; ".join(chomu)
 
 
 def komu(dlia, v):
@@ -350,18 +416,120 @@ def dodaty_oznaku(h, k, koly, shcho, liniia, vazhkist, zvidky):
     if shcho in SEZONNI:
         o["sezonna"] = True  # весняні ясна від нестачі зелені, дим у хаті — минають з порою, хронічною лінію не роблять
     l = h.setdefault("linii", {}).setdefault(liniia, {"khronichna": False})
-    # хронічна: дві ознаки лінії за рік (4 пори) або три за три роки (12 пір) [МОДЕЛЬ, zdorovya.md §9Б];
-    # рани, вагітність і сезонні ознаки не рахуються
-    tsi = [x for x in h["oznaky"] if x["liniia"] == liniia and not x.get("sezonna")]
+    # хронічна: дві ТЯЖКІ ознаки лінії за рік (4 пори) або три за три роки (12 пір) [МОДЕЛЬ, zdorovya.md §9Б];
+    # рани, вагітність і сезонні ознаки не рахуються. Легкі не рахуються (з 14.12.2026): симуляція рушія
+    # (tools/symuliatsiia_zdorovya.py) показала, що від звичайного зимового кашлю хронічними ставали ⅔ дітей і 9 з 10 старих.
+    tsi = [x for x in h["oznaky"] if x["liniia"] == liniia and not x.get("sezonna") and x.get("vazhkist") == "тяжко"]
     za_rik = [x for x in tsi if k - x.get("k", -99) <= 4]
     za_try = [x for x in tsi if k - x.get("k", -99) <= 12]
     if (len(za_rik) >= 2 or len(za_try) >= 3) and not l.get("khronichna") and liniia not in ("рана", "вагітність"):
-        chomu = "дві ознаки за рік" if len(za_rik) >= 2 else "три ознаки за три роки"
+        chomu = "дві тяжкі ознаки за рік" if len(za_rik) >= 2 else "три тяжкі ознаки за три роки"
         l["khronichna"] = True; l["vid"] = koly; l["chomu"] = chomu
         zakripyty(h, f"{liniia} — хронічне ({koly})")
         return f" → лінія стала ХРОНІЧНОЮ ({chomu})"
     return ""
 
+
+
+# Вік у ознаках пори [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §5.4; Hinde et al. 2022: старі хворіють у 5–9 разів довше]:
+# частота — до 5 ×1,5, 50–59 ×1,3, 60+ ×1,6; тяжкість — +0,1 дітям і 50–59, +0,2 з 60.
+def vik_oznak(v):
+    """(множник частоти ознак, додаток до шансу «тяжко») за віком."""
+    if v is None:
+        return 1.0, 0.0
+    if v < 5:
+        return 1.5, 0.1
+    if v >= 60:
+        return 1.6, 0.2
+    if v >= 50:
+        return 1.3, 0.1
+    return 1.0, 0.0
+
+
+# Погода пори → лінії здоров'я [МОДЕЛЬ, kydky-shansy.md §5.4 п. 4]: (слово з погоди аркуша, лінія, множник).
+# Ділиться на середнє за ймовірностями погоди (rik.POHODA), тож у середньому частота ознак та сама — погода лише перерозподіляє.
+POHODA_ZDOROVYA = {
+    "зима": [("люта", "груди", 1.3), ("м'яка", "груди", 1.3)],
+    "осінь": [("дощова", "груди", 1.2)],
+    "весна": [("велика вода", "груди", 1.2), ("велика вода", "гарячка", 1.2)],
+    "літо": [("суховій", "живіт", 1.25)],
+}
+
+
+def pohoda_mnozhnyk(p_, pohoda, liniia):
+    """Множник ознак лінії від погоди пори; без погоди (не передали) — 1,0, як у середньому."""
+    if not pohoda:
+        return 1.0
+    def syryi(tekst):
+        m = 1.0
+        for slovo, l, f in POHODA_ZDOROVYA.get(p_, []):
+            if l == liniia and slovo in tekst:
+                m *= f
+        return m
+    from rik import POHODA  # тут, не вгорі: rik.py сам імпортує цей модуль
+    vsi = sum(w for _, w in POHODA[p_])
+    serednie = sum(syryi(t) * w for t, w in POHODA[p_]) / vsi
+    return syryi(pohoda) / serednie
+
+
+def oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh, pohoda=None):
+    """Кроки 0–1 кидка пори для однієї людини: тяжкі ознаки минулих пір → хронічне чи ні; нові ознаки пори
+    (міцність, вік, голод, хронічна лінія, пошесть, погода). Повертає рядки для друку; h змінює."""
+    ryadky = []
+    # 0. тяжкі ознаки з минулих пір: лікували чи ні → хронічна (вказівка Дена 13.12.2026)
+    for o in h.get("oznaky", []):
+        if o.get("vazhkist") == "тяжко" and o.get("k", k) < k and not o.get("rozihrano") \
+                and o["liniia"] not in ("рана", "вагітність") and not o.get("sezonna"):
+            lik = o.get("likuvannia")
+            p = {"так": 0.10, "ні": 0.45}.get(lik, 0.25)
+            o["rozihrano"] = True
+            if o["liniia"] in khronichni(h):  # лінія вже хронічна — другий запис не потрібен
+                ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'не записано'}): лінія вже хронічна")
+                continue
+            hr = R.random() < p
+            if hr:
+                l = h.setdefault("linii", {}).setdefault(o["liniia"], {})
+                l.update({"khronichna": True, "vid": o["koly"], "chomu": f"тяжко ({o['koly']}), лікували: {lik or 'не записано'}"})
+                zakripyty(h, f"{o['liniia']} — хронічне ({o['koly']}, після тяжкої хвороби, {'не лікували' if lik == 'ні' else 'лікували' if lik == 'так' else 'лікування не записано'})")
+            ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'НЕ ЗАПИСАНО — рахую як невідомо'}): "
+                          + ("лінія стала ХРОНІЧНОЮ" if hr else "минулося без сліду"))
+    # 1. ознаки пори
+    f_m = {"кволий": 1.5, "дужий": 0.7}.get(h.get("mitsnist"), 1.0)
+    f_v, t_v = vik_oznak(v)
+    for shcho, liniia, base, dlia, f_h in TABL[p_]:
+        if not komu(dlia, v):
+            continue
+        p = base * f_m * f_v * (f_h if holod else 1.0) * pohoda_mnozhnyk(p_, pohoda, liniia)
+        if liniia in khronichni(h):
+            p *= 2
+        if any(x["liniia"] == liniia for x in posh):
+            p *= 3
+        if R.random() < min(p, 0.8):
+            p_t = {"кволий": 0.25, "дужий": 0.08}.get(h.get("mitsnist"), 0.15) + t_v
+            vazh = "тяжко" if R.random() < p_t else "легко"
+            dod = dodaty_oznaku(h, k, mis_kod, shcho, liniia, vazh, f"кидок пори {kod}")
+            # хронічна лінія + нова ознака → може «здати» (вказівка Дена)
+            if liniia in khronichni(h) and not dod and R.random() < 0.25 and h.get("mitsnist") != "кволий":
+                stara = h["mitsnist"]; h["mitsnist"] = MITSNIST[MITSNIST.index(stara) - 1]
+                h.setdefault("mitsnist_istoriia", []).append(f"{mis_kod}: {stara} → {h['mitsnist']} (хронічна «{liniia}»)")
+                dod += f" → ЗДАВ: міцність {stara} → {h['mitsnist']}"
+                zakripyty(h, f"здоров'я здало ({mis_kod}, хронічне: {liniia})")
+            ryadky.append(f"{shcho} [{liniia}] — {vazh}" + (" — ЛІКУВАТИ ЧИ НІ: рішення в циклі, `zdorovya.py likuvannia`" if vazh == "тяжко" else "") + dod)
+    return ryadky
+
+
+def oznaka_udaru(h, v, p_, k, mis_kod, kod):
+    ryadky = []
+    # 2. удар і серце 45+: спершу ознака наперед [Rothwell 2005, zdorovya.md §7]
+    if v is not None and v >= 45:
+        p = 0.01 if v < 55 else 0.02 if v < 65 else 0.03
+        p *= 1.5 if p_ == "зима" else 1.0
+        p *= 1.5 if h.get("linii", {}).get("серце й голова") else 1.0
+        if R.random() < p:
+            shcho = R.choice(OZNAKY_UDARU)
+            dod = dodaty_oznaku(h, k, mis_kod, shcho, "серце й голова", "легко", f"кидок пори {kod} (ризик удару)")
+            ryadky.append(f"ОЗНАКА НАПЕРЕД (удар/серце): {shcho}" + dod)
+    return ryadky
 
 def pora(args):
     if len(args) < 1 or args[0] not in PORY or "--rik" not in args:
@@ -369,6 +537,14 @@ def pora(args):
     p_ = args[0]
     rik = rik_arg(args)
     holod, proba = "--holod" in args, "--proba" in args
+    if "--pohoda" in args and (args.index("--pohoda") + 1 >= len(args) or args[args.index("--pohoda") + 1].startswith("--")):
+        print("--pohoda без тексту: --pohoda \"<погода пори з аркуша року>\""); sys.exit(2)
+    pohoda = args[args.index("--pohoda") + 1] if "--pohoda" in args else None
+    z_arkusha = pohoda_arkusha(rik_tsyklu(p_, rik)).get(p_)
+    if pohoda is None:
+        pohoda = z_arkusha  # не передали — беремо з аркуша року
+    elif z_arkusha and pohoda.strip() != z_arkusha.strip():
+        print(f"Погода «{pohoda}» не та, що в аркуші року ({p_}: «{z_arkusha}»). Погоду не перекидати — взяти з аркуша."); sys.exit(1)
     z, ly = load(), lyudy()
     kod, k = kod_pory(p_, rik), indeks(p_, rik)
     if kod in z["pory"] and not proba:
@@ -376,12 +552,23 @@ def pora(args):
     rv = rik_pory(p_, rik)
     mis_kod = f"{MIS[MIS_PORY[p_][1]]} {rv if p_ != 'осінь' else rik}"
     print(f"=== Здоров'я, {kod}{' — ПРОБА, не кидок' if proba else ''}{' — ГОЛОД' if holod else ''} ===")
+    if pohoda:
+        zsuv = [f"{l} ×{pohoda_mnozhnyk(p_, pohoda, l):.2f}" for l in sorted({l for _, l, _ in POHODA_ZDOROVYA.get(p_, [])})]
+        print(f"Погода пори: {pohoda} → " + ", ".join(zsuv))
+    else:
+        print("Погоди пори нема ні в команді, ні в аркуші року (journal/kydky.md) — ознаки як у середньому.")
     posh = [x for x in z.get("poshesti", []) if x.get("k") == k]
     posh_napered = [x for x in z.get("poshesti", []) if x.get("k") == k + 1]
     for x in posh_napered:
         print(f"ВІСТЬ НАПЕРЕД (обов'язково в тексті цієї пори): {x['vist']} — наступної пори пошесть «{x['shcho']}»")
     for x in posh:
-        print(f"ПОШЕСТЬ у селі цієї пори: «{x['shcho']}» — помре в селі {x['pomre_selo']} ({x['koho']}); у дворі й рідні шанс ×3")
+        if x.get("vist_tiiei_pory"):
+            print(f"ВІСТЬ НА ПОЧАТКУ ЦІЄЇ ПОРИ (обов'язково в тексті перед хворобами): {x['vist']}")
+        print(f"ПОШЕСТЬ у селі цієї пори: «{x['shcho']}» — з безіменних помре {x['pomre_selo']} ({x['koho']}); у мешканців села ознаки ×3"
+              + (f", смерть — {x['p_smerti']:.0%} кожному з групи" if "p_smerti" in x else "")
+              + "; далекої рідні й двору reiks пошесть не торкається")
+    import svit
+    v_seli = set(svit.zhyvi_v_seli(rik=rik_pory(p_, rik)))
     zhyvi = []
     for imya, h in z["lyudy"].items():
         nar, mis, pom = nar_mis(imya, z, ly)
@@ -401,55 +588,9 @@ def pora(args):
             dali = True
             print("\nСело, коло при дворі, двір reiks — у розділ, коли оповідач бачить сам або дійде вість; ознака лишається в стані й рахується далі:")
         v = vik(imya, z, ly, rv)
-        ryadky = []
-        # 0. тяжкі ознаки з минулих пір: лікували чи ні → хронічна (вказівка Дена 13.12.2026)
-        for o in h.get("oznaky", []):
-            if o.get("vazhkist") == "тяжко" and o.get("k", k) < k and not o.get("rozihrano") \
-                    and o["liniia"] not in ("рана", "вагітність") and not o.get("sezonna"):
-                lik = o.get("likuvannia")
-                p = {"так": 0.10, "ні": 0.45}.get(lik, 0.25)
-                o["rozihrano"] = True
-                if o["liniia"] in khronichni(h):  # лінія вже хронічна — другий запис не потрібен
-                    ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'не записано'}): лінія вже хронічна")
-                    continue
-                hr = R.random() < p
-                if hr:
-                    l = h.setdefault("linii", {}).setdefault(o["liniia"], {})
-                    l.update({"khronichna": True, "vid": o["koly"], "chomu": f"тяжко ({o['koly']}), лікували: {lik or 'не записано'}"})
-                    zakripyty(h, f"{o['liniia']} — хронічне ({o['koly']}, після тяжкої хвороби, {'не лікували' if lik == 'ні' else 'лікували' if lik == 'так' else 'лікування не записано'})")
-                ryadky.append(f"після «{o['shcho']}» ({o['koly']}; лікували: {lik or 'НЕ ЗАПИСАНО — рахую як невідомо'}): "
-                              + ("лінія стала ХРОНІЧНОЮ" if hr else "минулося без сліду"))
-        # 1. ознаки пори
-        f_m = {"кволий": 1.5, "дужий": 0.7}.get(h.get("mitsnist"), 1.0)
-        f_v = 1.5 if (v is not None and v < 5) else 1.3 if (v is not None and v >= 60) else 1.0
-        for shcho, liniia, base, dlia, f_h in TABL[p_]:
-            if not komu(dlia, v):
-                continue
-            p = base * f_m * f_v * (f_h if holod else 1.0)
-            if liniia in khronichni(h):
-                p *= 2
-            if any(x["liniia"] == liniia for x in posh):
-                p *= 3
-            if R.random() < min(p, 0.8):
-                p_t = {"кволий": 0.25, "дужий": 0.08}.get(h.get("mitsnist"), 0.15) + (0.1 if f_v > 1 else 0)
-                vazh = "тяжко" if R.random() < p_t else "легко"
-                dod = dodaty_oznaku(h, k, mis_kod, shcho, liniia, vazh, f"кидок пори {kod}")
-                # хронічна лінія + нова ознака → може «здати» (вказівка Дена)
-                if liniia in khronichni(h) and not dod and R.random() < 0.25 and h.get("mitsnist") != "кволий":
-                    stara = h["mitsnist"]; h["mitsnist"] = MITSNIST[MITSNIST.index(stara) - 1]
-                    h.setdefault("mitsnist_istoriia", []).append(f"{mis_kod}: {stara} → {h['mitsnist']} (хронічна «{liniia}»)")
-                    dod += f" → ЗДАВ: міцність {stara} → {h['mitsnist']}"
-                    zakripyty(h, f"здоров'я здало ({mis_kod}, хронічне: {liniia})")
-                ryadky.append(f"{shcho} [{liniia}] — {vazh}" + (" — ЛІКУВАТИ ЧИ НІ: рішення в циклі, `zdorovya.py likuvannia`" if vazh == "тяжко" else "") + dod)
-        # 2. удар і серце 45+: спершу ознака наперед [Rothwell 2005, zdorovya.md §7]
-        if v is not None and v >= 45:
-            p = 0.01 if v < 55 else 0.02 if v < 65 else 0.03
-            p *= 1.5 if p_ == "зима" else 1.0
-            p *= 1.5 if h.get("linii", {}).get("серце й голова") else 1.0
-            if R.random() < p:
-                shcho = R.choice(OZNAKY_UDARU)
-                dod = dodaty_oznaku(h, k, mis_kod, shcho, "серце й голова", "легко", f"кидок пори {kod} (ризик удару)")
-                ryadky.append(f"ОЗНАКА НАПЕРЕД (удар/серце): {shcho}" + dod)
+        posh_l = posh if imya in v_seli else []  # пошесть — у селі; хто далеко, того не б'є
+        ryadky = oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh_l, pohoda)
+        ryadky += oznaka_udaru(h, v, p_, k, mis_kod, kod)
         # 3. вагітність і пологи
         ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z)
         # 4. смерть пори — після ознак і пологів, щоб хвороба цієї пори вже рахувалась (вказівка Дена 14.12.2026)
@@ -457,11 +598,18 @@ def pora(args):
             nar_, mis_, _ = nar_mis(imya, z, ly)
             hm = z["lyudy"].get(h.get("maty") or "", {})
             q, chomu = shans_smerti_pory(h, v, p_, k, holod, mis_vid_narodzhennia(nar_, mis_, p_, rik),
-                                         bool(hm.get("smert") or hm.get("pomre_pory")))
+                                         bool(hm.get("smert") or hm.get("pomre_pory")), posh_l, imya in v_seli)
             if R.random() < q:
                 h["pomre_pory"] = {"k": k, "pora": kod, "shans": round(q, 4)}
                 ryadky.append(f"ПОМИРАЄ ЦІЄЇ ПОРИ (шанс {q:.2%}: {chomu}) — причину й місяць дає "
                               f"`zdorovya.py smert \"{imya}\" --pora {p_} --rik {rik}`")
+                pz = [x for x in posh_l if v_hrupi(v, x.get("hrupa", []))]
+                if pz:  # чи вбила пошесть: кидок за її часткою в шансі пори
+                    q_bez = shans_smerti_pory(h, v, p_, k, holod, mis_vid_narodzhennia(nar_, mis_, p_, rik),
+                                              bool(hm.get("smert") or hm.get("pomre_pory")), [], True)[0]
+                    if R.random() < (q - q_bez) / q:
+                        h["pomre_pory"]["poshest"] = {"shcho": pz[0]["shcho"], "liniia": pz[0]["liniia"]}
+                        ryadky.append(f"    причина — пошесть «{pz[0]['shcho']}» (лінія «{pz[0]['liniia']}»; smert візьме її)")
                 if h.get("vahitnist"):
                     ryadky.append(f"вагітна (пологи ≈{h['vahitnist']['pology']}) — дитина гине з нею; у kanon.md")
                     zakripyty(h, f"померла вагітною ({kod}), дитина не народилась")
@@ -633,7 +781,57 @@ def vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z):
     return out
 
 
-def rik_(R_, rik, urozhai, proba=False):
+def rik_liudyna(R_, h, v, k0, rik):
+    """Річна частина однієї людини: кволий зміцніє, молодий стане дужим, хронічне минає (zdorovya.md §6, §9). Рядки для друку."""
+    ryadky = []
+    tyazh = tyazhka_nedavno(h, k0)
+    if h.get("mitsnist") == "кволий" and not tyazh:
+        p = 0.3 if (v is not None and v < 15) else 0.2
+        if R_.random() < p:
+            h["mitsnist"] = "звичайна"
+            h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: кволий → звичайна (рік без тяжкої хвороби)")
+            zakripyty(h, f"здоров'я зміцніло (осінь {rik - 1})")
+            ryadky.append(f"ЗМІЦНІВ — кволий → звичайна (рік без тяжкої хвороби)")
+    elif h.get("mitsnist") == "звичайна" and v is not None and v < 25 and not tyazh and R_.random() < 0.05:
+        h["mitsnist"] = "дужий"
+        h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: звичайна → дужий (виріс, робота)")
+        zakripyty(h, f"здоров'я міцне — виріс(ла) на роботі (осінь {rik - 1})")
+        ryadky.append(f"ЗМІЦНІВ — звичайна → дужий")
+    elif h.get("mitsnist") == "кволий" and tyazh:
+        ryadky.append(f"кволий — цього року тяжко хворів, зміцніти не встиг")
+    for l in khronichni(h):
+        ost = max([o.get("k", -99) for o in h.get("oznaky", []) if o["liniia"] == l] + [-99])
+        if k0 - ost >= 8 and R_.random() < 0.3:
+            h["linii"][l].update({"khronichna": False, "vylikuvana": f"осінь {rik - 1}"})
+            zakripyty(h, f"{l} — хронічне минуло (осінь {rik - 1})")
+            ryadky.append(f"хронічна «{l}» минула — два роки без ознак")
+    return ryadky
+
+
+POSHEST_RIK = 0.2      # пошесть у селі раз на ≈5 років (zdorovya.md §6); після поганого урожаю чи провалу ×2
+NEDORID_CHASTKA = 0.26  # частка поганих і провальних років з погоди (rik.py, симуляція 200 000 років — kydky-shansy.md §5.1)
+
+
+def shans_poshesti_serednii(v):
+    """Середній річний шанс померти від пошесті для віку v. Таблиця смерті за віком (svit.shans_smerti) уже містить
+    пошесті, тож щоб не рахувати двічі, звичайний кидок бере таблицю мінус цю частку (shans_bez_poshestei)."""
+    p_rik = POSHEST_RIK * (1 + NEDORID_CHASTKA)
+    vsi = sum(x[2] for x in POSHESTI)
+    return p_rik * sum(x[2] / vsi * x[6] for x in POSHESTI if v_hrupi(v, x[5]))
+
+
+def shans_bez_poshestei(v):
+    """Річний шанс смерті за віком без пошестей (пошесть кидається окремо); не менше чверті таблиці."""
+    from svit import shans_smerti
+    q = shans_smerti(v)
+    return max(q - shans_poshesti_serednii(v), q * 0.25)
+
+
+def v_hrupi(v, hrupa):
+    return v is not None and any(a <= v < b for a, b in hrupa)
+
+
+def rik_(R_, rik, urozhai, proba=False, viky_selo=None):
     """Річна частина (з tools/rik.py §9б): міцність змінюється, хронічне гоїться, пошесть у селі [МОДЕЛЬ, zdorovya.md §6, §9]."""
     z, ly = load(), lyudy()
     k0 = indeks("осінь", rik - 1)
@@ -645,39 +843,35 @@ def rik_(R_, rik, urozhai, proba=False):
         if (pom and pom < rik) or h.get("smert"):
             continue
         v = vik(imya, z, ly, rik)
-        tyazh = tyazhka_nedavno(h, k0)
-        if h.get("mitsnist") == "кволий" and not tyazh:
-            p = 0.3 if (v is not None and v < 15) else 0.2
-            if R_.random() < p:
-                h["mitsnist"] = "звичайна"
-                h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: кволий → звичайна (рік без тяжкої хвороби)")
-                zakripyty(h, f"здоров'я зміцніло (осінь {rik - 1})")
-                print(f"- {imya}: ЗМІЦНІВ — кволий → звичайна (рік без тяжкої хвороби)")
-        elif h.get("mitsnist") == "звичайна" and v is not None and v < 25 and not tyazh and R_.random() < 0.05:
-            h["mitsnist"] = "дужий"
-            h.setdefault("mitsnist_istoriia", []).append(f"осінь {rik - 1}: звичайна → дужий (виріс, робота)")
-            zakripyty(h, f"здоров'я міцне — виріс(ла) на роботі (осінь {rik - 1})")
-            print(f"- {imya}: ЗМІЦНІВ — звичайна → дужий")
-        elif h.get("mitsnist") == "кволий" and tyazh:
-            print(f"- {imya}: кволий — цього року тяжко хворів, зміцніти не встиг")
-        for l in khronichni(h):
-            ost = max([o.get("k", -99) for o in h.get("oznaky", []) if o["liniia"] == l] + [-99])
-            if k0 - ost >= 8 and R_.random() < 0.3:
-                h["linii"][l].update({"khronichna": False, "vylikuvana": f"осінь {rik - 1}"})
-                zakripyty(h, f"{l} — хронічне минуло (осінь {rik - 1})")
-                print(f"- {imya}: хронічна «{l}» минула — два роки без ознак")
-    p = 0.2 * (2 if urozhai == "поганий" else 1)
+        for r_ in rik_liudyna(R_, h, v, k0, rik):
+            print(f"- {imya}: {r_}")
+    p = POSHEST_RIK * (2 if urozhai in ("поганий", "провал") else 1)
     if R_.random() < p:
-        shcho, pora_, _, liniia, koho = R_.choices(POSHESTI, [x[2] for x in POSHESTI])[0]
+        shcho, pora_, _, liniia, koho, hrupa, p_sm = R_.choices(POSHESTI, [x[2] for x in POSHESTI])[0]
         k = indeks(pora_, rik - 1 if pora_ in ("осінь", "зима") else rik)
-        if k == k0:  # осінь цього ж року — вісті вже не встигнуть: на зиму
-            pora_, k, shcho, liniia, koho = "зима", k0 + 1, "груди взимку", "груди", "старі"
+        # осінь цього ж року: вість — на початку тієї ж осені (пору раніше вже написано); не переносити на зиму,
+        # бо середній шанс пошесті (shans_poshesti_serednii) і симуляція рахують осінню «горло й задуху» як є
+        vist_tiiei_pory = k == k0
         vist = R_.choice(["у Кінецьполі мруть", "чужі в селі (утікачі, перехожі)", "з Броду кажуть — там уже хворіють", "вода в криниці зацвіла"])
-        n = R_.randint(1, 6)
+        # безіменні душі села — кожна свій кидок; названі мешканці села — у кидку пори (той самий шанс зверху до шансу за віком)
+        if viky_selo is None:
+            import svit
+            viky_selo = svit.viky_bezimennykh(R_, rik=rik)
+        viky = viky_selo
+        u_hrupi = [i for i, v in enumerate(viky) if v_hrupi(v, hrupa)]
+        pomerli_i = [i for i in u_hrupi if R_.random() < p_sm]
+        pomerly = [viky[i] for i in pomerli_i]
+        for i in sorted(pomerli_i, reverse=True):
+            del viky[i]  # померлі від пошесті вдруге за рік у §10 не помирають
+        n = len(pomerly)
         z["poshesti"].append({"k": k, "rik": rik, "pora": kod_pory(*pora_z_indeksu(k)), "shcho": shcho, "liniia": liniia,
-                              "koho": koho, "pomre_selo": n, "vist": vist})
-        print(f"ПОШЕСТЬ цього року: «{shcho}» — {kod_pory(*pora_z_indeksu(k))}, у селі помре {n} ({koho}); "
-              f"пору раніше — вість: «{vist}» (шанс {p:.0%})")
+                              "koho": koho, "hrupa": [list(x) for x in hrupa], "p_smerti": p_sm,
+                              "pomre_selo": n, "pomre_viky": pomerly, "vist": vist, "vist_tiiei_pory": vist_tiiei_pory})
+        print(f"ПОШЕСТЬ цього року: «{shcho}» — {kod_pory(*pora_z_indeksu(k))}, б'є {koho}: серед безіменних села таких {len(u_hrupi)}, "
+              f"кожен помирає з шансом {p_sm:.0%} → помре {n}" + (f" (вік: {', '.join(map(str, pomerly))})" if pomerly else "")
+              + f"; названі мешканці села з групи — той самий шанс у кидку пори; "
+              + (f"вість — на початку цієї ж осені: «{vist}»" if vist_tiiei_pory else f"пору раніше — вість: «{vist}»")
+              + f" (шанс пошесті {p:.0%})")
     else:
         print(f"Пошесті в селі цього року нема (шанс {p:.0%}).")
     if not proba:
@@ -762,9 +956,14 @@ def smert_pory(args, imya, z, ly, h):
     print(f"=== Смерть: {imya}{'' if v is None else ', ' + str(v)} — причина з ознак (пора {kod_pory(p_, rik)}) ===")
     if h.get("k_nar") is not None and k - h["k_nar"] <= 20:
         v = (k - h["k_nar"]) // 4  # немовля й мала дитина — вік з пір від народження
-    l = vybraty_prychynu(h, v, k + 1)
-    prychyna = R.choice(NESHCHASNI) if l == "нещасний випадок" else PRYCHYNY_LINII.get(l, l)
-    if l == "виснаження" and v is not None and v >= 60 and not any(o["liniia"] == l for o in h.get("oznaky", [])):
+    posh_ = (pp or {}).get("poshest")
+    if posh_:  # кидок пори вирішив, що вбила пошесть — причина з неї, а не з давніх ознак
+        l = posh_["liniia"]
+        prychyna = f"пошесть «{posh_['shcho']}» — " + PRYCHYNY_LINII.get(l, l)
+    else:
+        l = vybraty_prychynu(h, v, k + 1)
+        prychyna = R.choice(NESHCHASNI) if l == "нещасний випадок" else PRYCHYNY_LINII.get(l, l)
+    if not posh_ and l == "виснаження" and v is not None and v >= 60 and not any(o["liniia"] == l for o in h.get("oznaky", [])):
         prychyna = "старість: знесилів(ла), не встає, перестає їсти"
     misiatsi = MIS_PORY[p_]
     tsia = [o for o in h.get("oznaky", []) if o["liniia"] == l and o.get("k") == k]

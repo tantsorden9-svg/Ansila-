@@ -4,7 +4,7 @@
   python3 tools/hospodarstvo.py pokaz            — що є зараз (коротко)
   python3 tools/hospodarstvo.py rik <рік> [категорія] — кидок року: урожай по смугах, худоба, лихо, ринок року, птиця,
                                                 лінії доходу, слава виробів, меню вкладень (hospodarstvo-torhivlya.md §5);
-                                                категорія (поганий|середній|добрий) — якщо врожай року вже кинуто в попередньому циклі: тоді кидається лише кількість
+                                                категорія (провал|поганий|середній|добрий) — якщо врожай року вже кинуто в попередньому циклі: тоді кидається лише кількість
   python3 tools/hospodarstvo.py doroha <днів> <режим> — кидок дороги/походу/бродяжництва по днях
                                                 (режим: doroha | pohid | brodnyk; див. state/pobut.md §10)
   python3 tools/hospodarstvo.py perevir          — mayno.json читається, поля на місці
@@ -22,7 +22,16 @@ F = ROOT / "state" / "mayno.json"
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-UROZHAI = [("поганий", 0.5, 25), ("середній", 1.0, 45), ("добрий", 1.4, 30)]
+# Урожай [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §5.1; вбудовано 14.12.2026 на «Усі п'ять» Дена]: чотири щаблі.
+# Провал ≈5 % (≈раз на 20 років — сильні посухи Лісостепу 1900–2010, Semenova & Ovcharuk 2017), CV ≈0,25
+# (Англія 1268–1480 — 0,24–0,27, Campbell & Ó Gráda 2011). Вага — лише запасна: в аркуші урожай іде з погоди (rik.py urozhai_z_pohody).
+UROZHAI = [("провал", 0.35, 5), ("поганий", 0.65, 20), ("середній", 1.0, 50), ("добрий", 1.25, 25)]
+KATEHORII = tuple(u[0] for u in UROZHAI)
+
+
+def pohanyi(kat):
+    """Недорід: поганий або провал (голод, ціни, пошесть, статок дворів)."""
+    return kat in ("поганий", "провал")
 BAZA_ZERNA = 10      # мір чистими після насіння й данини в середній рік [МОДЕЛЬ: 366 — 6,5; 367 — 12; 372 — 7]
 NORMA = 4            # мір на дорослого на рік (міра ≈ три місяці хліба; узгоджено 30.11.2026)
 
@@ -121,7 +130,9 @@ def rynok_roku(d, kat, r):
     baz = {k: v for k, v in d.get("tsiny_roku", {}).get("bazovi", {}).items() if not k.startswith("_")}
     if not baz:
         return None
-    if kat == "поганий":
+    if kat == "провал":
+        kz, kh = r.uniform(2.0, 2.5), r.uniform(0.4, 0.6)
+    elif kat == "поганий":
         kz, kh = r.uniform(1.5, 2.0), r.uniform(0.5, 0.7)
     elif kat == "добрий":
         kz, kh = r.uniform(0.7, 0.85), r.uniform(1.1, 1.3)
@@ -129,7 +140,7 @@ def rynok_roku(d, kat, r):
         kz, kh = r.uniform(0.9, 1.1), r.uniform(0.9, 1.1)
     sil = r.choices(SIL_RYNOK, [w for *_, w in SIL_RYNOK])[0]
     kuptsi = r.choices([0, 1, 2], [25, 50, 25])[0]
-    syr_kod = r.random() < (0.3 if kat == "поганий" else 0.6)
+    syr_kod = r.random() < (0.3 if pohanyi(kat) else 0.6)
     # ціни в мірах зерна: коли зерно дороге, усе інше в мірах дешевшає
     tsiny = {}
     for k, v in baz.items():
@@ -248,14 +259,11 @@ def rik(d, rik_, kat=None):
     r = random.Random()
     s = d["selo"]
     hud = {n: chyslo(q) or 0 for n, q, _ in s["hudoba"]}
-    # урожай; правило pravyla §1: трьох добрих поспіль не буває
-    ostanni = [x[1] for x in d.get("rik_za_rokom", [])[-2:]]
+    # урожай: категорію дає аркуш року (з погоди); без неї — запасна вага UROZHAI
     if kat:
         ur = next(u for u in UROZHAI if u[0] == kat)
     else:
         ur = r.choices(UROZHAI, [w for *_, w in UROZHAI])[0]
-        if ur[0] == "добрий" and all("добр" in o for o in ostanni):
-            ur = UROZHAI[1]
     zerno, po_smuhakh = urozhai_po_smuhakh(s, ur, r)
     lyudy = s.get("dushi") or len(s["lyudy"])  # dushi — скільки їсть із цього двору (рядки lyudy можуть описувати й сусідні двори)
     potreba = lyudy * NORMA

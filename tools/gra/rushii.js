@@ -90,7 +90,7 @@ function novyiStan(seed) {
     versiia: 1, seed: seed >>> 0, rng: seed | 0, rik: P.rik + 1, kat: P.kat, geroi: P.geroi,
     lyudy: P.lyudy, bez_viku: P.bez_viku, dvir: P.dvir, dvir_hayny: P.dvir_hayny,
     stosunky: P.stosunky, shlyakh: { id: P.shlyakh.id || "hospodar", shchabel: 2 },
-    urozhai_istoriia: ["середній", "середній", P.kat], // останні категорії (для правила «не три добрі поспіль»)
+    urozhai_istoriia: ["середній", "середній", P.kat], // останні категорії (довідково)
     visti: {},              // рік події → дійшла (true)
     roky: [],               // зіграні роки: запис, кидки, рішення
     potochnyi: null,        // кидок поточного року до рішень
@@ -139,12 +139,10 @@ function pochatyRik(S) {
   K.prybutok = {
     syr: tak(S, 0.5), prodaly: tak(S, 0.3), promysel10: tak(S, 0.2) ? randint(S, 10, 20) : 0, dar: tak(S, 0.1),
   };
-  // 2. Урожай нового року (rik.py: не три добрі поспіль)
-  let nov = vybVagy(S, T.urozhai.map(u => [u[0], u[2]]));
-  const ost = S.urozhai_istoriia.slice(-2);
-  if (nov === "добрий" && ost.every(o => o === "добрий")) nov = "середній";
+  // 2. Урожай нового року (ваги — hospodarstvo.UROZHAI; правила «не три добрі поспіль» у рушії книги вже нема)
+  const nov = vybVagy(S, T.urozhai.map(u => [u[0], u[2]]));
   K.kat_novyi = nov;
-  K.prychyna = nov === "поганий" ? vyb(S, T.prychyna) : null;
+  K.prychyna = (nov === "поганий" || nov === "провал") ? vyb(S, T.prychyna) : null;
   // 3. Погода (узгоджена з причиною поганого врожаю, як вимагає rik.py)
   K.pohoda = {};
   for (const pora of ["осінь", "зима", "весна", "літо"]) K.pohoda[pora] = vybVagy(S, T.pohoda[pora]);
@@ -250,7 +248,7 @@ function balans(S, K) {
 function rishennia(S, K) {
   const R = S.rik, d = S.dvir, out = [];
   const torg = !K.tysk["торг у Кінецьполі порожній — нема солі чи заліза"] && !K.tysk["торгу нема"];
-  const pohanyi = K.kat_zvozu === "поганий";
+  const pohanyi = K.kat_zvozu === "поганий" || K.kat_zvozu === "провал";
   // а) похорон близького
   const blyzki_smerti = K.smerti.filter(s => { const p = osoba(S, s.id); return p && p.u_dvori && !p.v_pokhodi && !p.bez_imeni && s.prychyna !== "nemovlia"; });
   for (const s of blyzki_smerti.slice(0, 1)) {
@@ -460,7 +458,7 @@ function zavershytyRik(S, vybory) {
   Z.yizha = [];
   if (def > 0) {
     const plan = v("yizha") || "pasy";
-    const pohanyi = K.kat_zvozu === "поганий";
+    const pohanyi = K.kat_zvozu === "поганий" || K.kat_zvozu === "провал";
     const vivtsi = () => { // вівці на зерно
       const [ov, mir_] = pohanyi ? [7, 4] : [8, 6];
       let prod, otr;

@@ -2,7 +2,7 @@
 """Аркуш року — ОДИН кидок на весь цикл (вересень N — серпень N+1; з 12.12.2026, pravyla.md §0;
 перехідний цикл 255 — жовтень 383 — серпень 384; до того — жовтень N — вересень N+1).
 
-  python3 tools/rik.py <рік N+1> <урожай року N: поганий|середній|добрий>
+  python3 tools/rik.py <рік N+1> <урожай року N: провал|поганий|середній|добрий>
   python3 tools/rik.py <рік N+1> <урожай> --proba   — лише перевірити, що працює (не кидок, не пишеться)
 
 Друкує й сам дописує в journal/kydky.md усе, що треба для розділу:
@@ -31,7 +31,48 @@ POHODA = {
     "літо": [("звичайне", 50), ("суховій зі сходу", 25), ("грози з градом", 25)],
     "осінь": [("суха, довга", 45), ("дощова — дороги стоять, зерно мокне", 35), ("ранній мороз у жовтні", 20)],
 }
-PRYCHYNA_POHANOHO = ["суховій у червні–липні", "град перед жнивами", "заморозок у квітні по сходах", "вимокання — дощі в жнива, зерно проросло"]
+# Урожай з погоди пір [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §5.1; 14.12.2026]: основу дає літо, весна й осінь зсувають.
+# Разом ≈ провал 5 % / поганий 20 % / середній 50 % / добрий 25 % (перевірено симуляцією 200 000 років).
+# Посушливе літо (суховій) ≈25 % — як Лісостеп–Степ 1900–2010 (19–33 % років, Semenova & Ovcharuk 2017).
+UROZHAI_LITO = {"звичайне": {"провал": 0, "поганий": 3, "середній": 55, "добрий": 42},
+                "суховій": {"провал": 17, "поганий": 40, "середній": 38, "добрий": 5},
+                "град": {"провал": 2, "поганий": 26, "середній": 57, "добрий": 15}}
+UROZHAI_ZSUV = {("осінь", "дощова"): {"поганий": 4, "добрий": -4}, ("осінь", "ранній мороз"): {"поганий": 4, "добрий": -4},
+                ("осінь", "суха"): {"добрий": 3, "поганий": -2},
+                ("весна", "пізня"): {"поганий": 8, "провал": 2, "добрий": -8}, ("весна", "велика вода"): {"поганий": 4, "добрий": -4},
+                ("весна", "рання"): {"добрий": 6, "поганий": -3}}
+# Погані роки йдуть парами трохи частіше, ніж навмання (Campbell & Ó Gráda 2011): після суховію торік — суховій +8 % [МОДЕЛЬ].
+SUKHOVII_PISLIA = 8
+
+
+def urozhai_z_pohody(pohoda):
+    """Ваги урожаю з погоди пір цього циклу: літо — основа, осінь (засів озимих) і весна (сходи) зсувають."""
+    lito = next(k for k in UROZHAI_LITO if k in pohoda["літо"])
+    w = dict(UROZHAI_LITO[lito])
+    chomu = [f"літо {lito}"]
+    for (pora, slovo), zs in UROZHAI_ZSUV.items():
+        if slovo in pohoda[pora]:
+            for kat, dw in zs.items():
+                w[kat] = max(w[kat] + dw, 0)
+            chomu.append(f"{pora} {slovo}")
+    return w, chomu
+
+
+def lito_torik(rik):
+    """Погода літа попереднього аркуша (journal/kydky.md), щоб посушливі роки могли йти парою."""
+    return zdorovya.pohoda_arkusha(rik - 1).get("літо")
+
+
+PRYCHYNA_POHANOHO = ["суховій у червні–липні", "град перед жнивами", "заморозок у квітні по сходах", "вимокання — дощі в жнива, зерно проросло"]  # лише для гри (build_gra.py)
+# Причина недороду — з тієї погоди, що зсунула шанси до поганого (UROZHAI_LITO, UROZHAI_ZSUV), щоб не суперечила аркушу.
+PRYCHYNA_Z_POHODY = [("літо", "суховій", "суховій у червні–липні — колос порожній"),
+                     ("літо", "град", "град перед жнивами"),
+                     ("весна", "пізня", "заморозок у квітні по сходах"),
+                     ("весна", "велика вода", "розлив вимочив низькі поля"),
+                     ("осінь", "дощова", "мокра осінь — озимі посіяли пізно й рідко"),
+                     ("осінь", "ранній мороз", "ранній мороз побив сходи озимих")]
+# Коли погода пір недороду не пояснює (поганий рік при звичайній погоді — ≈3 % з літа «звичайне»): лихо не від погоди [МОДЕЛЬ].
+PRYCHYNA_MISTSEVA = ["ховрахи й кобилка в хлібах", "іржа на колосі", "сажка — колос чорний", "мало рук на жнивах — осипалось"]
 PRYRODA = {
     "осінь": ["олень реве в діброві", "гуси на південь — три дні небо в крику", "кабани на жолудях рвуть город", "вовки ближче до загород", "жолудів і глоду — рясно", "жолудів нема — неврожай і в діброві", "гриби після дощів", "заєць уже сірий — рано"],
     "зима": ["сайгаки зайшли зі степу — сніг на півдні", "вовчі сліди біля хліва", "сова на стрісі", "минь іде на нерест — ловиться в ополонці", "дрохви зграями на озимині", "лисиця мишкує під самим тином", "лід тріщить уночі, як дерево", "ворони над полем поховань"],
@@ -40,8 +81,7 @@ PRYRODA = {
 }
 ZNAKY = [("знаку нема — рік як рік", 40), ("птах залетів у хату", 6), ("собака вив три ночі", 6), ("грім без дощу", 6), ("сова на стрісі", 6), ("затемнення сонця чи місяця — б'ють у казани", 3), ("дуб біля поля поховань уразило громом", 3), ("вода в джерелі під кручею стала каламутна", 5), ("теля чи ягня з вадою", 5), ("сон про мертвого — просить їсти", 10), ("комета або падуча зоря", 4), ("вогонь у печі згас сам", 6)]
 OBRIADY = [("обряди року — як звичай, без пригод", 40), ("весняна жертва: хтось не дав свою частку — сварка громади", 10), ("весняна жертва: тварина впала не на той бік / кров не пішла — поганий знак", 8), ("найдовша ніч: слово сказали не так — шепочуться", 6), ("хтось не їв жертовного — підозра (християнин? образився?)", 6), ("поминання: на могилах хтось копав — вкрали посуд", 5), ("ворожіння на прутах (материн звичай) — випало ясне «так» чи «ні»", 8), ("чужі (гуни, втікачі) побачили обряд — сміялися або приєдналися", 5), ("оберіг: дитині чи худобі чіпляють ікло, раковину, червону нитку — після хвороби", 12)]
-DVIR = [("здоровий рік", 55), ("хворіє легко (кашель, живіт, зуб, нарив) — тиждень-два", 25), ("травма (поріз, падіння, опік, удар худоби) — місяць", 9), ("тяжка хвороба — місяць, непевно", 6), ("старіє помітно (зір, коліна, спина, зуби)", 5)]
-SELO = [("сватання або весілля в селі", 0.6), ("народилась дитина в сусідів (свої двори й близька рідня — кидок вагітності в tools/zdorovya.py)", 0.7), ("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45), ("сварка на раді (межа, толока, данина)", 0.4), ("злодійство в селі", 0.2), ("пожежа", 0.07), ("вовки взяли худобу в когось", 0.35), ("хтось пішов із села (на захід, у найми, з гунами)", 0.2), ("хтось чужий оселився", 0.2)]
+SELO = [("сватання або весілля в селі", 0.6), ("народилась дитина в сусідів (свої двори й близька рідня — кидок вагітності в tools/zdorovya.py)", 0.7), ("сварка на раді (межа, толока, данина)", 0.4), ("злодійство в селі", 0.2), ("пожежа", 0.07), ("вовки взяли худобу в когось", 0.35), ("хтось пішов із села (на захід, у найми, з гунами)", 0.2), ("хтось чужий оселився", 0.2)]
 
 
 def vybir(tabl):
@@ -54,7 +94,7 @@ def vik(p, rik):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[2] not in ("поганий", "середній", "добрий"):
+    if len(sys.argv) < 3 or sys.argv[2] not in hospodarstvo.KATEHORII:
         print(__doc__); sys.exit(2)
     rik, kat = int(sys.argv[1]), sys.argv[2]
     n = rik - 1
@@ -66,19 +106,28 @@ def main():
     d = hospodarstvo.load()
     hospodarstvo.rik(d, n, kat)
 
-    print(f"\n── 2. Урожай {rik} (жнива цього літа; звіз — у наступному циклі) ──")
-    ostanni = [x[1] for x in d.get("rik_za_rokom", [])[-1:]] + [kat]
-    ur = vybir([(u[0], u[2]) for u in hospodarstvo.UROZHAI])
-    if ur == "добрий" and all("добр" in o for o in ostanni):
-        ur = "середній"
-    print(f"Урожай {rik}: {ur}" + (f" — причина: {R.choice(PRYCHYNA_POHANOHO)}" if ur == "поганий" else ""))
-
-    print("\n── 3. Погода (по одному кидку на пору) ──")
+    print("\n── 2. Погода (по одному кидку на пору) ──")
+    torik = lito_torik(rik)
     pohoda = {}
     for pora in ("осінь", "зима", "весна", "літо"):
-        pohoda[pora] = vybir(POHODA[pora])
+        tabl = POHODA[pora]
+        if pora == "літо" and torik and "суховій" in torik:
+            tabl = [(x, w + (SUKHOVII_PISLIA if "суховій" in x else -SUKHOVII_PISLIA / 2)) for x, w in tabl]
+        pohoda[pora] = vybir(tabl)
         print(f"{pora}: {pohoda[pora]}")
-    print("(погода літа має узгоджуватися з урожаєм вище: якщо суперечить — править урожай і його причина)")
+    if torik:
+        print(f"(літо торік: {torik}" + ("; суховій двічі поспіль — шанс +8 %)" if "суховій" in torik else ")"))
+
+    print(f"\n── 3. Урожай {rik} — з погоди пір (жнива цього літа; звіз — у наступному циклі) ──")
+    w, chomu = urozhai_z_pohody(pohoda)
+    ur = vybir([(k, w[k]) for k in hospodarstvo.KATEHORII])
+    suma = sum(w.values())
+    print(f"Урожай {rik}: {ur}  (шанси з погоди — {', '.join(chomu)}: "
+          + " / ".join(f"{k} {w[k] / suma:.0%}" for k in hospodarstvo.KATEHORII) + ")")
+    if hospodarstvo.pohanyi(ur):
+        prych = [t for pora, slovo, t in PRYCHYNA_Z_POHODY if slovo in pohoda[pora]]
+        print("Причина недороду: " + ("; ".join(prych) + " (з погоди пір)" if prych
+                                      else R.choice(PRYCHYNA_MISTSEVA) + " (погода пір недороду не пояснює — лихо не від погоди)"))
 
     print("\n── 3б. Сезонний ланцюг (tools/yadro.py — рахує запаси й знос, кубиків не кидає; підсумок пори — вхід наступної) ──")
     print("Порядок: кидок випадків з речами (yadro.py rechi vypadky <пора> --rik N) → рушій → тиск → рішення персонажа (вписати в mayno.json і журнал) ; речі — yadro.py rechi lahodyty / nova / vtracheno → будова пори: yadro.py budova zrobyty <id> … "
@@ -133,7 +182,6 @@ def main():
             continue
         v = None if nar is None else vik(dict(p, nar=nar, mis=p.get("mis", h.get("mis", 1))), rik)
         (blyzki if p.get("grupa") == "Село над гирлом Синюхи" else daleki).append((p["imya"], v, p.get("grupa", "")))
-    podii, vagy = zip(*svit.PODII)
     po_porakh = rik >= zdorovya.SMERT_PO_PORAKH_Z
     pomerly = set()
     if po_porakh:
@@ -141,7 +189,7 @@ def main():
     else:
         print("Смерть — кидок кожному (здоров'я: tools/zdorovya.py; причину й місяць дає `zdorovya.py smert`):")
         for imya, v, g in blyzki + daleki:
-            m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, kat == "поганий")
+            m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, hospodarstvo.pohanyi(kat))
             if R.random() < svit.shans_smerti(v) * m:
                 pomerly.add(imya)
                 print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: ПОМИРАЄ" + (f"  (здоров'я: {chomu})" if chomu else ""))
@@ -151,10 +199,10 @@ def main():
     daleki = [x for x in daleki if x[0] not in pomerly]
     print("Поруч (село) — події, 3:")
     for imya, v, g in R.sample(blyzki, min(3, len(blyzki))):
-        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(podii, vagy)[0]}")
+        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(*svit.podii_dlia(imya in zd))[0]}")
     print("Далеко (коло при дворі, двір reiks, сусіди) — події, 2; у розділ лише якщо дійде вість (збирач, солевози):")
     for imya, v, g in R.sample(daleki, min(2, len(daleki))):
-        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(podii, vagy)[0]}")
+        print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: {R.choices(*svit.podii_dlia(imya in zd))[0]}")
 
     print("\n── 9. Двір і близька рідня (Родина Ансіли й Родина брата; кожен щороку; решта учасників — у §8) ──")
     dvir = [p for p in ly["lyudy"] if p.get("grupa") in zdorovya.DVIR_GRUPY]
@@ -167,7 +215,7 @@ def main():
         if po_porakh:
             pod, chomu = "живе на вересень; хвороби й смерть — кидком кожної пори: `tools/zdorovya.py pora`", ""
         else:
-            m, chomu = zdorovya.mnozhnyk_smerti(p["imya"], rik, kat == "поганий")
+            m, chomu = zdorovya.mnozhnyk_smerti(p["imya"], rik, hospodarstvo.pohanyi(kat))
             if R.random() < svit.shans_smerti(v) * m:
                 pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert` (з ознак людини; ознака — в тексті раніше)"
             else:
@@ -177,11 +225,13 @@ def main():
             print(f"      назавжди: {t}")  # заборони й наслідки — не губити (вказівка Дена 14.12.2026)
 
     print("\n── 9б. Здоров'я року (tools/zdorovya.py: міцність, хронічне, пошесть у селі; doslidzhennya/zdorovya.md) ──")
-    zdorovya.rik_(R, rik, kat, PROBA)
+    viky_selo = svit.viky_bezimennykh(R, ly, d, rik)  # один кидок віку безіменних на аркуш — для пошесті й для §10
+    dush_bez = len(viky_selo)  # rik_ прибирає з viky_selo померлих від пошесті
+    zdorovya.rik_(R, rik, kat, PROBA, viky_selo)
     print("Кидок здоров'я кожної пори (ознаки, вагітність, пологи наперед" + (", смерть" if po_porakh else "")
           + "; --holod, коли рушій показав нестачу їжі):")
     for pora_, r_ in (("осінь", n), ("зима", n), ("весна", rik), ("літо", rik)):
-        print(f"  python3 tools/zdorovya.py pora {pora_} --rik {r_}")
+        print(f"  python3 tools/zdorovya.py pora {pora_} --rik {r_} --pohoda \"{pohoda[pora_]}\"")
     if po_porakh:
         print("Смерть з пори: python3 tools/zdorovya.py smert <ім'я> --pora <пора> --rik <як у pora>")
     else:
@@ -190,6 +240,13 @@ def main():
     print("\n── 10. Село ──")
     for shcho, p in SELO:
         print(f"{shcho}: {'ТАК' if R.random() < p else 'ні'}")
+    smerti = svit.smerti_bezimennykh(R, viky_selo, hospodarstvo.pohanyi(kat))
+    print(f"Смерті безіменних у селі ({dush_bez} душ без названих: {svit.selo_dushi(d)} за рядками дворів мінус "
+          f"{len(svit.zhyvi_v_seli(ly, rik))} названих живих; кожна душа — свій кидок за віком, svit.shans_smerti без частки пошестей"
+          + (f", поганий урожай {n} ×1,1" if hospodarstvo.pohanyi(kat) else "")
+          + (f"; померлі від пошесті ({dush_bez - len(viky_selo)}) — вже не тут" if dush_bez > len(viky_selo) else "")
+          + "; названі — кидком пори в tools/zdorovya.py): " + ("; ".join(smerti) if smerti else "ніхто")
+          + " → рядки дворів (mayno.json selo.dvory) зменшити на померлих")
 
     print("\n── 10б. Двори села (тріска; selo.dvory — hospodarstvo-torhivlya.md §5.7) ──")
     svit.dvory_rik(d, kat, R)

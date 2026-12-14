@@ -25,6 +25,126 @@ PODII = [  # (подія, вага)
     ("травма (поріз, падіння, удар) — наслідки на тиждень–місяць", 5),
     ("тяжка хвороба — непевно, чи виживе", 3),
 ]
+# Хто має запис здоров'я (state/zdorovya.json), хворіє, травмується й помирає лише кидком пори (tools/zdorovya.py pora) —
+# тут без цих рядків, щоб не хворіти двома кубиками [doslidzhennya/kydky-shansy.md §5.3; 14.12.2026].
+HVOROBY = ("хворіє", "травма", "тяжка хвороба")
+PODII_BEZ_HVOROB = [x for x in PODII if not x[0].startswith(HVOROBY)]
+
+
+# Село: ≈56 душ [syly.md:105, запис 358]. Названі люди села (ці групи lyudy.json) мають запис здоров'я й помирають
+# кидком пори; решта — безіменні, кожна душа — окремий кидок за віком (вікова будова — стаціонарна з shans_smerti).
+# На 56 душ дає ≈2 смерті на рік (з пошестями), ≈40 % — діти до 5 (istoriya.md:162: ≈2–3, половина — малі діти) [kydky-shansy.md §5.3].
+SELO_DUSH = 56  # запасне число, коли нема рядків дворів (syly.md:105 — запис 358 р.); живе число — mayno.json selo.dvory
+# Названі люди, що живуть у селі над гирлом Синюхи (імена — як у lyudy.json). Хто переїхав, пішов чи народився в селі —
+# дописати чи викреслити тут; мертвих рушій відкидає сам (zdorovya.mertvyi). Немовля «Немовля (…)» рахується, коли його
+# мати з цього списку. Перевірено з рядками дворів 14.12.2026: Ансіла † груд. 385, Райдіс із гунами, Гізо й утікачі
+# 382 пішли на захід, Уніла, Ратіла, Ода † — їх тут нема.
+SELO_MESHKANTSI = (
+    "Свануільда", "Гайна", "Дагамунд", "Гайдила", "Гундіс", "Аудофледа (Гундісова жінка)", "Суїмбал (Гундісів син)",
+    "Гундісів другий син (385)", "Мерила", "Сіґільда (Мерилина жінка)", "Сінгіка (Ратілин учень)",
+    "Ґудаберґа (невістка Райли-повитухи, повитуха села)",
+)
+
+
+def vikova_budova(do=95):
+    """Частка людей кожного віку 0..do-1 у стаціонарному населенні з таблиці shans_smerti (народжень щороку стільки ж)."""
+    l = [1.0]
+    for x in range(do - 1):
+        l.append(l[-1] * (1 - shans_smerti(x)))
+    roky = [(l[x] + (l[x + 1] if x + 1 < do else 0)) / 2 for x in range(do)]  # прожиті роки у віці x
+    suma = sum(roky)
+    return [r / suma for r in roky]
+
+
+def selo_doros_dity(mayno=None):
+    """(дорослих, дітей) у селі — з рядків дворів (mayno.json selo.dvory.riadky, «N дорослі, M дітей»); без них — None."""
+    if mayno is None:
+        mayno = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8"))
+    riadky = ((mayno.get("selo") or {}).get("dvory") or {}).get("riadky") or []
+    dor = dit = 0
+    for r in riadky:
+        t = str(r.get("ruky", ""))
+        a = re.search(r"(\d+)\s*доросл", t)
+        d = re.search(r"(\d+)\s*(?:діт|дит)", t)
+        dor += int(a.group(1)) if a else 0
+        dit += int(d.group(1)) if d else 0
+    return (dor, dit) if dor + dit else None
+
+
+def selo_dushi(mayno=None):
+    """Скільки душ у селі: з рядків дворів; без них — SELO_DUSH."""
+    dd = selo_doros_dity(mayno)
+    return sum(dd) if dd else SELO_DUSH
+
+
+def zhyvi_v_seli(lyudy_json=None, rik=None):
+    """Імена живих названих людей села (SELO_MESHKANTSI + немовлята їхніх матерів)."""
+    from zdorovya import mertvyi
+    if lyudy_json is None:
+        lyudy_json = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
+    try:
+        zd = json.loads((ROOT / "state" / "zdorovya.json").read_text(encoding="utf-8"))["lyudy"]
+    except (OSError, KeyError, ValueError):
+        zd = {}
+    vsi = list(lyudy_json.get("lyudy", [])) + list(lyudy_json.get("bez_viku", []))
+    tut = []
+    for p in vsi:
+        im = p.get("imya", "")
+        m_ = re.search(r"мати ([^;)]+)", im) if im.startswith("Немовля") else None
+        mama = zd.get(im, {}).get("maty") or (m_.group(1).strip() if m_ else "")
+        if im in SELO_MESHKANTSI or mama in SELO_MESHKANTSI:  # дитина матері з села — і з іменем (поле maty лишається)
+            if not mertvyi(p, zd.get(im), rik):
+                tut.append(im)
+    return tut
+
+
+def dushi_bezimenni(lyudy_json=None, mayno=None, rik=None):
+    """(скільки безіменних душ у селі, скільки названих живих у селі)."""
+    nazvani = len(zhyvi_v_seli(lyudy_json, rik))
+    return max(selo_dushi(mayno) - nazvani, 0), nazvani
+
+
+def viky_bezimennykh(r, lyudy_json=None, mayno=None, rik=None):
+    """Вік кожної безіменної душі села — один кидок на аркуш (його беруть і пошесть, і смерті безіменних).
+    Скільки дітей і дорослих — з рядків дворів мінус названі; вік у межах — зі стаціонарної будови таблиці смерті."""
+    from zdorovya import vik as vik_z, load as load_z, lyudy as lyudy_z
+    budova = vikova_budova()
+    dd = selo_doros_dity(mayno)
+    if not dd:
+        dush, _ = dushi_bezimenni(lyudy_json, mayno, rik)
+        return r.choices(range(len(budova)), budova, k=dush)
+    z, ly = load_z(), lyudy_z()
+    nazv_dity = nazv_dor = 0
+    for im in zhyvi_v_seli(lyudy_json, rik):
+        try:
+            v = vik_z(im, z, ly, rik) if rik else None
+        except Exception:
+            v = None
+        if v is not None and v < 15:
+            nazv_dity += 1
+        else:
+            nazv_dor += 1
+    dity, dor = max(dd[1] - nazv_dity, 0), max(dd[0] - nazv_dor, 0)
+    return (r.choices(range(15), budova[:15], k=dity)
+            + r.choices(range(15, len(budova)), budova[15:], k=dor))
+
+
+def smerti_bezimennykh(r, viky, holod=False):
+    """["дитина 2 р.", "жінка 47 р.", …] — хто з безіменних помер цього року (без пошесті: пошесть кидає
+    tools/zdorovya.py rik_ окремо, тож шанс за віком — без її частки). holod — поганий урожай торік: ×1,2 на зиму й весну
+    (≈ ×1,1 на рік), як у названих (zdorovya.mnozhnyk_h)."""
+    from zdorovya import shans_bez_poshestei
+    smerti = []
+    for v in viky:
+        if r.random() < shans_bez_poshestei(v) * (1.1 if holod else 1.0):
+            hto = "немовля" if v < 1 else "дитина" if v < 15 else r.choice(("чоловік", "жінка"))
+            smerti.append(f"{hto} {v} р." if v >= 1 else hto)
+    return smerti
+
+
+def podii_dlia(ma_zapys_zdorovya):
+    """(події, ваги) для людини: із записом здоров'я — без хвороб і травм."""
+    return tuple(zip(*(PODII_BEZ_HVOROB if ma_zapys_zdorovya else PODII)))
 
 
 def shans_smerti(vik):
@@ -69,13 +189,16 @@ def main():
         lyudy.append((p["imya"], None, p.get("grupa", "")))
     r = random.Random()
     vybir = r.sample(lyudy, min(n, len(lyudy)))
-    podii, vagy = zip(*PODII)
+    try:
+        zd = json.loads((ROOT / "state" / "zdorovya.json").read_text(encoding="utf-8")).get("lyudy", {})
+    except FileNotFoundError:
+        zd = {}
     print(f"Живий світ, {rik} — {len(vybir)} людей:")
     for imya, vik, grupa in vybir:
         if rik < 387 and r.random() < shans_smerti(vik):  # з осені 386 смерть — лише кидком пори (tools/zdorovya.py pora)
             pod = "ПОМИРАЄ (перевір, що причина правдоподібна)"
         else:
-            pod = r.choices(podii, vagy)[0]
+            pod = r.choices(*podii_dlia(imya in zd))[0]
         vs = "" if vik is None else f", {vik}"
         print(f"- {imya}{vs} [{grupa}]: {pod}")
 
@@ -94,11 +217,13 @@ def _chysla(s):
 
 def shans_statku(s, kat, remeslo=False, odni=False):
     """Шанс за рік піднятись і впасти на щабель статку 1–5 [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §4]:
-    основа угору 20 % / униз 10 % (лихо 10 % — окремо, униз; разом униз ≈ угору); поганий урожай — униз +15 %, добрий — угору +10 %; ремесло — угору +5 %; одні руки — униз +10 %;
+    основа угору 20 % / униз 10 % (лихо 10 % — окремо, униз; разом униз ≈ угору); поганий урожай — униз +15 % (провал +25 %), добрий — угору +10 %; ремесло — угору +5 %; одні руки — униз +10 %;
     від середини (3) — тяга назад 5 % за щабель. За 20 років простий двір із середнього розходиться
     ≈ 18/24/26/20/13 % по щаблях 1–5 (перевірка — doslidzhennya/kydky-shansy.md §4)."""
     vhoru, vnyz, chomu = 0.20, 0.10, []
-    if kat == "поганий":
+    if kat == "провал":
+        vnyz += 0.25; chomu.append("провал урожаю")
+    elif kat == "поганий":
         vnyz += 0.15; chomu.append("поганий урожай")
     elif kat == "добрий":
         vhoru += 0.10; chomu.append("добрий урожай")

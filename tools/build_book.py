@@ -236,6 +236,30 @@ def map_page():
             f'<h4 id="dnes">Де це сьогодні</h4><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
 
 
+def dvir_reiks_html():
+    """Двір reiks (де Ансіла служив 362–377): комори, люди, коні, народжені й померлі — з state/mayno.json.
+    Стоїть на «Хто є хто» під людьми двору reiks; до 14.12.2026 був унизу сторінки двору."""
+    f = ROOT / "state" / "mayno.json"
+    if not f.exists():
+        return ""
+    d = json.loads(f.read_text(encoding="utf-8"))
+    r, nd, e = d.get("dvir_reiks", {}), d.get("na_datu", {}), html.escape
+
+    def tab(rows, head=("Що", "Скільки", "Звідки / стан")):
+        h = "".join(f"<th>{e(x)}</th>" for x in head)
+        b = "".join("<tr>" + "".join(f"<td>{e(str(c))}</td>" for c in row) + "</tr>" for row in rows)
+        return f'<div class="tw"><table class="geo">{"<tr>" + h + "</tr>"}{b}</table></div>'
+
+    vn = [f"<h4>{nazva}</h4>" + tab(r[k]) for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")) if r.get(k)]
+    if d.get("demohrafiya_dvoru"):
+        vn.append("<h4>Народилося й померло при дворі (тріска Ансіли)</h4>" + tab(d["demohrafiya_dvoru"], ("Рік", "Народилося", "Померло", "")))
+    if not vn:
+        return ""
+    dt = nd.get("dvir_reiks", "")
+    return (f'<h4 id="reiks">Сам двір reiks{f" <span class=\"age\">{e(dt)}</span>" if dt else ""}</h4>'
+            '<details class="tabl"><summary>Розгорнути: комори, люди, коні, народжені й померлі</summary>' + "".join(vn) + "</details>")
+
+
 def people_page(chapters):
     """«Хто є хто» з state/lyudy.json: групи, вік на рік останнього розділу, хто помер."""
     f = ROOT / "state" / "lyudy.json"
@@ -278,6 +302,8 @@ def people_page(chapters):
             out.append(f'<li class="{"dead" if dead else ""}"><b>{html.escape(imya)}</b>'
                        f'{f" <span class=\"age\">{html.escape(vik)}</span>" if vik else ""} — {html.escape(hto)}</li>')
         out.append("</ul>")
+        if g == "Двір reiks":
+            out.append(dvir_reiks_html())
     return "".join(out)
 
 
@@ -420,11 +446,9 @@ def hosp_page():
     # примітки» (є в родовому дереві), «Ансіла: посада й плата» (дописано в його шлях), «Знос поштучно» (картки речей і
     # смуги зносу; віз — картка), «Двір Гайни» (картками в «Зараз»), «Худоба — як змінювалось стадо» (згорнуто під стадом).
     # Дані лишились у state/mayno.json — з них рахують рушії.
-    vn = [f"<h4>{nazva}</h4>" + tab(r[k]) for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")) if r.get(k)]
-    if d.get("demohrafiya_dvoru"):
-        vn.append("<h4>Народилося й померло при дворі (тріска Ансіли)</h4>" + tab(d["demohrafiya_dvoru"], ("Рік", "Народилося", "Померло", "")))
-    o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3><p class=\"de\">Де Ансіла служив 362–377: комори, люди, коні, народжені й померлі.</p>"
-             + zhorn("Розгорнути", "".join(vn)))
+    # «Двір reiks» перенесено на «Хто є хто», до людей двору reiks (14.12.2026, на слово читача «Перенести»)
+    if dvir_reiks_html():
+        o.append('<p class="maplink"><a href="#reiks">Двір reiks, де Ансіла служив 362–377: комори, люди, коні — на сторінці «Хто є хто» →</a></p>')
     if d.get("tsiny"):
         o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки"))))
     if d.get("odynytsi"):
@@ -768,6 +792,7 @@ function route(){
   if(location.hash === "#rodovid") return ROD ? rodovid() : dvir();
   if(["#dvir","#hosp","#rechi"].includes(location.hash)) return dvir();  // старі посилання #hosp і #rechi ведуть сюди
   if(location.hash === "#lyudy") return lyudy();
+  if(location.hash === "#reiks"){ lyudy(); const k = document.getElementById("reiks"); if(k) k.scrollIntoView(); return; }  // двір reiks — на «Хто є хто»
   if(["#mapa","#karty"].includes(location.hash)){ dvir(); const k = document.getElementById("karty"); if(k) k.scrollIntoView(); return; }  // окремої «Карти» нема — карти на сторінці двору
   const n = parseInt(location.hash.slice(1),10);
   isNaN(n) ? toc() : chapter(n);

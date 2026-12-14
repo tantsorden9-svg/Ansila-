@@ -141,6 +141,10 @@ def karta(o, L, rody, rik, mis, koly=""):
         z.append("\nРиси:\n" + "\n".join(f"• {r}" for r in o["rysy"]))
     if o.get("shliakh"):
         z.append(f"\nШлях:\n{o['shliakh']}")
+    if o.get("lyshyv"):
+        z.append(f"\nЩо лишив і кому:\n{o['lyshyv']}")
+    if o.get("mohyla"):
+        z.append(f"\nУ могилі:\n{o['mohyla']}")
     pd = podii(L.get("hto") or o.get("hto", ""))
     if pd:
         z.append("\nПодії (з книги):\n" + "\n".join(f"• {s}" for s in pd))

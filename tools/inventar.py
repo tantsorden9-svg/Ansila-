@@ -528,6 +528,7 @@ KATEHORII = [
     ("Знаряддя праці", "чим орють, жнуть, мелють, тчуть, рубають — без них двір не годує себе",
      r"рало|ярм|серп|сокир|\bкос[аи]\b|жорн|верстат|пряслиц|борт|залізо|віз\b"),
     ("Хатнє начиння", "у чому варять, з чого їдять, у чому носять воду й де тримають", r"казан|горщик|скрин|кадк|ложк|миск|глеч|глек|діжк|корит|кошик|лава|лежанк|полиц"),
+    ("Одяг і дрібне в хаті", "що лишилось після Ансіли: лежить у скрині або піде на латки", r"сорочк|онуч|чобот|рукавиц|мішок"),
     ("Кошти й обмінне", "чим платять: срібло, і те, що міняють на сіль, залізо, худобу", r"срібл|денар|віск|вовн|шкур"),
     ("Особисті речі родини", "що носять і бережуть жінки двору, посаг", r"фібул|гребін|посаг|намист"),
 ]
@@ -690,14 +691,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append(f'<p class="tilo"><b>Тіло:</b> {e(a["tilo"])}</p>')
     if a.get("kharch"):
         o.append(f'<p class="tilo"><b>Їсть:</b> {e(a["kharch"])}</p>')
-    # --- як носить: кожна річ при ньому — де вона на тілі
-    nos = [r for r in osobysti if len(r) > 3 and r[3]]
-    if nos:
-        o.append('<h3>Що при ньому і як носить</h3><div class="nos">')
-        for r in nos:
-            o.append(f'<button class="ns" data-n="{e(r[0])}" data-q="{e(r[1])}" data-z="{e(r[2])}" data-i="{ikona(r[0])}">'
-                     f'<svg class="mi"><use href="#i-{ikona(r[0])}"/></svg><span><b>{e(r[0])}</b> — {e(r[3])}</span></button>')
-        o.append("</div>")
+    # блок «Що при ньому і як носить» прибрано 14.12.2026 (Ден: «дублює картки речей») — «як носить» у картці самої речі
     # --- торба: що в ній
     if a.get("torba"):
         o.append('<h3>У торбі</h3><div class="sitka">' + "".join(kl(*r) for r in a["torba"]) + "</div>")
@@ -716,17 +710,8 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append(derevo_html(d))
      except FileNotFoundError:
         o.append(lyudy_dvoru(s))
-    # --- речі попереднього оповідача: куди пішли
-    if hid != "ansila" and ans:
-        rows = [r for r in ans.get("odyah", []) + ans.get("znaryaddya", []) + ans.get("zapysy", []) if len(r) > 3 and r[3] != "—"]
-        if rows:
-            o.append(f'<h3>Речі Ансіли — куди пішли <span class="age">{e(nd.get("ansila", "").split(",")[0].split(" — ")[0])}</span></h3>'
-                     '<p class="de">Небіжчика кладуть в одязі; що лишилось — кидок і звичай (journal/kydky.md, 13.12.2026). Сіре — у могилі.</p>'
-                     '<div class="sitka">')
-            for r in rows:
-                kd = koroto_dolia(r[3])
-                o.append(kl(r[0], kd, f"{r[1]} — {r[2]}", dod=("Куди пішла", r[3]), cls="off" if kd in ("у могилі", "розбито") else ""))
-            o.append("</div>")
+    # блок «Речі Ансіли — куди пішли» прибрано 14.12.2026 (Ден: «розділити, ніж і кістку підписувати як Ансілин»):
+    # що Гайні — у Гайни з підписом «Ансілин», що у двір — у «Одяг і дрібне в хаті», що в могилі й кому — у картці Ансіли в дереві
     # --- комора (+ сіль із речей, як рахує рушій)
     kom = [r for r in s.get("komora", []) if not r[0].startswith("_")]
     kom0 = [r for r in s.get("komora", []) if r[0].startswith("_")]

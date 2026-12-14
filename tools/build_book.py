@@ -441,8 +441,11 @@ def hosp_page():
         if sh.get("istoriia"): vn.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
         for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
             if sh.get(k): vn.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
-        if i_sh == 0:
-            o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>" + "".join(vn))
+        if i_sh == 0:  # 14.12.2026, на слово читача («не приховано те, що в самому низу»): і в Гайни відкриті лише суть
+            # і щаблі, а таблиці шляхів і років — під згорткою
+            shch = vn.pop(0) if sh.get("shchabli") else ""
+            o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>"
+                     + shch + zhorn("Розгорнути: шляхи, рік за роком, що набуто й втрачено", "".join(vn)))
         else:  # попередній оповідач: «зараз» у нього вже минуле — під згорткою як останній щабель
             o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>.</p>"
                      + zhorn("Розгорнути: служба, походи, рік за роком",
@@ -462,7 +465,8 @@ def hosp_page():
     if d.get("tsiny"):
         o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки"))))
     if d.get("odynytsi"):
-        o.append("<h3>Міри</h3>" + tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це")))
+        o.append("<h3>Міри</h3>" + zhorn("Розгорнути таблицю: для чого кожна міра й скільки це в кг, літрах, км",
+                                          tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це"))))
     return "".join(o)
 
 

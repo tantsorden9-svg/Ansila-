@@ -12,19 +12,33 @@
 Джерела переліків — у PERELIK[…]["dzherelo"]. Що реконструйовано зі засвідчених основ — позначено «складене».
 Тезки беруться лише з переліку імен своєї громади тієї ж статі (vzhyti), бо в lyudy.json статі нема.
 Виклик: imena.kyn(r, stat, rik, mistse, vzhyti=…, prykmety=…) → dict(imya, kultura, povtor, prizvysko).
+Для нової людини в циклі — imena.kyn_z_danymy(r, stat, rik, mistse, prykmety=…): сам читає книгу й state/ і
+не дає випадкового збігу — ні того самого імені, ні схожого на ім'я вже записаної людини (Ранило/Ранільо,
+Віліаріт/Вільярит); тезка лишається тільки свідомим кидком (povtor=True).
+Перевірити наявні збіги: python3 tools/imena.py perevir.
 """
+import json
 import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 PERELIK = {
     "гот": {
         "ч": ["Тривіла", "Нандуїн", "Уніла", "Ґундила", "Дуда", "Ґесила", "Бранділа", "Ґільдила", "Унігіс",
-              "Вакіс", "Арігерн", "Фрідібад", "Вілія", "Уфітагарі", "Гагія", "Ґундемер"],
-        "ж": ["Ґундеберґа", "Тіуденанда", "Сіґіфледа", "Валаберґа", "Тіудегунда", "Раґінфреда", "Мойко"],
+              "Вакіс", "Арігерн", "Фрідібад", "Вілія", "Уфітагарі", "Гагія", "Ґундемер",
+              "Ґудагалс", "Ґудерит", "Сіндила", "Адемунт", "Ґібімер", "Асбад", "Індульф", "Відін", "Ґріпа", "Улітей"],
+        "ж": ["Ґундеберґа", "Тіуденанда", "Сіґіфледа", "Валаберґа", "Тіудегунда", "Раґінфреда", "Мойко",
+              "Сунільда", "Сунігільда", "Ерелієва", "Амалаберґа", "Рікіфрида", "Ґудаберґа", "Вілігунда"],
         "dzherelo": "Кассіодор, «Variae» (остготська Італія, поч. VI ст.: Тривіла, Нандуїн, Дуда, Ґесила, Бранділа, "
                     "Ґільдила, Унігіс, Вакіс, Арігерн, Фрідібад, Вілія); Уніла — готський єпископ ≈404; Уфітагарі — "
                     "неаполітанська грамота VI ст.; Ґундила — равеннські папіруси; Гагія, Мойко — «26 мучеників у Готії» ≈375; "
                     "Ґундемер, Ґундеберґа, Тіуденанда — засв. V–VII ст.; Сіґіфледа, Валаберґа, Тіудегунда, Раґінфреда — "
-                    "складені з засвідчених основ (сіґу-, вала-, тіуда-, раґіна-; -фледа, -берґа, -гунда, -фреда) [МОДЕЛЬ]",
+                    "складені з засвідчених основ (сіґу-, вала-, тіуда-, раґіна-; -фледа, -берґа, -гунда, -фреда) [МОДЕЛЬ]; "
+                    "додано 14.12.2026: Ґудагалс, Ґудерит, Сіндила, Адемунт — равеннські й неаполітанські грамоти VI ст.; "
+                    "Ґібімер, Асбад, Індульф, Відін, Ґріпа, Улітей — готи в Прокопія; Сунільда — Йордан; "
+                    "Сунігільда, Ерелієва, Амалаберґа — засв. V–VI ст.; Рікіфрида, Ґудаберґа, Вілігунда — складені "
+                    "з засвідчених основ (рікі-, ґуда-, вілі-) [МОДЕЛЬ] (потребує перевірки написання)",
     },
     "іран": {
         "ч": ["Ардар", "Абраг", "Спадін", "Ґатал", "Тасій", "Сусаг", "Ґоар", "Аддак", "Кандак"],
@@ -41,10 +55,11 @@ PERELIK = {
     },
     "слов": {
         "ч": ["Даврит", "Дабрагез", "Усіґард", "Келагаст", "Мезамир", "Ідаріз", "Мусокій"],
-        "ж": ["Добрава"],
+        "ж": ["Добрава", "Мила", "Люба", "Желана", "Дана"],
         "dzherelo": "склавини й анти VI ст. у Менандра, Прокопія, Агатія, Феофілакта (Даврит, Келагаст, Мезамир, Ідаріз, "
                     "Мусокій, Дабрагез, Усіґард); Добрава — засв. пізніше, корінь давній [МОДЕЛЬ: для IV ст. імена "
-                    "слов'ян не засвідчені — беремо найраніші]",
+                    "слов'ян не засвідчені — беремо найраніші; жіночі Мила, Люба, Желана, Дана — складені з праслов'янських "
+                    "основ, засвідчені значно пізніше]",
     },
     "гр-рим": {
         "ч": ["Євтих", "Філон", "Зенон", "Урс", "Луп"],
@@ -110,15 +125,136 @@ def _vyber(r, pary):
     return pary[-1][0]
 
 
-def kyn(r, stat, rik, mistse="selo", vzhyti=(), zaborona=(), prykmety=""):
-    """Одне ім'я. vzhyti — імена, вже вживані в громаді (для тезок); zaborona — не брати для нового (не-тезки) імені: усі слова-імена книги й даних."""
+def osnova(n):
+    """Як ім'я звучить для читача: без м'якого знака й апострофа, ґ=г, и/ї/й=і, я=а, ю=у, є=е, без подвоєнь."""
+    n = n.lower().replace("ь", "").replace("'", "").replace("’", "")
+    for a, b in (("ґ", "г"), ("ї", "і"), ("й", "і"), ("и", "і"), ("я", "а"), ("ю", "у"), ("є", "е")):
+        n = n.replace(a, b)
+    return re.sub(r"(.)\1", r"\1", n)
+
+
+def _vidstan(a, b):
+    p = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        c = [i]
+        for j, cb in enumerate(b, 1):
+            c.append(min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (ca != cb)))
+        p = c
+    return p[-1]
+
+
+def skhozhe(a, b):
+    """Читач сплутає: те саме ім'я або відмінне на одну літеру (для імен від 4 літер)."""
+    a, b = osnova(a), osnova(b)
+    return a == b or (min(len(a), len(b)) >= 4 and _vidstan(a, b) <= 1)
+
+
+NE_IMENA = {"Ім'я", "Ще", "Без", "Син", "Дочка", "Двоє", "Троє"}  # записи родоводу без імені («Ще троє», «Без імені»)
+
+# збіги, які не помилка: тезки свідомим кидком (journal/kydky.md, 14.12.2026) і та сама людина в двох місцях даних
+VIDOMI = {
+    "Гайна": "тезки: книга (син Суньї, оповідач, обрядовець) і кидок-тезка (старий дружинник)",
+    "Аудуїн": "тезка кидком: учень гончаря",
+    "Верека": "тезка кидком: онук старости",
+    "Фелітанк": "та сама людина: повитуха села, двір 9",
+    "Сінгіка": "та сама людина: Ратілин учень, двір 12",
+}
+
+
+def _imya(z):
+    m = re.match(r"\s*([А-ЯҐЄІЇ][а-яґєії'’]+)", z or "")
+    return m.group(1) if m and m.group(1) not in NE_IMENA else None
+
+
+def lyudy_v_danykh(root=ROOT):
+    """Усі названі люди з state/: [(ім'я, стать або None, хто/де записано)]. Одна людина з lyudy.json і rodovid.json — раз."""
+    root = Path(root)
+    L = json.loads((root / "state/lyudy.json").read_text(encoding="utf-8"))
+    R = json.loads((root / "state/rodovid.json").read_text(encoding="utf-8"))
+    M = json.loads((root / "state/mayno.json").read_text(encoding="utf-8"))
+    res, bachene = [], set()
+    for o in R.get("osoby", []):
+        im = _imya(o.get("imya"))
+        if im:
+            res.append((im, o.get("stat"), f"родовід: {o.get('lyudy') or o.get('imya')} ({o.get('rol', '')})"))
+            bachene.add(o.get("lyudy") or o.get("imya"))
+    for x in L.get("lyudy", []) + L.get("bez_viku", []):
+        im = _imya(x.get("imya"))
+        if im and x.get("imya") not in bachene:
+            res.append((im, None, f"люди: {x.get('imya')}"))
+
+    def obhid(v):  # двори села й інші записи «Ім'я — хто такий» у mayno.json
+        if isinstance(v, dict):
+            h = v.get("hto")
+            NM = r"[А-ЯҐЄІЇ][а-яґєії'’]+"
+            m = re.match(rf"\s*({NM}(?:(?:, | і ){NM})*) — ", h) if isinstance(h, str) else None
+            if m:  # «Вільярит — …», «Госбут і Фільга — …»
+                for im in re.findall(NM, m.group(1)):
+                    if im not in NE_IMENA:
+                        res.append((im, None, f"двір {v.get('n', '')}: {h.split(' [')[0][:70]}"))
+            for w in v.values():
+                obhid(w)
+        elif isinstance(v, list):
+            for w in v:
+                obhid(w)
+    obhid(M)
+    return res
+
+
+def zaborona_z_danykh(root=ROOT):
+    """Усі слова з великої літери в розділах і state/ — нове (не-тезка) ім'я не має збігтися з жодним."""
+    root, z = Path(root), set()
+    for p in list((root / "chapters").glob("*.md")) + list((root / "state").glob("*.json")) + list((root / "state").glob("*.md")):
+        z |= set(re.findall(r"[А-ЯҐЄІЇ][а-яґєії'’]+", p.read_text(encoding="utf-8")))
+    return z
+
+
+def kyn_z_danymy(r, stat, rik, mistse="selo", prykmety="", vzhyti=None, root=ROOT):
+    """kyn() з усім, що треба, узятим з даних: заборона точних збігів, заборона схожих на вже записаних людей;
+    тезки (vzhyti) — за замовчуванням записані люди тієї ж статі з родоводу."""
+    lyudy = lyudy_v_danykh(root)
+    if vzhyti is None:
+        vzhyti = sorted({im for im, s, _ in lyudy if s == stat})
+    return kyn(r, stat, rik, mistse, vzhyti=vzhyti, zaborona=zaborona_z_danykh(root),
+               prykmety=prykmety, skhozhi={im for im, _, _ in lyudy})
+
+
+def perevir(root=ROOT):
+    """Випадкові збіги імен серед записаних людей: однакові або схожі імена різних людей.
+    Не показує збігів, які дала сама книга (обидва імена є в розділах), і свідомих тезок із VIDOMI."""
+    lyudy = lyudy_v_danykh(root)
+    kn = set()
+    for p in Path(root, "chapters").glob("*.md"):
+        kn |= set(re.findall(r"[А-ЯҐЄІЇ][а-яґєії'’]+", p.read_text(encoding="utf-8")))
+    imena = {}
+    for im, _, de in lyudy:
+        imena.setdefault(im, []).append(de)
+    zbihy = [(im, d) for im, d in imena.items() if len(d) > 1 and im not in VIDOMI and im not in kn]
+    sp = sorted(imena)
+    shozhi = [(a, b) for i, a in enumerate(sp) for b in sp[i + 1:]
+              if skhozhe(a, b) and not (a in kn and b in kn)]
+    for im, d in zbihy:
+        print(f"однакове ім'я «{im}»: " + " | ".join(d))
+    for a, b in shozhi:
+        print(f"схожі «{a}» і «{b}»: {imena[a][0]} | {imena[b][0]}")
+    if not zbihy and not shozhi:
+        print("збігів нема")
+    return zbihy, shozhi
+
+
+def kyn(r, stat, rik, mistse="selo", vzhyti=(), zaborona=(), prykmety="", skhozhi=()):
+    """Одне ім'я. vzhyti — імена, вже вживані в громаді (для тезок); zaborona — не брати для нового (не-тезки) імені: усі слова-імена книги й даних;
+    skhozhi — імена записаних людей: нове ім'я не має бути схожим на жодне (читач сплутає)."""
     if vzhyti and r.random() < POVTOR:
         im, kult, povtor = r.choice(vzhyti), "тезка", True
     else:
+        mozhna = lambda n: n not in zaborona and not any(skhozhe(n, s) for s in skhozhi)
         w = vahy(rik, mistse)
-        pary = [(k, w[k]) for k in PERELIK if w.get(k, 0) > 0 and [n for n in PERELIK[k][stat] if n not in zaborona]]
+        pary = [(k, w[k]) for k in PERELIK if w.get(k, 0) > 0 and [n for n in PERELIK[k][stat] if mozhna(n)]]
+        if not pary:
+            raise ValueError(f"нема вільного імені ({stat}, {rik}, {mistse}) — додати імен у PERELIK")
         kult = _vyber(r, pary)
-        im = r.choice([n for n in PERELIK[kult][stat] if n not in zaborona])
+        im = r.choice([n for n in PERELIK[kult][stat] if mozhna(n)])
         povtor = False
     prizv = None
     for kl, pr in PRYKMETY:
@@ -127,3 +263,11 @@ def kyn(r, stat, rik, mistse="selo", vzhyti=(), zaborona=(), prykmety=""):
             prizv = pr[stat]
             break
     return {"imya": im, "kultura": kult, "povtor": povtor, "prizvysko": prizv}
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:2] == ["perevir"]:
+        perevir()
+    else:
+        print(__doc__)

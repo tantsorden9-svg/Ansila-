@@ -247,7 +247,7 @@ def people_page(chapters):
     order = ["Родина Ансіли", "Родина брата", "Село над гирлом Синюхи", "Коло Ансіли при дворі",
              "Двір reiks", "Сусіди й історичні особи", "Інші"]
     # родина вже в родовому дереві — тут її не повторюємо (14.12.2026, на слово читача); хто не в дереві (кінь брата) — лишається
-    RODYNA = ("Родина Ансіли", "Родина брата")
+    RODYNA = ("Родина Ансіли", "Родина брата", "Далека рідня")
     rf = ROOT / "state" / "rodovid.json"
     u_derevi = {x.get("lyudy") for x in json.loads(rf.read_text(encoding="utf-8")).get("osoby", [])} if rf.exists() else set()
     groups = {g: [] for g in order}
@@ -267,7 +267,7 @@ def people_page(chapters):
         groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, p["hto"], bool(p.get("pom") and p["pom"] <= rik)))
     out = [f'<p class="legend">Вік — на {rik} рік (рік додається в березні). † — помер. «≈» — вік приблизний.</p>']
     if u_derevi:
-        out.append('<p class="maplink"><a href="#rodovid">Родина Ансіли й родина брата — у родовому дереві: імена, роки, від чого померли →</a></p>')
+        out.append('<p class="maplink"><a href="#rodovid">Родина Ансіли, родина брата й далека рідня — у родовому дереві: імена, роки, від чого померли →</a></p>')
     for g in order + [k for k in groups if k not in order]:
         rows = groups.get(g) or []
         if not rows:

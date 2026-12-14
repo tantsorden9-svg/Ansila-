@@ -175,9 +175,27 @@ def perevirka_cyklu():
         elif sek is None:
             problemy.append(f"journal/{n:03d}.md без розділу «## Тиск → дія» (pravyla.md §0г)")
         else:
-            for pm in pory_r:
-                if not re.search(rf"^- {re.escape(pm.group(1))}:", sek, re.M):
-                    problemy.append(f"journal/{n:03d}.md «Тиск → дія»: нема рядка «- {pm.group(1)}: …» (pravyla.md §0г)")
+            for pora in dict.fromkeys(pm.group(1) for pm in pory_r):  # пора по місяцях — кілька заголовків
+                if not re.search(rf"^- {re.escape(pora)}:", sek, re.M):
+                    problemy.append(f"journal/{n:03d}.md «Тиск → дія»: нема рядка «- {pora}: …» (pravyla.md §0г)")
+    if jf.exists():
+        # крок 7а /dali: усе, що глава зафіксувала, — у стані (дерево, персонаж, інвентар, двір, карти)
+        try:
+            r = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "pislya_hlavy.py"), str(n)],
+                               capture_output=True, timeout=25)  # менше за таймаут хука (60 с)
+            vyvid = r.stdout.decode("utf-8", "replace")
+            if r.returncode == 1:
+                ryadky = [x.strip() for x in vyvid.split("Поради (не блокують)")[0].splitlines()
+                          if x.strip().startswith("- ")]
+                problemy.append(f"tools/pislya_hlavy.py {n}: з глави не записано в стан — "
+                                + "; ".join(x[2:] for x in ryadky[:8])
+                                + (f"; і ще {len(ryadky) - 8}" if len(ryadky) > 8 else "")
+                                + " (крок 7а /dali; повний список — запусти скрипт)")
+            elif r.returncode != 0:
+                problemy.append(f"tools/pislya_hlavy.py {n} не зміг прочитати стан: "
+                                + (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1])
+        except Exception as e:
+            problemy.append(f"tools/pislya_hlavy.py {n} не запустився: {e}")
     return problemy
 
 

@@ -779,9 +779,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append(dvir_plan_html(d))
     except Exception as ex:  # план — прикраса; книга не падає через нього
         print("dvir_plan:", ex)
-    # --- земля
-    if s.get("zemlya"):
-        o.append('<h3>Земля</h3><div class="sitka">' + "".join(kl(*r) for r in s["zemlya"]) + "</div>")
+    # --- земля: картки «Земля» прибрано 14.12.2026 (на слово читача) — усе про смуги, луки й город у розділі «Смуги, луки, город»
     # --- речі двору за призначенням (сіль — у коморі; «див. selo.komora» і те, що вже в коморі, — дублі)
     u_komori = {r[0].strip().lower() for r in kom}
     dubli = [r[0] for r in s.get("rechi", []) if str(r[1]).startswith("див.") or r[0].strip().lower() in u_komori]

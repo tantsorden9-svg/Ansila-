@@ -57,6 +57,27 @@ LATYN = {"ansila": "Ансіла", "hayna": "Гайна"}  # доповнюєт�
 # слова, які не є ні людиною, ні місцем симуляції (давні землі, регіони в порівняннях) —
 # state/pislya_hlavy_vyniatky.json → «slova»; кожне — з причиною, щоб не ховати справжні пропуски
 vyniatky = set()
+PERSHYI_ROZDIL_ZDOROVYA = 260  # рушій здоров'я (de5a924) з'явився після розд. 259: раніших пір кидком не кидали
+
+# спогад про давнє, не подія глави: «тоді, коли захворів», «три роки тому», «колись»
+MYNULE = (r"\b(?:тоді,?\s+(?:коли|як)|колись|давно|змалку|замолоду|торік|позаторік|"
+          r"(?:рік|роки|років|зими|зим|весни|літа)\s+тому|пам'ята|згадува|згада)")
+
+# здоров'я в тексті глави: корінь → лінія zdorovya.json (tools/zdorovya.py LINII)
+ZDOROVYA = [
+    (r"кашл|кашел|задиха|задуш|горло болить|груди болять", "груди"),
+    (r"гарячк|лихоман|трясц|(?:дитина|малий|мала|малеча|весь|вся) горить|горить і кашля", "гарячка"),
+    (r"рубець|рубця|рубцем|рубцю|шрам|порізав(?:ся|сь)|порізав (?:руку|палець|ногу|долоню)|поріз\b|порізи|поранив|поранен|рана\b|рану\b|рани\b|злама(?:в|ла|ли) (?:руку|ногу|ребр|палець|ключицю)|зламан(?:а|у) (?:рука|нога|руку|ногу)|вивих|обморо[зж]|"
+     r"обпік|опік|забив(?:ся|сь)|кульга|ногу підвернув|розбив(?:ся|сь)? (?:голову|лоба|коліно|руку)", "рана"),
+    (r"пронос|живіт болить|блював|нудило", "живіт"),
+    (r"зуб (?:болить|хитає|вибив|випав)|зуби (?:болять|хитаються)|ясна кровл|нарив на ясн", "зуби"),
+    (r"поперек|спину (?:надірвав|ломить|прихопило)|суглоби ломить|коліна ломить", "суглоби"),
+    (r"очі (?:червоні|сльозяться|болять)|осліп", "очі"),
+    (r"схуд|знесил|виснаж", "виснаження"),
+]
+# назавжди: досить старого запису (кульгає з 368-го — не нова подія); нова подія — тріснув, загноївся тощо
+STALI = r"кульга|рубець|рубця|рубцем|рубцю|шрам"
+NOVE = r"тріс|загно|розійш|кровив|болить|болів|ниє|набряк|почервон"
 
 
 def chytaj_json(n):
@@ -303,10 +324,15 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
     znaity = shukach(vsi_lyudy)
 
     podii = "\n".join(v for k, v in sj.items() if k in ("Події", "Люди", "Коротко"))
+    # проза глави — речення про теперішнє (спогади про давнє — уже в стані або не про цю главу)
+    roky_hl = sorted({int(a) for a, _ in rik_z(tj[:300])} | {int(a) + 1 for a, b in rik_z(tj[:300]) if b})
+    proza = [r.strip() for r in re.split(r"(?<=[.!?…])\s+|\n+", tekst_rozd) if r.strip()]
+    proza = [r for r in proza if not re.search(MYNULE, r, re.I)
+             and not any(roky_hl and int(y) < roky_hl[0] for y, _ in rik_z(r))]
 
     def smert_zapysana(x):
         if "pom" not in x:
-            Z.dodaj("Смерті", f"{x['imya']} — у журналі смерть, а в lyudy.json нема «pom»", "lyudy.json → pom, pom_mis")
+            Z.dodaj("Смерті", f"{x['imya']} — у главі смерть, а в lyudy.json нема «pom»", "lyudy.json → pom, pom_mis")
         zd = ZD["lyudy"].get(x["imya"])
         o = next((o for o in R["osoby"] if o.get("lyudy") == x["imya"]), None)
         if not (zd and zd.get("smert")) and not (o and o.get("prych")):
@@ -316,7 +342,7 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
     # 2. Смерті: «† Ім'я», «Ім'я помер», «померла Ім'я», «загинув Ім'я»
     POMER = r"(?:помер|померла|померло|загинув|загинула|втопився|втопилась)"
     bachyly = set()
-    for rl in podii.splitlines():
+    for rl in podii.splitlines() + proza:
         for l in re.split(r"[;.]\s", rl):
             if re.search(r"\b(?:не|ледь не|мало не|міг|могла|якби)\s+" + POMER, l, re.I):
                 continue
@@ -357,7 +383,9 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
                                 "lyudy.json: «Дитина <двору>», nar, pom, pom_mis — якщо людина надовго в пам'яті села", porada=True)
 
     # 3. Народження: «Народився Гундісів син», «у Гундісової жінки хлопчик», «Народився один (Гундісів, жовт.)»
-    for rl in podii.splitlines():
+    for rl in podii.splitlines() + proza:
+        if re.search(r"\b(?:я|мене)\s+(?:народи|родила)|\bколи\s+(?:\S+\s+)?(?:народи|родила)", rl, re.I):
+            continue  # «я народився» — про оповідача, давнє
         for l in re.split(r"[;.,]\s", rl):  # окремі твердження: «Ауділа народила дочку», «Народився один (Гундісів, жовт.)»
             if not re.search(r"[Нн]ародил|[Нн]ародився|[Нн]ародилась|\bнар\.|хлопчик|дівчинк|\b[Рр]одила\b", l) \
                     or re.search(r"народжених", l):
@@ -531,6 +559,162 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
             Z.dodaj("Двір", f"mayno.json → na_datu не каже «цикл {n}» — сторінка двору показує стару дату", "mayno.json → na_datu.selo")
         if "_hromada_na" in S and f"{n}" not in S["_hromada_na"]:
             Z.dodaj("Двір", f"stosunky.json → _hromada_na не каже «цикл {n}»", "stosunky.json → hromada, _hromada_na")
+
+    # 8. Здоров'я з тексту глави → zdorovya.json (вказівка Дена: кожна хвороба й рана — з ознаками наперед;
+    #    рубець, кашель, кульгавість у главі — запис ознаки, інакше рушій здоров'я їх не знає)
+    # оповідач глави: з шапки журналу («оповідач — Гайна»); без шапки — теперішній, а до його року — попередній (Ансіла)
+    geroi_id = M.get("geroi", "")
+    o_geroi = next((o for o in R["osoby"] if o.get("id") == geroi_id), None)
+    mo = re.search(r"оповідач\w*\s*[—:-]\s*([А-ЯІЇЄҐ][а-яіїєґ'ʼ’]+)", tj[:600])
+    if mo and znaity(mo.group(1)):
+        x_op = znaity(mo.group(1))
+        o_op = next((o for o in R["osoby"] if o.get("lyudy") == x_op["imya"]), None)
+        if o_op and o_op is not o_geroi:
+            o_geroi = o_op
+    elif o_geroi:
+        rr = re.search(r"оповідач з[^\d]*(\d{3})", o_geroi.get("rol", ""))
+        if rr and (not roky_hl or max(roky_hl) < int(rr.group(1))):
+            o_geroi = next((o for o in R["osoby"] if o.get("id") == "ansila"), o_geroi)
+    geroi_imya = (o_geroi or {}).get("lyudy") or LATYN.get(geroi_id, "")
+    rodychi = {}
+    if o_geroi:
+        for b in o_geroi.get("bat", []):
+            ob = next((o for o in R["osoby"] if o.get("id") == b), None)
+            if ob and ob.get("lyudy"):
+                rodychi["мати" if ob.get("stat") == "ж" else "батько"] = ob["lyudy"]
+    ROLI = [(r"\bмат(?:и|ір|ері|ір'ю|ір’ю)\b", "мати"), (r"\bбатьк(?:о|а|ові|ом)\b", "батько")]
+    PERSHA = r"\b(?:я|мене|мені|мною|мій|моя|моє|мою|моїй|мого|моєї)\b"
+
+    def khto_tut(l, poz):
+        """Хто з людей у реченні найближчий перед словом про здоров'я (або перший після)."""
+        kand = []
+        if re.match(r"\W*(?:він|вона|воно|вони)\b", l, re.I):
+            return None  # «Він лежав у матері на руках… і кашляв» — підмет без імені
+        for m in re.finditer(r"[А-ЯІЇЄҐ][а-яіїєґ'ʼ’]+", l):
+            w = m.group(0)
+            if re.search(r"(ого|ому|ової|ових|ова|ів|ин|ина|ину|ині)$", w) or w in sluzhbovi:
+                continue  # «в Аудагісовому дворі» — хтось інший, без імені
+            x = znaity(w) if znaiomyi(w, osnovy_imen) and w.lower() not in mali else None
+            if x:
+                kand.append((m.start(), x["imya"], True))
+        for m in re.finditer(r"\b(?:він|вона|його|її|йому|їй|ним|нею|нього|неї)\b", l, re.I):
+            kand.append((m.start(), None, False))  # «я бачив його: кашель…» — кашляє не оповідач
+        for rx, rol in ROLI:
+            for m in re.finditer(rx, l, re.I):
+                if rol in rodychi:
+                    kand.append((m.start(), rodychi[rol], True))
+        for m in re.finditer(PERSHA, l, re.I):
+            if geroi_imya:
+                kand.append((m.start(), geroi_imya, False))
+        pered = sorted(k for k in kand if k[0] <= poz)
+        if pered:
+            if pered[-1][1] is None:  # займенник — то назване ім'я перед ним, якщо воно є
+                imenni = [k for k in pered if k[2]]
+                return imenni[-1][1] if imenni else None
+            return pered[-1][1]
+        # після слова — лише в тій самій частині речення («Гарячка взяла мене», «Кашель прийшов до мене»)
+        pislia = sorted(k for k in kand if k[0] > poz and k[1]
+                        and (not k[2] or not re.search(r"[,;:—]", l[poz:k[0]])))  # ім'я — у тій самій частині, «я» — будь-де
+        return pislia[0][1] if pislia else None
+
+    # пори глави → порядкові номери (як zdorovya.py indeks): ознака має бути саме з цих пір, не «того ж року»
+    PORY_Z = ["осінь", "зима", "весна", "літо"]
+    k_hl = set()
+    for kl in pory:
+        mk = re.match(r"«(\S+)» (\d{3})", kl)
+        if mk and mk.group(1) in PORY_Z:
+            pz, rk = mk.group(1), int(mk.group(2))
+            k_hl.add(4 * (rk if pz in ("осінь", "зима") else rk - 1) + PORY_Z.index(pz))
+
+    def v_rokakh(o):
+        if k_hl and isinstance(o.get("k"), int):
+            return o["k"] in k_hl or o["k"] == min(k_hl) - 1  # хвороба з попередньої пори ще тягнеться («слабка до осені»)
+        koly = o.get("koly", "")
+        return any(str(y) in koly or (y != roky_hl[0] and f"/{str(y)[-2:]}" in koly) for y in roky_hl)
+
+    bacheno_zd = set()
+    for rl in proza + podii.splitlines():
+        for l in re.split(r"[;]\s|(?<=[.!?])\s", rl):
+            for rx, liniia in ZDOROVYA:
+                m = re.search(rx, l, re.I)
+                if not m:
+                    continue
+                if re.search(r"\b(?:не|ні|без|більше не)\s+(?:\w+\s+)?\w*$", l[:m.start()], re.I) \
+                        or re.search(r"^[^,;—]*?\b(?:не було|нема|немає|минув|минула|минуло)\b", l[m.start():], re.I):
+                    continue  # «кашлю не було», «не закашлявся», «більше не кульгає»
+                imya = khto_tut(l, m.start())
+                if not imya or (imya, liniia) in bacheno_zd:
+                    continue
+                bacheno_zd.add((imya, liniia))
+                x = lyudy.get(imya)
+                if x and x.get("pom") and roky_hl and x["pom"] < roky_hl[0]:
+                    continue
+                if imya in ZD.get("ne_vidstezhuiutsia", {}):
+                    continue
+                h = ZD["lyudy"].get(imya)
+                rech = l.strip(" -*")[:100]
+                if not h:
+                    Z.dodaj("Здоров'я", f"{imya}: «{rech}» — у zdorovya.json нема запису цієї людини",
+                            f"python3 tools/zdorovya.py zavesty «{imya}» --vahy … --chomu …")
+                    continue
+                oz = h.get("oznaky", [])
+                if any(v_rokakh(o) and (o.get("liniia") == liniia or re.search(rx, o.get("shcho", ""), re.I))
+                       for o in oz):
+                    continue
+                if re.search(STALI, m.group(0), re.I) and not re.search(NOVE, l, re.I):
+                    stare = " ".join([o.get("shcho", "") for o in oz] + h.get("nazavzhdy", []) + [(x or {}).get("hto", "")])
+                    if re.search(STALI, stare, re.I):
+                        continue  # давнє й назавжди (кульгає з 368-го) — уже записано
+                Z.dodaj("Здоров'я", f"{imya}: «{rech}» — у zdorovya.json нема ознаки «{liniia}» за {', '.join(k.replace('«', '').replace('»', '') for k in pory) or '/'.join(map(str, roky_hl))}",
+                        f"python3 tools/zdorovya.py knyha «{imya}» --pora <пора> --rik N --koly «міс. рік» --shcho «…» "
+                        f"--liniia {liniia} --vazhkist легко|тяжко --rozdil {n}")
+
+    # 8б. Кидок пори здоров'я (tools/zdorovya.py pora) — кожна пора глави; рушій здоров'я є з розд. 260
+    if n >= PERSHYI_ROZDIL_ZDOROVYA:
+        for kl in pory:
+            kod_z = kl.replace("«", "").replace("»", "")
+            if kod_z not in ZD.get("pory", {}):
+                m = re.match(r"(\S+) (\d{3})", kod_z)
+                Z.dodaj("Здоров'я", f"пора {kod_z}: кидка здоров'я не було (zdorovya.json → pory)",
+                        f"python3 tools/zdorovya.py pora {m.group(1)} --rik {m.group(2)} — до тексту пори")
+
+    # 9. Шлюби з глави → rodovid.json → para (обидва боки), lyudy.json
+    SHLIUB = (r"одружи(?:вся|лась|лися|лись)|вийш(?:ла|ов) (?:заміж )?за\b|взя(?:в|ла) (?:собі )?(?:за жінку|заміж|жінкою)|"
+              r"привів (?:у двір |до хати )?жінку|весілля|побрал(?:ися|ись)|віддали за\b")
+    for rl in proza + podii.splitlines():
+        for l in re.split(r"[;]\s|(?<=[.!?])\s", rl):
+            m = re.search(SHLIUB, l, re.I)
+            if not m or re.search(r"\b(?:не|якби|хоче|хотів|хотіла|подума|треба|може|шука|сват)", l[:m.start()][-40:], re.I):
+                continue
+            imena = []
+            poch = max([0] + [x.end() for x in re.finditer(r"[,;:—]", l[:m.start()])])
+            kin = min([len(l)] + [m.end() + x.start() for x in re.finditer(r"[,;:—(]", l[m.end():])])
+            chastyna = l[poch:kin]
+            for mm in re.finditer(r"[А-ЯІЇЄҐ][а-яіїєґ'ʼ’]+", chastyna):
+                w = mm.group(0)
+                if re.search(r"(ого|ому|ової|ових|ова|ів|ин|ина|ину|ині)$", w) or w in sluzhbovi:
+                    continue
+                x = znaity(w) if znaiomyi(w, osnovy_imen) and w.lower() not in mali else None
+                if x and x["imya"] not in imena:
+                    imena.append(x["imya"])
+            if re.search(PERSHA, chastyna, re.I) and geroi_imya and geroi_imya not in imena:
+                imena.insert(0, geroi_imya)
+            rech = l.strip(" -*")[:100]
+            if len(imena) < 2:
+                if imena:
+                    Z.dodaj("Шлюби", f"«{rech}» — шлюб, але другої людини нема в lyudy.json (без імені чи нова)",
+                            "lyudy.json + rodovid.json (para в обох) — або «вдова з …» як нова людина", porada=True)
+                continue
+            a, b = imena[0], imena[1]
+            oa = next((o for o in R["osoby"] if o.get("lyudy") == a), None)
+            ob = next((o for o in R["osoby"] if o.get("lyudy") == b), None)
+            if not oa and not ob:
+                continue  # чужа родина, не в дереві
+            if not (oa and ob):
+                Z.dodaj("Шлюби", f"«{rech}» — {b if oa else a} нема в родовому дереві", "rodovid.json → osoby (+ para в обох)")
+                continue
+            if ob["id"] not in oa.get("para", []) or oa["id"] not in ob.get("para", []):
+                Z.dodaj("Шлюби", f"«{rech}» — у дереві {a} і {b} не пара", f"rodovid.json → {oa['id']}.para і {ob['id']}.para")
     return 0
 
 
@@ -632,6 +816,15 @@ def zagalne(Z, L, R, ZD, M):
             Z.dodaj("Узгодженість", f"дерево: «{o.get('imya')}» посилається на «{o['lyudy']}», якої нема в lyudy.json", "rodovid.json → lyudy")
         elif x and "pom" in x and not o.get("prych"):
             Z.dodaj("Узгодженість", f"дерево: {o.get('imya')} († {x['pom']}) без причини смерті на плитці", "rodovid.json → prych, prych_chomu")
+    # пари в дереві — в обидва боки
+    ids = {o.get("id"): o for o in R["osoby"]}
+    for o in R["osoby"]:
+        for p_ in o.get("para", []):
+            if p_ not in ids:
+                Z.dodaj("Шлюби", f"дерево: {o.get('imya')} — пара «{p_}», якої нема в rodovid.json", "rodovid.json → osoby")
+            elif o.get("id") not in ids[p_].get("para", []):
+                Z.dodaj("Шлюби", f"дерево: {o.get('imya')} → пара {ids[p_].get('imya')}, а навпаки — ні",
+                        f"rodovid.json → {p_}.para")
 
 
 def main(argv):

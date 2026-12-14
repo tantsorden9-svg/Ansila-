@@ -18,6 +18,9 @@
   python3 tools/zdorovya.py zavesty <ім'я> --vahy K/Z/D --chomu "чому такі ваги" [--nar ВІД-ДО] [--oznaka "пора|рік|коли|що|лінія|легко/тяжко"]… [--nazavzhdy "…"]… [--proba]
         нова названа людина (у lyudy.json) — запис здоров'я: міцність кидком з вагами, рік народження кидком у межах книги
         (коли в lyudy.json його нема), ознаки з книги, що назавжди. Кидок — у journal/kydky.md.
+  python3 tools/zdorovya.py knyha <ім'я> --pora P --rik N --koly "міс. рік" --shcho "що" --liniia L --vazhkist легко|тяжко [--rozdil N] [--sezonna]
+        ознака, яку вже написала глава (рубець тріснув, мати кашляла від диму) — без кидка, щоб рушій здоров'я її знав
+        (tools/pislya_hlavy.py ловить такі місця в тексті). --sezonna — минає з порою (дим, весняні ясна), хронічною не робить.
   python3 tools/zdorovya.py perevir [--dopysaty]                — дані читаються, імена є в lyudy.json, усе «назавжди» є в hto (--dopysaty повертає згублене)
 
 Рік кидка в rik.py (tools/rik.py §9б) робить річну частину: зміна міцності (кволий може зміцніти,
@@ -667,6 +670,31 @@ def peredperevirka(c, rest):
             print(f"Нема людини «{rest[0]}» ні в zdorovya.json, ні в lyudy.json — перевір ім'я."); sys.exit(1)
 
 
+def knyha(args):
+    if not args or any(k not in args for k in ("--pora", "--rik", "--koly", "--shcho", "--liniia", "--vazhkist")):
+        print(__doc__); sys.exit(2)
+    imya = args[0]
+    v = lambda k: args[args.index(k) + 1]
+    p_, liniia, vazh = v("--pora"), v("--liniia"), v("--vazhkist")
+    if p_ not in PORY or liniia not in LINII or vazh not in ("легко", "тяжко"):
+        print(f"пора — {PORY}; лінія — {LINII}; важкість — легко|тяжко"); sys.exit(2)
+    z = load()
+    h = z["lyudy"].get(imya)
+    if not h:
+        print(f"«{imya}» нема в zdorovya.json — спершу zavesty."); sys.exit(1)
+    koly, shcho = v("--koly"), v("--shcho")
+    if any(o.get("koly") == koly and o.get("shcho") == shcho for o in h.get("oznaky", [])):
+        print(f"{imya}: {koly} — {shcho} уже записано."); return
+    zvidky = "книга" + (f", розд. {v('--rozdil')}" if "--rozdil" in args else "")
+    dod = dodaty_oznaku(h, indeks(p_, rik_arg(args)), koly, shcho, liniia, vazh, zvidky)
+    o = h["oznaky"][-1]
+    o["rozihrano"] = True  # написане в главі — не кидок і не «попереду»
+    if "--sezonna" in args:
+        o["sezonna"] = True
+    zberehty(z)
+    print(f"→ {imya}: {koly} — {shcho} [{liniia}, {vazh}{', сезонна' if o.get('sezonna') else ''}]{dod}")
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -678,6 +706,8 @@ def main():
         perevir()
     elif c == "likuvannia":
         likuvannia(rest)
+    elif c == "knyha":
+        knyha(rest)
     elif c == "zavesty":
         if rest and rest[0] in load()["lyudy"]:
             print(f"«{rest[0]}» уже має запис здоров'я — не перекидати."); sys.exit(1)

@@ -14,7 +14,7 @@ from pathlib import Path
 KOR = Path(__file__).resolve().parent.parent
 e = html.escape
 
-W, H = 96, 164          # крок колонки й ряду
+W, H = 96, 178          # крок колонки й ряду
 TW, TH = 86, 142        # плитка
 PAD = 10
 MIS = {"січ": 1, "лют": 2, "бер": 3, "квіт": 4, "трав": 5, "черв": 6, "лип": 7, "серп": 8, "вер": 9, "жовт": 10, "лист": 11, "груд": 12}
@@ -155,17 +155,125 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
     rody = rd["rody"]
     os_ = rd["osoby"]
     byid = {o["id"]: o for o in os_}
-    maxx = max(o["x"] for o in os_)
+    # ---- розклад (14.12.2026, читач: «немає між родами пустого простору; лінії не квадратні; під Ансілою син брата»):
+    # x у rodovid.json для рядів 0–3 — лише порядок; місце рахується тут: кожна сім'я — свій прямокутник,
+    # діти під своїми батьками, між сім'ями — проміжок, кожна родина — у своїй смузі з підписом.
+    # Ряд 4 (люди двору) — як записано.
+    GAP_SIB, GAP_FAM, GAP_ROD = 0.12, 0.7, 1.3
+    derevo = [o for o in os_ if o["ryad"] < 4]
+    dset = {o["id"] for o in derevo}
+
+    def maye_bat(o):
+        return any(b in byid for b in o.get("bat", []))
+
+    pary = {o["id"]: list(o.get("para", [])) for o in derevo}
+    for o in derevo:   # батьки без «para», але зі спільними дітьми — теж пара
+        b = [x for x in o.get("bat", []) if x in dset]
+        if len(b) == 2:
+            for a, c in (b, b[::-1]):
+                if c not in pary[a]:
+                    pary[a].append(c)
+    pryv = {}   # хто стоїть при парі, а не під своїми батьками → id пари
+    for o in derevo:
+        for pid in pary[o["id"]]:
+            q = byid.get(pid)
+            if not q or pid not in dset:
+                continue
+            if o.get("do_pary") or (not maye_bat(o) and maye_bat(q) and not q.get("do_pary")) or (
+                    not maye_bat(o) and not maye_bat(q) and (o.get("bik") or (o["x"] > q["x"] and not q.get("bik")))):
+                pryv[o["id"]] = pid
+
+    def dity(pid):
+        return sorted((o for o in derevo if pid in o.get("bat", []) and o["id"] not in pryv),
+                      key=lambda o: (o.get("pom") == "малими", o["x"]))
+
+    def chleny(pid):
+        liv = [byid[s] for s, p in pryv.items() if p == pid and byid[s].get("bik") == "l"]
+        prav = [byid[s] for s, p in pryv.items() if p == pid and byid[s].get("bik") != "l"]
+        return liv + [byid[pid]] + prav
+
+    korinnia = [o for o in derevo if o["id"] not in pryv and not maye_bat(o)]
+    plavuchi = [o for o in korinnia if not dity(o["id"]) and any(o["id"] in byid[s].get("bat", []) for s in pryv)]
+    korinnia = sorted((o for o in korinnia if o not in plavuchi), key=lambda o: o["x"])
+    SHYR = {}
+
+    def shyr(pid):
+        kk = dity(pid)
+        cw = sum(shyr(k["id"]) for k in kk) + sum(
+            GAP_FAM if (dity(a["id"]) or dity(b["id"])) else GAP_SIB for a, b in zip(kk, kk[1:]))
+        SHYR[pid] = max(len(chleny(pid)), cw)
+        return SHYR[pid]
+
+    MISCE, SMUHY = {}, []
+
+    def rozmist(pid, x0, hlyb):
+        kk = dity(pid)
+        w = SHYR[pid]
+        cw = sum(SHYR[k["id"]] for k in kk) + sum(
+            GAP_FAM if (dity(a["id"]) or dity(b["id"])) else GAP_SIB for a, b in zip(kk, kk[1:]))
+        kx, ctr = x0 + (w - cw) / 2, []
+        for i, k in enumerate(kk):
+            if i:
+                a = kk[i - 1]
+                kx += GAP_FAM if (dity(a["id"]) or dity(k["id"])) else GAP_SIB
+            ctr.append(rozmist(k["id"], kx, hlyb + 1))
+            kx += SHYR[k["id"]]
+        ch = chleny(pid)
+        c = (ctr[0] + ctr[-1]) / 2 if ctr else x0 + w / 2
+        st = min(max(c - len(ch) / 2, x0), x0 + w - len(ch))
+        for i, o in enumerate(ch):
+            MISCE[o["id"]] = st + i
+        if kk and hlyb == 1:
+            hl = max(glyb(pid))
+            SMUHY.append((x0, x0 + w, byid[pid]["ryad"] + 1, hl, byid[pid], 1))
+        return MISCE[pid] + 0.5
+
+    def glyb(pid):
+        kk = dity(pid)
+        return [byid[pid]["ryad"]] + [r for k in kk for r in glyb(k["id"])]
+
+    x = 0.0
+    for k in korinnia:
+        shyr(k["id"])
+        rozmist(k["id"], x, 0)
+        SMUHY.append((x, x + SHYR[k["id"]], k["ryad"], max(glyb(k["id"])), k, 0))
+        x += SHYR[k["id"]] + GAP_ROD
+    zaniato = {}
+    for pid, xx in MISCE.items():
+        zaniato.setdefault(byid[pid]["ryad"], []).append(xx)
+    for o in plavuchi:   # мати Оди — над дочкою, у вільному місці
+        dyt = next(byid[s] for s in pryv if o["id"] in byid[s].get("bat", []))
+        xx = MISCE[dyt["id"]]
+        while any(abs(xx - z) < 1 for z in zaniato.get(o["ryad"], [])):
+            xx += 0.1
+        MISCE[o["id"]] = xx
+        zaniato.setdefault(o["ryad"], []).append(xx)
+    xs = {o["id"]: (MISCE[o["id"]] if o["id"] in MISCE else o["x"]) for o in os_}
+    maxx = max(xs.values())
     maxr = max(o["ryad"] for o in os_)
+    TOP = 26
     SW = int(PAD * 2 + (maxx + 1) * W + 90)  # +90 — підписи поколінь праворуч не лізуть на плитки
-    SH = int(PAD * 2 + (maxr + 1) * H + 30)
+    SH = int(PAD * 2 + TOP + (maxr + 1) * H + 30)
 
     def pos(o):
-        x = PAD + o["x"] * W + (W - TW) / 2
-        y = PAD + o["ryad"] * H + (30 if o["ryad"] == 4 else 0)
+        x = PAD + xs[o["id"]] * W + (W - TW) / 2
+        y = PAD + TOP + o["ryad"] * H + (30 if o["ryad"] == 4 else 0)
         return x, y
 
-    symb, lines, tiles = [], [], []
+    symb, lines, tiles, smuhy = [], [], [], []
+    # смуги родин: підпис угорі; внутрішні — родини дітей батьків Ансіли й Свануільди
+    for x0, x1, r0, r1, o, riv in SMUHY:
+        kol = rody.get(o.get("rid"), ["", "#888"])[1]
+        X0, X1 = PAD + x0 * W - 3 + riv * 3, PAD + x1 * W + 3 - riv * 3
+        Y0 = PAD + TOP + r0 * H - (22 if riv == 0 else 17)
+        Y1 = PAD + TOP + r1 * H + TH + (8 if riv == 0 else 4)
+        if riv == 0:
+            nap = o.get("rod_napys") or rody.get(o.get("rid"), [""])[0]
+        else:
+            nap = o.get("rodyna_napys") or f"Родина: {o['imya']}"
+        smuhy.append(f'<rect x="{X0:.1f}" y="{Y0:.1f}" width="{X1 - X0:.1f}" height="{Y1 - Y0:.1f}" rx="14" '
+                     f'style="fill:{kol};opacity:{.07 if riv == 0 else .11}"/>')
+        smuhy.append(f'<text x="{X0 + 10:.1f}" y="{Y0 + 12:.1f}" class="rs rsh">{e(nap)}</text>')
     # лінії пар
     bachene = set()
     for o in os_:
@@ -174,7 +282,7 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
             if k in bachene or pid not in byid:
                 continue
             bachene.add(k)
-            a, b = sorted((o, byid[pid]), key=lambda q: q["x"])
+            a, b = sorted((o, byid[pid]), key=lambda q: xs[q["id"]])
             ax, ay = pos(a)
             bx, _ = pos(b)
             yy = ay + 40
@@ -185,7 +293,6 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
     for o in os_:
         if o.get("bat"):
             grupy.setdefault(tuple(sorted(o["bat"])), []).append(o)
-    lich = {}
 
     # гілки кольором (14.12.2026, читач: «під Ансілою діти Дагамунда» — не видно, куди йде гілка):
     # нащадки Дагамунда — помаранчева лінія, нащадки Ансіли — золота, решта — колір роду батьків
@@ -200,31 +307,29 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
             krok += 1
         return None
 
-    for bat, dity in grupy.items():
+    for bat, dd in grupy.items():
         bb = [byid[b] for b in bat if b in byid]
         if not bb:
             continue
-        xs = [pos(b)[0] + TW / 2 for b in bb]
+        bx = [pos(b)[0] + TW / 2 for b in bb]
         by = pos(bb[0])[1]
-        if len(bb) == 2 and abs(bb[0]["x"] - bb[1]["x"]) <= 1.01:
-            sx, sy = sum(xs) / 2, by + 40
-        else:
-            sx, sy = xs[0], by + TH
-        dit_y = pos(dity[0])[1]
-        k = lich.get(dity[0]["ryad"], 0)
-        lich[dity[0]["ryad"]] = k + 1
-        bar = dit_y - 8 - 10 * (k % 2)
-        dash = ' stroke-dasharray="3 3"' if dity[0]["ryad"] == 4 else ""
+        dash = ' stroke-dasharray="3 3"' if dd[0]["ryad"] == 4 else ""
         kol = next((gilka(b["id"]) for b in bb if gilka(b["id"])), None)
         if not kol and bb[0].get("rid") not in ("ansila", "dvir"):  # батьки Ансіли — сіра лінія; інші роди — свій колір
             kol = rody.get(bb[0].get("rid"), ["", ""])[1]
-        if kol and dity[0]["ryad"] != 4:
+        if kol and dd[0]["ryad"] != 4:
             dash += f' style="stroke:{kol};stroke-width:2.4;opacity:.9"'
-        cx = [pos(d)[0] + TW / 2 for d in dity]
-        lines.append(f'<path d="M{sx} {sy} V{bar}" class="rd"{dash}/>')
-        lines.append(f'<path d="M{min(cx + [sx])} {bar} H{max(cx + [sx])}" class="rd"{dash}/>')
-        for c in cx:
-            lines.append(f'<path d="M{c} {bar} V{dit_y}" class="rd"{dash}/>')
+        if len(bb) == 2 and abs(xs[bb[0]["id"]] - xs[bb[1]["id"]]) <= 1.01:
+            sx = sum(bx) / 2   # від крапки між парою — вниз у щілину між плитками
+            lines.append(f'<path d="M{sx:.1f} {by + 40} V{by + TH}" class="rd"{dash}/>')
+        else:
+            sx = bx[0]
+        sy = by + TH
+        # плавні лінії (14.12.2026, читач: «хай будуть лінії не квадратні»)
+        for d in dd:
+            cx, cy = pos(d)[0] + TW / 2, pos(d)[1]
+            m = (sy + cy) / 2
+            lines.append(f'<path d="M{sx:.1f} {sy} C{sx:.1f} {m:.1f} {cx:.1f} {m:.1f} {cx:.1f} {cy}" class="rd"{dash}/>')
     # плитки
     for o in os_:
         L = LM.get(o.get("lyudy", ""), {})
@@ -275,17 +380,17 @@ def rodovid_html(rik=386, mis=2, koly="кінець лют. 386"):
             + (f'<text x="{x + 8}" y="{y + 16}" class="rx">×2</text>' if o.get("hurt") else "")
             + txt + "</g>")
     # підпис смуги людей двору
-    y4 = PAD + 4 * H + 2
+    y4 = PAD + TOP + 4 * H + 2
     lines.append(f'<text x="{PAD}" y="{y4}" class="rs">Люди двору — не за кров\'ю (наймити, учень)</text>')
     lines.append(f'<line x1="{PAD}" y1="{y4 + 6}" x2="{SW - PAD}" y2="{y4 + 6}" class="rp" opacity=".4"/>')
     # підписи рядів
     for r, t in ((0, "батьки"), (1, "покоління Ансіли"), (2, "діти"), (3, "онуки")):
-        lines.append(f'<text x="{SW - PAD}" y="{PAD + r * H + TH + 14}" class="rs" text-anchor="end">{t}</text>')
+        lines.append(f'<text x="{SW - PAD}" y="{PAD + TOP + r * H + TH + 14}" class="rs" text-anchor="end">{t}</text>')
 
     leg = "".join(f'<span><i style="background:{c}"></i>{e(t)}</span>' for k, (t, c) in rody.items() if k != "brid")
     svg = (f'<svg class="rodsvg" viewBox="0 0 {SW} {SH}" width="{SW}" height="{SH}" role="img" aria-label="Родове дерево двору">'
            '<defs><filter id="sire"><feColorMatrix type="saturate" values=".15"/></filter></defs>'
-           + "".join(lines) + "".join(tiles) + "</svg>")
+           + "".join(smuhy) + "".join(lines) + "".join(tiles) + "</svg>")
     return ("<h3>Родове дерево</h3>"
             '<p class="de">Від батьків Ансіли до онуків; знизу — люди двору не за кров\'ю. Гортай убік, торкни людину — '
             "картка: роки, риси, шлях і всі події з книги. Під ім'ям — хто кому. Сіре з † — померлі. Імена, яких книга не дала, кинуто за звичаєм (журнал кидків); під роками померлих — від чого (з книги або кидком; пояснення в картці); «Без імені» — не дожили до того, як дають ім'я; «Ім'я втрачене» — було, та ніхто не пам'ятає. Портрети умовні: облич і волосся книга не описує.</p>"
@@ -310,6 +415,7 @@ CSS = """
 .rodsvg .ry{fill:var(--soot-2);font-size:10px;text-anchor:middle}
 .rodsvg .rx{fill:var(--soot-2);font-size:11px;text-anchor:middle}
 .rodsvg .rs{fill:var(--soot-2);font-size:10.5px;font-style:italic}
+.rodsvg .rsh{fill:var(--soot);font-size:12px;font-weight:600;font-style:normal;opacity:.75}
 .rodsvg .rp,.rodsvg .rd{stroke:var(--soot-2);stroke-width:1.3;fill:none}
 .rodsvg .rpk{fill:var(--notch)}
 .rodleg{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font-size:.75rem;color:var(--soot-2);margin:.2rem 0}

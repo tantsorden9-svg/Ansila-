@@ -4,6 +4,8 @@
   session — SessionStart: нагадує поточну точку симуляції й правила (після старту, /clear, стиснення).
   prompt  — UserPromptSubmit: запам'ятовує запит (для перевірки повноти) і ставить короткий якір.
   post    — PostToolUse (Write|Edit): лінт розділу після запису; перевірка lyudy.json.
+  pre     — PreToolUse (Bash): перед `git commit` — звірка «глава → стан» (tools/pislya_hlavy.py);
+            пропуск — коміт заборонено.
   stop    — Stop: (1) цикл без журналу / без оновленого stan.md — блок;
                   (2) змінено код/стан/команди після останнього рев'ю — блок до трьох перевірок
                       і ворожого рев'ю окремим агентом. Один блок на набір змін, без зациклення.
@@ -146,6 +148,53 @@ def post(d):
             vyvid({"decision": "block", "reason": f"ХУК: state/lyudy.json зламаний — {e}"})
 
 
+def zvirka_hlavy(n):
+    """Крок 7а /dali: tools/pislya_hlavy.py N. Повертає список проблем (порожній — усе записано)."""
+    try:
+        r = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "pislya_hlavy.py"), str(n)],
+                           capture_output=True, timeout=25)  # менше за таймаут хука (60 с)
+    except Exception as e:  # noqa: BLE001
+        return [f"tools/pislya_hlavy.py {n} не запустився: {e}"]
+    vyvid_ = r.stdout.decode("utf-8", "replace")
+    if r.returncode == 1:
+        ryadky = [x.strip() for x in vyvid_.split("Поради (не блокують)")[0].splitlines() if x.strip().startswith("- ")]
+        return [f"tools/pislya_hlavy.py {n}: з глави не записано в стан — "
+                + "; ".join(x[2:] for x in ryadky[:8])
+                + (f"; і ще {len(ryadky) - 8}" if len(ryadky) > 8 else "")
+                + " (крок 7а /dali; повний список — запусти скрипт)"]
+    if r.returncode != 0:
+        return [f"tools/pislya_hlavy.py {n} не зміг прочитати стан: "
+                + (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1]]
+    return []
+
+
+def ostannii_rozdil():
+    nomery = [int(m.group(1)) for f in (ROOT / "chapters").glob("*.md")
+              if (m := re.match(r"(\d+)-", f.name)) and int(m.group(1)) > 0]
+    return max(nomery) if nomery else None
+
+
+# ---------- pre (PreToolUse, Bash) ----------
+def pre(d):
+    """Перед `git commit`: останній розділ мусить бути записаний у стан (крок 7а /dali).
+    Stop-хук ловить це лише в кінці ходу — коли коміт уже зроблено; цей — до коміту."""
+    cmd = (d.get("tool_input") or {}).get("command") or ""
+    if not re.search(r"\bgit\b[^;&|\n]*\bcommit\b", cmd):
+        return
+    n = ostannii_rozdil()
+    if not n or not (ROOT / "journal" / f"{n:03d}.md").exists():
+        return  # розділ без журналу ловить Stop-хук (крок 6)
+    problemy = zvirka_hlavy(n)
+    if not problemy:
+        return
+    if "не записано в стан" in problemy[0]:
+        vyvid({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+               "permissionDecisionReason": "ХУК перед комітом — " + problemy[0]
+               + "\nДопиши в state/ і комить знову. Слово, що не людина й не місце, — у state/pislya_hlavy_vyniatky.json з причиною."}})
+    else:  # скрипт упав — коміт не тримаємо, але кажемо
+        vyvid({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "ХУК перед комітом: " + problemy[0]}})
+
+
 # ---------- stop ----------
 def perevirka_cyklu():
     """Останній розділ (найбільший номер) мусить мати журнал і бути відображений у stan.md.
@@ -179,23 +228,7 @@ def perevirka_cyklu():
                 if not re.search(rf"^- {re.escape(pora)}:", sek, re.M):
                     problemy.append(f"journal/{n:03d}.md «Тиск → дія»: нема рядка «- {pora}: …» (pravyla.md §0г)")
     if jf.exists():
-        # крок 7а /dali: усе, що глава зафіксувала, — у стані (дерево, персонаж, інвентар, двір, карти)
-        try:
-            r = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "pislya_hlavy.py"), str(n)],
-                               capture_output=True, timeout=25)  # менше за таймаут хука (60 с)
-            vyvid = r.stdout.decode("utf-8", "replace")
-            if r.returncode == 1:
-                ryadky = [x.strip() for x in vyvid.split("Поради (не блокують)")[0].splitlines()
-                          if x.strip().startswith("- ")]
-                problemy.append(f"tools/pislya_hlavy.py {n}: з глави не записано в стан — "
-                                + "; ".join(x[2:] for x in ryadky[:8])
-                                + (f"; і ще {len(ryadky) - 8}" if len(ryadky) > 8 else "")
-                                + " (крок 7а /dali; повний список — запусти скрипт)")
-            elif r.returncode != 0:
-                problemy.append(f"tools/pislya_hlavy.py {n} не зміг прочитати стан: "
-                                + (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1])
-        except Exception as e:
-            problemy.append(f"tools/pislya_hlavy.py {n} не запустився: {e}")
+        problemy += zvirka_hlavy(n)
     return problemy
 
 
@@ -293,7 +326,7 @@ def stop(d):
 if __name__ == "__main__":
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
-    dii = {"session": session, "prompt": prompt, "post": post, "stop": stop}
+    dii = {"session": session, "prompt": prompt, "post": post, "pre": pre, "stop": stop}
     d = vvid()
     try:
         dii[sys.argv[1]](d)

@@ -468,6 +468,32 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
                 Z.dodaj("Двір", f"«Пам'ять стану»: {slovo} {m.group(1)}, а mayno.json — {v}",
                         "mayno.json → selo (hudoba / komora / rechi) або виправити журнал")
 
+    # 5а. Свій двір оповідача («свій двір — корова Оди, телиця, 4 вівці, 2 кури») ↔ mayno.json → dvir_<оповідач>
+    if pam and n == ostannii and "свій двір" in pam:
+        hr = M.get("geroi") or ""
+        kl_dv = next((k for k in M if k.startswith("dvir_") and k[5:9] == hr[:4]), f"dvir_{hr}")  # hayna → dvir_hayny
+        dv = M.get(kl_dv, {})
+        maino = [r for r in dv.get("maino", []) if isinstance(r, list) and len(r) > 1]
+        seg = pam.split("свій двір", 1)[1].split("|")[0]
+        for m in re.finditer(r"(\d+)\s+([а-яіїєґ'ʼ’]{3,})", seg):
+            k = osnova(m.group(2))[:4]
+            r = next((r for r in maino if r[0].lower().startswith(k)), None)
+            if r and chyslo(r[1]) is not None and chyslo(r[1]) != float(m.group(1)):
+                Z.dodaj("Двір", f"«Пам'ять стану», свій двір: {m.group(2)} {m.group(1)}, а mayno.json → {kl_dv} — {r[1]}",
+                        f"mayno.json → {kl_dv}.maino і selo.dvory (рядок цього двору)")
+            # той самий двір у рядку села (план села, «Хто є хто») — mayno.json → selo.dvory
+            imya_hr = osnova(LATYN.get(hr, hr))[:4]
+            rs = next((x for x in M["selo"].get("dvory", {}).get("riadky", [])
+                       if imya_hr and str(x.get("dvir", "")).startswith(imya_hr)), None)
+            if rs:
+                mm2 = re.search(rf"(\d+)\s+{re.escape(osnova(m.group(2))[:4])}", str(rs.get("maiut", "")))
+                if mm2 and mm2.group(1) != m.group(1):
+                    Z.dodaj("Двір", f"«Пам'ять стану», свій двір: {m.group(2)} {m.group(1)}, а рядок двору в селі (selo.dvory, двір {rs.get('n')}) — {mm2.group(1)}",
+                            "mayno.json → selo.dvory.riadky → maiut")
+            if not r and maino:
+                Z.dodaj("Двір", f"«Пам'ять стану», свій двір: {m.group(1)} {m.group(2)} — рядка нема в mayno.json → {kl_dv}",
+                        f"mayno.json → {kl_dv}.maino")
+
     # 6. Пори → таблиця «Підсумок пори»
     # «Зима 385/86» і «Зима 385/386» — той самий ключ «зима» 385/86 (як у check.py)
     pory = dict.fromkeys(f"«{m.group(1).lower()}» {m.group(2)}" + (f"/{m.group(3)}" if m.group(3) else "")

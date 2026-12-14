@@ -432,6 +432,11 @@ def pora(args):
     print("Рішення пори: " + "; ".join(pz["rishennia_personazha"]))
     print("Вихід пори (вхід наступної): " + "; ".join(pz["vykhid"]))
     if "--zapysaty" in args:
+        if any(t.startswith("будова: ТРЕБА") for t in tysk) and not BUDOVA.rishennia_pory(m, znak_pory(pora_, args)):
+            sys.exit("\n!!! Нічого не записано: цієї пори є «будова: ТРЕБА», а рішення будови не записано. Спершу — що вирішив персонаж у розділі:\n"
+                     "    python3 tools/yadro.py budova zrobyty <id> --pora … --rik … --ld …   (зроблене)\n"
+                     "    python3 tools/yadro.py budova ne <пора> --rik … --chomu \"…\"          (вирішили не будувати)\n"
+                     "  тоді вже --zapysaty (doslidzhennya/budova.md §7, /dali крок 3).")
         zapys(m, kinec, nove_zn, pora_, args, tysk)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")
@@ -445,6 +450,8 @@ def znak_pory(pora_, args):
         sys.exit("потрібно --rik N (напр. --rik 383/84)")
     rik = re.sub(r"\s+", "", args[args.index("--rik") + 1])
     rik = re.sub(r"^(\d{3})/\d?(\d{2})$", r"\1/\2", rik)  # «383/384» і «383/84» — той самий рік
+    if pora_ == "зима" and re.fullmatch(r"\d{3}", rik):  # «зима» 385 = грудень 385 → «зима» 385/86, як у знімках
+        rik = f"{rik}/{(int(rik) + 1) % 100:02d}"
     return f"«{pora_}» {rik}"
 
 

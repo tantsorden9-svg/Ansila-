@@ -327,7 +327,7 @@ def doroha(dniv, rezhym):
 def perevir(d):
     for k in ("ansila", "selo", "dvir_reiks", "demohrafiya_dvoru", "rik_za_rokom", "na_datu"):
         assert k in d, f"нема поля {k}"
-    for sek in ("zerno", "hudoba", "rechi", "budivli"):
+    for sek in ("zerno", "hudoba", "rechi"):  # будівлі — rozbudova.budivli (tools/budova.py perevir)
         for row in d["selo"][sek]:
             assert len(row) == 3, f"selo.{sek}: рядок має бути [що, скільки, звідки] — {row}"
     print("mayno.json: гаразд")

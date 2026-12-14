@@ -33,8 +33,8 @@ state/<оповідач>.md; карти — heohrafiya.json + mayno.json → sel
      mayno.json → na_datu і stosunky.json → _hromada_na кажуть «цикл N».
   8. Узгодженість між файлами (одна людина — одна правда): рік смерті в lyudy.json і
      zdorovya.json, причина на плитці дерева в усіх померлих із дерева; будівлі — рушій
-     (rozbudova.budivli, рік даху й стовпів) і сторінка двору (selo.budivli) кажуть одне;
-     руки двору (rozbudova.ruky) — живі люди. Порада: місце з heohrafiya.json, якого не
+     (rozbudova.budivli — єдине місце будівель: рік даху й стовпів сходиться з описом);
+     руки двору (rozbudova.ruky) — люди з lyudy.json; рішення будови записано за кожну пору з «будова: ТРЕБА». Порада: місце з heohrafiya.json, якого не
      малює жодна карта.
 """
 import json, pathlib, re, sys
@@ -757,36 +757,33 @@ def zagalne(Z, L, R, ZD, M):
                     Z.dodaj("Речі", f"«{r[0]}» (річ: {vlasnyk['imya']}) → {kh['imya']}: ні в lyudy.json → hto, ні в mayno.json цього не видно",
                             "lyudy.json → hto (коротко) або mayno.json")
 
-    # будівлі: рушій (rozbudova.budivli) і сторінка двору (selo.budivli → план двору) — одна правда
+    # будівлі: одне місце — rozbudova.budivli (рушій і сторінка двору читають звідти, budova.budivli_riadky)
     rb = M.get("rozbudova", {})
-    sb = M.get("selo", {}).get("budivli", [])
+    if "budivli" in M.get("selo", {}):
+        Z.dodaj("Будівлі", "mayno.json → selo.budivli знову є: будівлі живуть лише в rozbudova.budivli (друга копія розійдеться)",
+                "перенести рядки в rozbudova.budivli (riadok, kilkist, pro) і прибрати selo.budivli")
     for bid, b in rb.get("budivli", {}).items():
-        if bid in ("yama_hromady",) or bid.endswith("_hayny"):
-            continue  # яма громади — selo.yama_hromady; Гайнина хата — dvir_hayny
-        k = osnova(slova(b.get("nazva", bid))[0]).lower()[:5] if slova(b.get("nazva", "")) else bid
-        ryad = next((r for r in sb if r[0].lower().startswith(k)), None)
-        if not ryad:
-            Z.dodaj("Будівлі", f"«{b.get('nazva', bid)}» є в рушії (rozbudova.budivli), а на сторінці двору (selo.budivli) — нема",
-                    "mayno.json → selo.budivli: рядок [назва, скільки, що відомо]")
-            continue
+        if not b.get("pro") and b.get("riadok"):  # без riadok будівля на сторінці двору не показується
+            Z.dodaj("Будівлі", f"«{b.get('nazva', bid)}»: нема «pro» — сторінка двору покаже порожню картку",
+                    f"mayno.json → rozbudova.budivli.{bid}.pro")
         for pole in ("dakh_rik", "stovpy_rik"):
-            if b.get(pole) and str(b[pole]) not in " ".join(ryad[1:]):
-                Z.dodaj("Будівлі", f"«{ryad[0]}»: рушій каже {pole} = {b[pole]}, а рядок на сторінці двору цього року не має",
-                        "звести rozbudova.budivli і selo.budivli (після `budova.py zrobyty` — оновити й рядок selo.budivli)")
-    for r in sb:
-        k = osnova(slova(r[0])[0]).lower()[:5] if slova(r[0]) else r[0]
-        if rb.get("budivli") and not any(k in (b.get("nazva", "") + bid).lower() for bid, b in rb["budivli"].items()) \
-                and not re.search(r"стіжок|стоги", r[0]):
-            Z.dodaj("Будівлі", f"«{r[0]}» є на сторінці двору, а рушій будови його не знає (rozbudova.budivli)",
-                    "mayno.json → rozbudova.budivli", porada=True)
-    # руки двору для будови — живі люди з lyudy.json; хто помер — з «do»
+            if isinstance(b.get(pole), int) and str(b[pole]) not in b.get("pro", ""):
+                Z.dodaj("Будівлі", f"«{b.get('nazva', bid)}»: {pole} = {b[pole]}, а в описі («pro») цього року нема",
+                        f"mayno.json → rozbudova.budivli.{bid}: звести рік і опис (після `budova zrobyty` — дописати опис)")
+    # руки двору для будови — люди з lyudy.json; частку дня рушій рахує сам (вік, смерть, здоров'я)
     for x in rb.get("ruky", []):
-        l_ = znaity(x.get("hto", ""))
-        if not l_:
+        if not znaity(x.get("hto", "")):
             Z.dodaj("Будівлі", f"rozbudova.ruky: «{x.get('hto')}» — нема в lyudy.json", "lyudy.json або виправити ім'я")
-        elif "pom" in l_ and not x.get("do"):
-            Z.dodaj("Будівлі", f"rozbudova.ruky: {l_['imya']} помер ({l_['pom']}), а руки двору його ще рахують (нема «do»)",
-                    "mayno.json → rozbudova.ruky: «do»: \"<рік>-<місяць>\"")
+        if "chastka" in x:
+            Z.dodaj("Будівлі", f"rozbudova.ruky: {x.get('hto')} — вписано «chastka», а її рушій рахує з віку й здоров'я",
+                    "mayno.json → rozbudova.ruky: прибрати chastka")
+    # рішення будови записано для кожної пори, де рушій казав «будова: ТРЕБА»
+    for znak, zn in M.get("pidsumky_por", {}).items():
+        if any(str(t).startswith("будова: ТРЕБА") for t in zn.get("tysk_zapysu", [])):
+            e = rb.get("pory", {}).get(znak) or {}
+            if not (e.get("ld") or e.get("ne")):
+                Z.dodaj("Будівлі", f"{znak}: рушій казав «будова: ТРЕБА», а рішення будови не записано (ні зробленого, ні «не будуємо»)",
+                        "`yadro.py budova zrobyty …` або `yadro.py budova ne …` за розділом")
     # карти: місце з heohrafiya.json, якого не малює жодна карта
     try:
         geo = chytaj_json("heohrafiya.json")

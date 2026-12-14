@@ -1,15 +1,17 @@
 """План двору Ансіли (тепер Гайниного) і список того, що можна збудувати — для сторінки «Двір і господарство».
 
-Що стоїть — з state/mayno.json → selo.budivli і state/mistsevist.md §1 [запис]. План у масштабі (1 м = 6 px):
-розміри — з doslidzhennya/rozbudova.md [МОДЕЛЬ]; де що стоїть — з книги («за повіткою», «з боку старої землянки»,
-«за тином», брат за сто кроків) і в узгодженні з планом села tools/selo_plan.py; решта — [МОДЕЛЬ]. Що можна збудувати —
-doslidzhennya/yadro/rozbudova.json (дослідження doslidzhennya/rozbudova.md).
+Що стоїть — з state/mayno.json → rozbudova.budivli (єдине місце будівель) і state/mistsevist.md §1 [запис]. План у масштабі
+(1 м = 6 px): розміри — з doslidzhennya/rozbudova.md [МОДЕЛЬ]; де що стоїть — з книги («за повіткою», «з боку старої землянки»,
+«за тином», брат за сто кроків) і в узгодженні з планом села tools/selo_plan.py; решта — [МОДЕЛЬ]. Що треба й можна збудувати —
+те, що рушій будови (tools/budova.py, doslidzhennya/budova.md) рахує на наступну пору після останнього знімка pidsumky_por;
+номер на плані — budova-dani.json → proekty[].mapa.n.
 Стиль — той самий пергамент, що й у tools/karty_hud.py.
 """
 import html
 import json
 import math
 import random
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,6 +19,13 @@ from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, LIS, LIS2, POLE, CHERV, 
 
 KOR = Path(__file__).resolve().parent.parent
 e = html.escape
+
+
+def _budova():
+    import sys
+    sys.path.insert(0, str(KOR / "tools"))
+    import budova
+    return budova
 
 
 def _bud(budivli, slovo):
@@ -62,7 +71,7 @@ def plan_dvoru(d, proekty):
     наземна хата черняхівців у середньому ≈38 м², повітки 3–11 м², зернові ями ≈1,3 м у діаметрі. Взаємне
     розташування — як на плані села (tools/selo_plan.py): Буг і круча на пд. зх., брат на пн. зх., Гайна на сх., Мерила на пд."""
     s = d.get("selo", {})
-    bud = s.get("budivli", [])
+    bud = _budova().budivli_riadky(d)
     rnd = random.Random(356)
     W, H = int(80 * K), int(Y0 + 56 * K)
     o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="План двору Ансіли й Гайни в масштабі" xmlns="http://www.w3.org/2000/svg">', DEFS,
@@ -194,10 +203,20 @@ def plan_dvoru(d, proekty):
              3: (yx + 14, yy - 8, (yx + 18, yy, 6)), 4: (hx - 12, hy + 9, (hx - 12, hy + 3, 7)),
              5: (kx + kw / 2 + 4, ky - kh / 2 - 2, None), 6: (gx + gw / 2 + 2, gy - gw / 2 - 2, None),
              7: (M(12, 40)[0] + 10, M(12, 40)[1] - 10, (M(12, 40)[0], M(12, 40)[1], 9)), 8: (hx + hw / 2 + 4, hy - hh / 2 - 4, None)}
+    # роботи рушія над самою хатою (дах, стовпи, стіни, піч), повіткою й Гайниною хатою
+    for n_ in (12, 13, 14, 17):
+        kotvy[n_] = kotvy[1]
+    kotvy[16] = (hx + 6, hy + 2, None)
+    kotvy[18] = (px_ + pw / 2 + 4, py_ - ph / 2 - 2, None)
+    kotvy[19] = (W - 24, Y0 + 136, None)
+    zaniato = {}
     for p in proekty:
         if p["n"] not in kotvy:
             continue
         x, y, kolo = kotvy[p["n"]]
+        k_ = zaniato.get((x, y), 0)  # кілька робіт на одній будівлі — номери рядком
+        zaniato[(x, y)] = k_ + 1
+        x += 14 * k_
         kol = CHERV if p["status"] == "треба" else ZOL
         z = f'{p["status"]}. Праця: {p["pratsia"]}; коли: {p["koly"]}. Матеріал: {p["material"]}. Дасть: {p["dast"]}. Ризик: {p["ryzyk"]}. {p["chomu"]}'
         ring = ""
@@ -244,17 +263,101 @@ def proekty_html(proekty, shchoroku=""):
     return "".join(o)
 
 
+ZNOS = {"dakh_stiny": "дах і стіни", "pich": "піч і долівка", "instrument": "інструмент", "odyah": "одяг", "posud": "посуд", "snasti": "снасті"}
+NASTUPNA = {"осінь": "зима", "зима": "весна", "весна": "літо", "літо": "осінь"}
+
+
+def _chysto(t):
+    """Без назв файлів і службових слів — сторінка для читача."""
+    t = re.sub(r"\s*\([^()]*\.(?:md|json|py)\b[^()]*\)", "", str(t))
+    t = re.sub(r"знос (\w+) ([\d,]+) ≤ ([\d,]+)", lambda m: f"«{ZNOS.get(m.group(1), m.group(1))}» зносились до {m.group(2)} з 10 "
+               f"(лагодять, коли нижче {m.group(3)})", t)
+    t = re.sub(r";?\s*кого кликати — рішення, скільки прийде — [^)]*", "", t)
+    t = re.sub(r"([\d,]+)\s*л-д", lambda m: f"{m.group(1)} {_ld(m.group(1))}", t).replace("л-д", "людино-днів")
+    t = re.sub(r"(≈?)([\d,]+(?:–[\d,]+)?)\s+(мір[аиь]?)\b(?!\s*\(≈|,\s*≈)", _kg, t)  # дані для читача — і в кг
+    return t.replace("рішення персонажа", "рішення Гайни")
+
+
+def _ld(n):
+    """1 людино-день, 2–4 людино-дні, 5+ і дробові — людино-днів."""
+    if "," in n:
+        return "людино-дня"
+    k = int(n)
+    if k % 10 == 1 and k % 100 != 11:
+        return "людино-день"
+    if k % 10 in (2, 3, 4) and k % 100 not in (12, 13, 14):
+        return "людино-дні"
+    return "людино-днів"
+
+
+def _kg(m):
+    kg = _budova().kg_miry()
+    ch = [float(x.replace(",", ".")) for x in m.group(2).split("–")]
+    k = "–".join(str(round(x * kg)) for x in ch)
+    if m.string[m.end():m.end() + 1] == ")":  # «(≈15–20 мір)» → «(≈15–20 мір, ≈675–900 кг)»
+        return f"{m.group(1)}{m.group(2)} {m.group(3)}, ≈{k} кг"
+    return f"{m.group(1)}{m.group(2)} {m.group(3)} (≈{k} кг)"
+
+
+def proekty_z_rushiia(d):
+    """(пора, [робота для сторінки]) — що рушій будови каже на пору після останнього знімка pidsumky_por."""
+    import sys
+    sys.path.insert(0, str(KOR / "tools"))
+    import yadro
+    B = _budova()
+    por = list(d.get("pidsumky_por", {}))
+    if not por or "rozbudova" not in d:
+        return "", []
+    mm = re.match(r"«(\S+)» (\d+)", por[-1])
+    pora0, rik0 = mm.group(1), int(mm.group(2))
+    pora = NASTUPNA[pora0]
+    rik = rik0 + 1 if pora0 in ("зима", "літо") else rik0  # зима 385/86 → весна 386; літо 386 → осінь 386
+    args = ["--rik", str(rik)]
+    misy = B.PORY[pora]
+    roky = yadro.roky_misiaciv(pora, args, misy)
+    y, _ = yadro.load()
+    zn = {r_[0]: yadro.chyslo(r_[1]) for r_ in d.get("znos", {}).get("hrupy", [])}
+    zbir = []
+    B.plan(d, y, pora, misy, roky, "", zn, d["pidsumky_por"][por[-1]].get("tysk_zapysu", []), yadro.komora(d),
+           yadro.znak_pory(pora, args), False, zbir, tykho=True)
+    out, vilne_n = [], 20
+    for p in zbir:
+        mp = p.get("mapa") or {}
+        n = mp.get("n")
+        if n is None:
+            n, vilne_n = vilne_n, vilne_n + 1
+        a, b = p["ld"]
+        pratsia = f"≈{a}" + (f"–{b}" if b != a else "") + " " + _ld(str(b))
+        if p.get("toloka"):
+            l0, l1 = p["toloka"]["liudei"]
+            pratsia += f" (толока {l0}–{l1} людей × {p['toloka']['dniv']} дні, харч ≈{p['kharch_kg']} кг зерна)"
+        if p.get("pochato"):
+            pratsia += f"; почато {p['pochato']}"
+        out.append({"n": n, "nazva": _chysto(p["nazva"]), "status": p["status"], "pratsia": pratsia,
+                    "koly": _chysto(p["koly"] + "; " + p["vm"]), "material": _chysto("; ".join(p["material"]) or "свої руки й глина"),
+                    "dast": _chysto(p["dae"]), "ryzyk": _chysto(mp.get("ryzyk") or (p["yakshcho_ni"] if p["yakshcho_ni"] != "—" else "—")),
+                    "chomu": _chysto("Чому зараз: " + p["chomu"] + "." + (" Спільне — потрібна згода громади." if p["hromada"] else "")
+                                     + (f" Це одне з: {p['abo']} — вирішує Гайна." if p.get("abo") else "")),
+                    "xy": mp.get("xy")})
+    out.sort(key=lambda x: (x["status"] != "треба", x["n"]))
+    return f"{pora} {rik}", out
+
+
 def dvir_plan_html(d):
-    f = KOR / "doslidzhennya" / "yadro" / "rozbudova.json"
-    r = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"proekty": []}
-    pr = r.get("proekty", [])
+    pora, pr = proekty_z_rushiia(d)
     return ('<h4>План двору</h4><p class="de">У масштабі: клітинка — 10 м. Що стоїть — з книги; що де — як книга каже («за повіткою», '
             '«з боку старої землянки», «за тином», брат за сто кроків) і як на плані села; розміри будівель — оцінка за розкопками черняхівців [МОДЕЛЬ]. '
             'Хата ≈7 × 5 м, город ≈11 × 11 м, увесь двір у тину ≈64 × 45 м. Торкни будівлю чи номер — побачиш, звідки.</p>'
             f'<figure class="khk">{plan_dvoru(d, pr)}</figure>'
-            '<h4>Що можна збудувати чи переробити</h4><p class="de">Як робили черняхівці: дуб рубали взимку, лозу різали навесні, глину брали під кручею, '
-            'солому — після жнив; велике робили толокою. Праця — у людино-днях, оцінка [МОДЕЛЬ]; повністю — doslidzhennya/rozbudova.md. '
-            'Тепер це частина рушія: щопори він рахує вільні руки двору за місяцями, вік будівель і матеріал, а потрібну лагодину кладе в тиск з ціною в людино-днях — doslidzhennya/budova.md. Будувати чи ні, вирішує Гайна.</p>' + proekty_html(pr, r.get("shchoroku", "")))
+            f'<h4>Що треба й можна збудувати — {e(pora)}</h4><p class="de">Це рахує рушій симуляції на наступну пору: скільки вільних рук '
+            'лишається у двору за місяцями після поля, сіна, худоби, дров і хати, скільки років будівлям, який є матеріал. «Треба» — '
+            'бо зносилось, постаріло чи недокрито; «можна» — розвиток, коли для нього є причина. Як робили черняхівці: дуб рубали '
+            'взимку, лозу різали навесні, очерет — по льоду, солому брали після жнив; велике робили толокою. Будувати чи ні, '
+            'вирішує Гайна.</p>' + proekty_html(pr, SHCHOROKU))
+
+
+SHCHOROKU = ("Щороку без цього все розпадається: обмазка стін — щоосені 1–2 людино-дні; піч перемазати — щоосені; "
+             "ями перепалити — 1 день; латати дах смугою — 2–3 дні двох людей.")
 
 
 CSS = """
@@ -275,5 +378,4 @@ CSS = """
 if __name__ == "__main__":
     import sys
     d = json.loads((KOR / "state/mayno.json").read_text(encoding="utf-8"))
-    r = json.loads((KOR / "doslidzhennya/yadro/rozbudova.json").read_text(encoding="utf-8"))
-    Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/ans/dvirplan.svg").write_text(plan_dvoru(d, r["proekty"]), encoding="utf-8")
+    Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/ans/dvirplan.svg").write_text(plan_dvoru(d, proekty_z_rushiia(d)[1]), encoding="utf-8")

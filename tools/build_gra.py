@@ -17,6 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 import hospodarstvo, rik, svit  # noqa: E402  таблиці кидків
+import budova  # noqa: E402  будівлі двору
 import build_book  # noqa: E402  карта
 
 
@@ -77,7 +78,7 @@ def dvir_start(m):
         "syr": 5, "syr_pryp": "сир — 5 головок за записом осені 380; новіших записів нема [МОДЕЛЬ]",
         "sriblo": sriblo, "sil": 1, "borhy": [], "verші": 5,
         "rechi": [[r[0], r[1], r[2] if len(r) > 2 else ""] for r in s["rechi"]],
-        "budivli": [[r[0], r[1], r[2] if len(r) > 2 else ""] for r in s["budivli"]],
+        "budivli": budova.budivli_riadky(m),  # єдине місце будівель — rozbudova.budivli
         "zemlia": [[r[0], r[1], r[2] if len(r) > 2 else ""] for r in s["zemlya"]],
     }
 

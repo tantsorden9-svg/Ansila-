@@ -3,16 +3,18 @@
 
 Дослідження: doslidzhennya/budova.md (руки за місяцями, вік будівель, дах, толока, правило §7);
 перелік робіт і норми на одиницю — doslidzhennya/rozbudova.md. Дані: doslidzhennya/yadro/budova-dani.json.
-Стан: state/mayno.json → rozbudova (ruky, budivli, materialy, proekty, pory, toloka_borhy).
+Стан: state/mayno.json → rozbudova (ruky, budivli — єдине місце будівель, materialy, materialy_pryznacheno, proekty, pory, toloka_borhy).
+Руки — з віку й здоров'я людей (lyudy.json, zdorovya.json); толока — з дворів села (selo.dvory.riadky).
 
   python3 tools/yadro.py budova plan <пора> --rik N [--pohoda "…"] [--stan-z "«літо» 385"]
       — що двір мусить і може будувати цієї пори; нічого не пише.
         --stan-z: знос, зерно, сіно й тиск — зі знімка тієї пори (перевірка на минулих порах).
-  python3 tools/yadro.py budova zrobyty <id> --pora P --rik N --ld X [--toloka L --dniv D]
-      — записати зроблене: л-д у проєкт; заготівля додає матеріал; готовий проєкт піднімає знос,
+  python3 tools/yadro.py budova zrobyty <id> --pora P --rik N --ld X [--toloka L --dniv D] [--na <id>] [--ponad "чому"]
+      — записати зроблене (не більше вільних рук пори; --ponad — лише з причиною): л-д у проєкт; заготівля додає матеріал; готовий проєкт піднімає знос,
         оновлює будівлю чи додає нову; харч толоки — з комори, борг толоки — у rozbudova.toloka_borhy.
+  python3 tools/yadro.py budova ne <пора> --rik N --chomu "…"   — назване рішення не будувати цієї пори
   python3 tools/yadro.py budova stan        — руки, будівлі з віком, матеріал, незакінчене, борги толоки
-  python3 tools/budova.py toloka <id> --pora P --rik N   — КИДОК: хто прийшов на толоку (journal/kydky.md)
+  python3 tools/budova.py toloka <id> --pora P --rik N --klyche "…"|громада   — КИДОК: хто з дворів села прийшов на толоку
 
 Рушій нічого не будує сам: друкує «ТРЕБА», «МОЖНА» й тиск; що робити — вирішує персонаж (budova.md §7 п. 5).
 Пора «pora» в yadro.py друкує той самий розділ («── Будова й розбудова пори ──») і кладе ТРЕБА в тиск.
@@ -53,16 +55,99 @@ def ym(s):
     return int(a), int(b)
 
 
+_LY, _ZD = {}, {}
+
+
+def lyudy_i_zdorovya():
+    """({ім'я: запис lyudy.json}, {ім'я: запис zdorovya.json → lyudy}) — читається раз за запуск."""
+    if not _LY:
+        _LY.update({p["imya"]: p for p in json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))["lyudy"]})
+        fz = ROOT / "state" / "zdorovya.json"
+        if fz.exists():
+            _ZD.update(json.loads(fz.read_text(encoding="utf-8")).get("lyudy", {}))
+    return _LY, _ZD
+
+
+def k_misiatsia(rik, mis):
+    """Номер пори (як zdorovya.indeks) для календарного місяця: осінь N = 4N, зима N/N+1 = 4N+1, весна = 4N+2, літо = 4N+3."""
+    pora_ = next(p for p, ms in PORY.items() if mis in ms)
+    i = list(PORY).index(pora_)
+    if pora_ == "осінь":
+        return 4 * rik + i
+    if pora_ == "зима":
+        return 4 * (rik if mis == 12 else rik - 1) + i
+    return 4 * (rik - 1) + i
+
+
+def chastka(imya, d, rik, mis):
+    """(частка повного дня, чому) з віку, смерті й здоров'я (budova-dani.json → ruky; budova.md §2.1)."""
+    ly, zd = lyudy_i_zdorovya()
+    rr = d["ruky"]
+    p = ly.get(imya)
+    if not p:
+        return 0.0, "нема в lyudy.json"
+    pom, pmis = p.get("pom"), p.get("pom_mis") or 12
+    if pom and (rik, mis) > (pom, pmis):
+        return 0.0, f"помер ({MIS.get(pmis, '')} {pom})"
+    nar, nmis = p.get("nar"), p.get("mis") or 1
+    if nar is None:
+        ch, chomu = 1.0, ["рік народження невідомий"]
+    else:
+        vik_ = rik - nar - (1 if mis < nmis else 0)
+        ch = next((c for v, c in reversed(rr["chastka_za_vikom"]) if vik_ >= v), 0.0)
+        chomu = [f"{vik_} р."]
+    h = zd.get(imya, {})
+    if h.get("mitsnist") == "кволий":
+        ch *= rr["kvolyi"]
+        chomu.append("кволий змалку")
+    elif h.get("mitsnist") == "дужий":
+        ch *= rr["dughyi"]
+    khr = [l for l, v in h.get("linii", {}).items() if v.get("khronichna")]
+    if khr:
+        ch *= rr["khronichna"]
+        chomu.append("хронічне: " + ", ".join(khr))
+    k = k_misiatsia(rik, mis)
+    hv = [o for o in h.get("oznaky", []) if o.get("k") in (k, k - 1)]
+    mn, shcho = 1.0, ""
+    for o in hv:
+        x = (rr["tyazhko_tsiiei_pory"] if o.get("vazhkist") == "тяжко" else rr["lehko_tsiiei_pory"]) if o["k"] == k \
+            else (rr["tyazhko_mynuloi_pory"] if o.get("vazhkist") == "тяжко" else 1.0)
+        if x < mn:
+            mn, shcho = x, f"{o.get('shcho', 'хворів')} ({o.get('koly', '')})"
+    if mn < 1.0:
+        ch *= mn
+        chomu.append(shcho)
+    if pom and (rik, mis) == (pom, pmis):
+        ch *= rr["misiats_smerti"]
+        chomu.append("місяць смерті")
+    return round(ch, 2), ", ".join(chomu)
+
+
 def ruky(m, d, rik, mis):
-    """[(хто, роль, л-д за місяць)] — дорослі двору, живі в цьому місяці (rozbudova.ruky)."""
+    """[(хто, роль, л-д за місяць, частка, чому)] — люди двору (rozbudova.ruky), живі в цьому місяці;
+    частку дня рушій рахує з віку й здоров'я (chastka)."""
     out = []
     for r in rb(m).get("ruky", []):
         if r.get("do") and (rik, mis) > ym(r["do"]):
             continue
         if r.get("vid") and (rik, mis) < ym(r["vid"]):
             continue
-        out.append((r["hto"], r["rol"], r["chastka"] * d["dni_na_misiats"][str(mis)]))
+        ch, chomu = chastka(r["hto"], d, rik, mis)
+        if ch > 0:
+            out.append((r["hto"], r["rol"], ch * d["dni_na_misiats"][str(mis)], ch, chomu))
     return out
+
+
+def ekv_hayny(m, d):
+    """ВРХ-екв худоби Гайниного двору (dvir_hayny.maino) — доглядають ті самі руки."""
+    z = d["zvychaina_robota"].get("dvir_hayny_ekv", {})
+    s = 0.0
+    for r in m.get("dvir_hayny", {}).get("maino", []):
+        n = Y().chyslo(str(r[1])) or 0
+        k = next((k for k in z if not k.startswith("_") and r[0].startswith(k)), None)
+        if k:
+            s += n * z[k]
+    return s
 
 
 def drova_na_rik():
@@ -81,7 +166,7 @@ def zvychaina(m, d, rik, mis, zn, druha=False):
     dil = m["selo"].get("dilianky", {})
     smuhy = sum(s.get("chastka", 1.0) for s in dil.get("smuhy", []))
     kopytsi = sum(l.get("kopytsi", 0) for l in dil.get("luky", []))
-    ekv = Y().vrkh_ekv(m, rik, mis)[0]
+    ekv = Y().vrkh_ekv(m, rik, mis)[0] + ekv_hayny(m, d)
     out = {"поле": smuhy * z["pole_na_smuhu"][str(mis)],
            "сіно": kopytsi * z["sino_ld_na_kopytsiu"] * z["sino_rozklad"].get(str(mis), 0),
            "худоба": ekv * (z["hudoba_stiilo_na_ekv"] if mis in z["stiilovi_misiatsi"] else z["hudoba_pasovyshche_na_ekv"])}
@@ -107,7 +192,7 @@ def vilni(m, d, pora_, misy, roky, pohoda, zn, znak=None, druha=False):
     out, ryad = {}, []
     for mi in misy:
         rr = ruky(m, d, roky[mi], mi)
-        cap = {"чоловік": sum(x for _, r_, x in rr if r_ == "чоловік"), "жінка": sum(x for _, r_, x in rr if r_ == "жінка")}
+        cap = {"чоловік": sum(x[2] for x in rr if x[1] == "чоловік"), "жінка": sum(x[2] for x in rr if x[1] == "жінка")}
         zv = zvychaina(m, d, roky[mi], mi, zn, druha)
         zal = dict(cap)
 
@@ -127,16 +212,35 @@ def vilni(m, d, pora_, misy, roky, pohoda, zn, znak=None, druha=False):
         vil = {r_: (v * k if v > 0 else v) for r_, v in zal.items()}
         out[mi] = vil
         syla, w, vs = sum(cap.values()), sum(zv.values()), sum(vil.values())
-        ryad.append(f"  {MIS[mi]}: руки ≈{syla:.0f} л-д ({', '.join(h.split()[0] for h, _, _ in rr) or 'нікого'}) − звичайна ≈{w:.0f} "
+        ryad.append(f"  {MIS[mi]}: руки ≈{syla:.0f} л-д ({', '.join(f"{x[0]} {kom(x[3])}" for x in rr) or 'нікого'}) − звичайна ≈{w:.0f} "
                     f"(поле {zv['поле']:.0f} · сіно {zv['сіно']:.0f} · худоба {zv['худоба']:.0f}"
                     + (f" · дрова {zv['дрова']:.0f}" if "дрова" in zv else "") + f" · хата {zv['хата']:.0f})"
                     + (f" → вільно ≈{vs:.0f} (чоловічих {max(vil['чоловік'], 0):.0f}, жіночих {max(vil['жінка'], 0):.0f})" if vs >= 0 else f" → БРАКУЄ ≈{-vs:.0f}"))
     if k != 1.0:
         ryad.append(f"  погода «{pohoda}»: вільні дні надворі ×{kom(k)}")
-    vzhe = rb(m).get("pory", {}).get(znak, {}).get("ld", 0) if znak else 0
-    if vzhe:
-        ryad.append(f"  уже вкладено в будову цієї пори: {kom(float(vzhe))} л-д")
+    vzhe = rb(m).get("pory", {}).get(znak, {}) if znak else {}
+    if vzhe.get("ld"):
+        ryad.append(f"  уже вкладено в будову цієї пори: {kom(float(vzhe['ld']))} л-д")
     return out, ryad, vzhe
+
+
+def zniaty_vkladene(pul, misy, vzhe):
+    """Відняти з пулу рук те, що вже записано в будову цієї пори (за ролями; старі записи — без ролі)."""
+    po_roliakh = vzhe.get("rol", {})
+    for r_, x in po_roliakh.items():
+        vziaty_ruky(pul, misy, r_, x)
+    rest = vzhe.get("ld", 0) - sum(po_roliakh.values())
+    if rest > 0.01:
+        vziaty_ruky(pul, misy, None, rest)
+
+
+def kg_miry():
+    """Кг зерна в мірі — з однієї таблиці переведення (tools/poznachky.py → SUCH)."""
+    try:
+        import poznachky
+        return poznachky.SUCH["міра"][0]
+    except Exception:
+        return 45
 
 
 def vik(b, rik, pole="rik"):
@@ -144,18 +248,32 @@ def vik(b, rik, pole="rik"):
     return rik - x if isinstance(x, int) else None
 
 
-def material_stan(m, d, potreba, misy=(), zapas=None):
-    """[(ключ, треба, є, бракує, варіанти)] — «a|b»: той, якого вистачає; інакше той, що вже почато;
-    інакше той, що можна заготувати цієї пори; інакше перший. zapas — залишок після попередніх проєктів."""
+def material_stan(m, d, potreba, misy=(), zapas=None, pid=None, pryzn=None):
+    """[(ключ, треба, є для цієї роботи, бракує, варіанти)].
+    Матеріал, відкладений на іншу роботу (rozbudova.materialy_pryznacheno), сюди не йде.
+    «a|b»: той, якого вистачає; інакше той, що можна заготувати цієї пори; інакше той, що вже почато; інакше перший.
+    zapas — залишок після попередніх проєктів."""
     ye = rb(m).get("materialy", {}) if zapas is None else zapas
+    pz = rb(m).get("materialy_pryznacheno", {}) if pryzn is None else pryzn
+
+    def dost(v):
+        return max(ye.get(v, 0) - sum(n for k, n in pz.get(v, {}).items() if k != pid), 0)
+
     out = []
     for kl, n in (potreba or {}).items():
         vary = kl.split("|")
-        vyb = (next((v for v in vary if ye.get(v, 0) >= n), None)
-               or (max(vary, key=lambda v: ye.get(v, 0)) if any(ye.get(v, 0) for v in vary) else None)
-               or next((v for v in vary if set(d["materialy"][v]["misiatsi"]) & set(misy)), vary[0]))
-        out.append((vyb, n, ye.get(vyb, 0), max(n - ye.get(vyb, 0), 0), vary))
+        vyb = (next((v for v in vary if dost(v) >= n), None)
+               or next((v for v in vary if set(d["materialy"][v]["misiatsi"]) & set(misy)), None)
+               or (max(vary, key=dost) if any(dost(v) for v in vary) else None)
+               or vary[0])
+        out.append((vyb, n, dost(vyb), max(n - dost(vyb), 0), vary))
     return out
+
+
+def vidkladeno_inshym(m, kl, pid, pryzn=None):
+    """[(id роботи, скільки)] — матеріал kl, відкладений на інші роботи."""
+    pz = rb(m).get("materialy_pryznacheno", {}) if pryzn is None else pryzn
+    return [(k, n) for k, n in pz.get(kl, {}).items() if k != pid and n]
 
 
 def vikno(p_mis, misy):
@@ -176,7 +294,7 @@ def tsil_tekst():
     return t[i:i + 1500].lower() if i >= 0 else ""
 
 
-TRYHERY = ("znos", "znos_nyzhche", "vik_stovpiv", "vik_dakhu", "nedokryto", "tysk", "psuvannia", "tsil", "vik_budivli")
+TRYHERY = ("znos", "znos_nyzhche", "vik_stovpiv", "vik_dakhu", "nedokryto", "tysk", "psuvannia", "tsil", "vik_budivli", "holodna", "nema")
 
 
 def tryher(p, m, d, y, zn, rik, pora_, tysk, kom_):
@@ -210,6 +328,15 @@ def tryher(p, m, d, y, zn, rik, pora_, tysk, kom_):
                 return "ріпа з січня гниє −10 % на місяць (yadro-dani.json)"
         if kl == "tsil" and v in tsil_tekst():
             return f"велика ціль оповідача — {v}"
+        if kl == "holodna" and bud.get(v, {}).get("holodna_z"):
+            b = bud[v]
+            kin = (rik, PORY[pora_][-1])
+            pm = ym(b["pidmazano"]) if b.get("pidmazano") else None
+            if kin > ym(b["holodna_z"]) and (pm is None or (kin[0] - pm[0]) * 12 + kin[1] - pm[1] >= 12):
+                a, mi = ym(b["holodna_z"])
+                return f"{b['nazva']}: нетоплена з {MIS[mi]} {a}"
+        if kl == "nema" and v not in bud:
+            return p.get("prychyna") or f"{p['nazva']} — нема"
         if kl == "vik_budivli":
             b, n = v
             a = vik(bud.get(b, {}), rik)
@@ -233,46 +360,61 @@ def rol_proektu(p):
     return None
 
 
-def vziaty_ruky(pul, zaraz, rol, x):
-    """Скільки л-д вдалося взяти з пулу (по місяцях вікна, лише потрібної ролі); пул зменшується."""
+def vziaty_ruky(pul, zaraz, rol, x, kudy=None):
+    """Скільки л-д вдалося взяти з пулу (по місяцях вікна, лише потрібної ролі); пул зменшується.
+    kudy — {роль: взято}, якщо треба знати, чиї руки пішли."""
     vziato = 0.0
     for mi in zaraz:
         for r_ in ([rol] if rol else ["чоловік", "жінка"]):
             t = min(max(pul[mi][r_], 0), x - vziato)
             pul[mi][r_] -= t
             vziato += t
+            if kudy is not None and t:
+                kudy[r_] = round(kudy.get(r_, 0) + t, 2)
     return vziato
 
 
-def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=False):
+def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=False, zbir=None, tykho=False):
     """Друкує розділ будови; вертає рядки, що йдуть у тиск пори.
-    ТРЕБА рахується наростом: кожна наступна робота бере руки й матеріал, що лишились після попередніх."""
+    ТРЕБА рахується наростом: кожна наступна робота бере руки й матеріал, що лишились після попередніх;
+    руки й матеріал забирає лише та, що вміщається в руки цієї пори (велика, що не вміщається, не відбирає їх у дрібних).
+    zbir — список, куди скласти роботи для сторінки двору (dvir_plan.py); tykho — нічого не друкувати."""
     d = dani()
+    pr_ = (lambda *x: None) if tykho else print
     if "rozbudova" not in m:
-        print("\n── Будова й розбудова пори ──\n(нема state/mayno.json → rozbudova — рушій будови вимкнено)")
+        pr_("\n── Будова й розбудова пори ──\n(нема state/mayno.json → rozbudova — рушій будови вимкнено)")
         return []
     rik = roky[misy[-1]]
     vil, ryad, vzhe = vilni(m, d, pora_, misy, roky, pohoda, zn, znak, druha)
     pul = {mi: dict(v) for mi, v in vil.items()}
-    vziaty_ruky(pul, misy, None, vzhe)
-    print("\n── Будова й розбудова пори (budova.md §7; рішення — за персонажем) ──")
-    print("Руки двору за місяцями [МОДЕЛЬ]:")
-    print("\n".join(ryad))
+    zniaty_vkladene(pul, misy, vzhe)
+    pr_("\n── Будова й розбудова пори (budova.md §7; рішення — за персонажем) ──")
+    pr_("Руки двору за місяцями [МОДЕЛЬ]:")
+    pr_("\n".join(ryad))
     vsogo = sum(max(v, 0) for mv in pul.values() for v in mv.values())
-    print(f"  Разом вільних рук пори ≈{vsogo:.0f} л-д.")
+    pr_(f"  Разом вільних рук пори ≈{vsogo:.0f} л-д.")
     tysk, bud = [], rb(m).get("budivli", {})
+    brak_mis = [(mi, -sum(v.values())) for mi, v in vil.items() if sum(v.values()) < -0.5]
+    if brak_mis:
+        tysk.append("будова: рук бракує навіть на звичайну роботу — " + ", ".join(f"{MIS[mi]} ≈{x:.0f} л-д" for mi, x in brak_mis)
+                    + ": толока родини (Дагамундів двір), наймит за зерно чи щось відкласти — вирішує персонаж")
     vr = []
     for bid, b in bud.items():
+        if b.get("dvir") == "hromada":
+            continue
         a, a_st = vik(b, rik), (rik - b["stovpy_rik"]) if isinstance(b.get("stovpy_rik"), int) else vik(b, rik)
         s = f"{b['nazva']} {a} р." if a is not None else f"{b['nazva']} (рік [?])"
         if isinstance(b.get("dakh_rik"), int):
             s += f", дах ({b.get('dakh', '?')}) {rik - b['dakh_rik']} р."
+        if b.get("holodna_z"):
+            s += f", нетоплена з {b['holodna_z']}"
         vr.append(s)
         if b.get("stovpy") and a_st is not None and d["vik"]["stovpy_oznaka"] <= a_st < d["vik"]["stovpy_mezha"]:
             tysk.append(f"будова: {b['nazva']} — стовпам {a_st} р.: ОЗНАКИ (двері заїдають, стіна відходить, кроква просіла) — до межі {d['vik']['stovpy_mezha'] - a_st} р.")
-    print("Будівлі: " + "; ".join(vr))
+    pr_("Будівлі: " + "; ".join(vr))
     treba, mozhna, nap, suma = [], [], [], [0, 0]
     zapas = dict(rb(m).get("materialy", {}))
+    pryzn = json.loads(json.dumps(rb(m).get("materialy_pryznacheno", {})))
     dr = kom_.get("drova", [None])[0]
     dr = dr if dr is not None else 0.0
     tysk_slova = list(tysk_vkh)
@@ -286,17 +428,20 @@ def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=F
         remont = p["typ"] == "remont"
         zaraz, vk = vikno(p["misiatsi"], misy)
         a, b = p["ld"]
-        mat = material_stan(m, d, p.get("material"), misy, zapas)
+        mat = material_stan(m, d, p.get("material"), misy, zapas, p["id"], pryzn)
         ms, mat_pizno, z_ld = [], False, 0.0
         for kl, n, ye, brak, vary in mat:
             nz = d["materialy"][kl]["nazva"]
             alt = " (або " + " / ".join(d["materialy"][v]["nazva"] for v in vary if v != kl) + ")" if len(vary) > 1 else ""
             korm = "; солома — ще й корм і паливо кінця зими (budova.md §4)" if kl == "солома_м2" else ""
+            insh = vidkladeno_inshym(m, kl, p["id"], pryzn)
+            vidk = ("; " + ", ".join(f"{kom(float(x))} відкладено на «{next((q['nazva'] for q in d['proekty'] if q['id'] == k), k)}»" for k, x in insh)
+                    + " — взяти звідти може лише рішення персонажа") if insh and brak else ""
             if brak:
                 zah = d["materialy"][kl]
                 ld_z = brak / zah["na_ld"]
                 z_zaraz = [mi for mi in misy if mi in zah["misiatsi"]]
-                ms.append(f"бракує {nz} {kom(float(brak))}{alt} — заготувати ≈{ld_z:.0f} л-д ({', '.join(MIS[x] for x in zah['misiatsi'])}; {zah['de']}){korm}")
+                ms.append(f"бракує {nz} {kom(float(brak))}{alt} — заготувати ≈{ld_z:.0f} л-д ({', '.join(MIS[x] for x in zah['misiatsi'])}; {zah['de']}){korm}{vidk}")
                 if z_zaraz and remont:
                     nap.append(f"будова: НАПЕРЕД — {nz} на «{p['nazva']}»: ≈{ld_z:.0f} л-д зараз ({', '.join(MIS[x] for x in z_zaraz)}; заготовляють лише {', '.join(MIS[x] for x in zah['misiatsi'])})")
                     z_ld += ld_z
@@ -304,37 +449,42 @@ def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=F
                     mat_pizno = True
             else:
                 ms.append(f"{nz} є ({kom(float(ye))}){korm}")
-            if remont and zaraz:
-                zapas[kl] = max(zapas.get(kl, 0) - n, 0)
         if p.get("drova_m3"):
             if dr < p["drova_m3"]:
                 ms.append(f"дров {kom(float(p['drova_m3']))} м³ — у коморі ≈{kom(float(max(dr, 0)))}: бракує")
             else:
                 ms.append(f"дров {kom(float(p['drova_m3']))} м³ є")
         tol = p.get("toloka")
+        kh_kg = 0.0
         if tol:
             l0, l1 = tol["liudei"]
             kh = (l0 + l1) / 2 * tol["dniv"] * d["toloka"]["kharch_miry_na_ld"]
-            ts = f"; толока {l0}–{l1} людей × {tol['dniv']} дні (харч ≈{kom(kh)} міри; кого кликати — рішення, скільки прийде — budova.py toloka)"
+            kh_kg = kh * kg_miry()
+            ts = f"; толока {l0}–{l1} людей × {tol['dniv']} дні (харч ≈{kom(kh)} міри ≈ {kh_kg:.0f} кг зерна; кого кликати — рішення, скільки прийде — budova.py toloka)"
         else:
             ts = ""
         rol = rol_proektu(p)
         rs = {"чоловік": "чоловічих", "жінка": "жіночих"}.get(rol, "будь-чиїх")
+        vmishch = False
         if zaraz and mat_pizno:
             vm = "чекає матеріалу (цієї пори його не заготуєш)"
         elif zaraz:
             probnyi = {mi: dict(v) for mi, v in pul.items()}
             vz = vziaty_ruky(probnyi, zaraz, rol, a + z_ld)
             if vz >= a + z_ld - 0.01:
+                vmishch = True
                 vm = ("вміщається у вільні руки" if remont else "вміщається в те, що лишиться після ТРЕБА") + (f" (з заготівлею ≈{a + z_ld:.0f})" if z_ld else "")
-                if remont:
-                    pul = probnyi
             else:
-                vm = (f"не вміщається: {rs} рук лишилось ≈{vz:.0f} з ≈{a + z_ld:.0f}" + ("; лише з толокою" if tol else ""))
-                if remont:
-                    pul = probnyi
+                vm = (f"не вміщається: {rs} рук лишилось ≈{kom(round(vz, 1))} з ≈{kom(round(a + z_ld, 1))}" + ("; лише з толокою" if tol else ""))
+            if remont and vmishch:  # руки бере лише робота, що вміщається; та, що не вміщається, не відбирає їх у дрібніших
+                pul = probnyi
         else:
             vm = "не зараз"
+        if remont and vmishch:  # матеріал іде лише на роботу, що справді вміщається
+            for kl, n, ye, _, _ in mat:  # зі складу йде лише те, що було доступне цій роботі; решту заготовлять наново
+                zapas[kl] = max(zapas.get(kl, 0) - min(n, ye), 0)
+                if pryzn.get(kl, {}).get(p["id"]):
+                    pryzn[kl][p["id"]] = max(pryzn[kl][p["id"]] - n, 0)
         pz = next((x for x in rb(m).get("proekty", []) if x.get("id") == p["id"] and not x.get("hotovo")), None)
         s = (f"{p['nazva']} — ≈{a}" + (f"–{b}" if b != a else "") + f" л-д ({p['khto']}); {vk}; {vm}{ts}"
              + (f"; почато: {kom(float(pz['ld']))} л-д" if pz else "")
@@ -342,6 +492,11 @@ def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=F
              + f"\n      чому: {chomu}. Дасть: {p['dae']}." + (f" Не робити: {p['yakshcho_ni']}." if p.get("yakshcho_ni") and p["yakshcho_ni"] != "—" else ""))
         if p.get("abo"):
             s += f"\n      це одне з: {p['abo']} — що саме, вирішує персонаж"
+        if zbir is not None:
+            zbir.append({"id": p["id"], "nazva": p["nazva"], "status": "треба" if remont else "можна", "ld": [a, b],
+                         "toloka": tol, "kharch_kg": round(kh_kg), "koly": vk, "vm": vm, "chomu": chomu, "dae": p["dae"],
+                         "yakshcho_ni": p.get("yakshcho_ni", "—"), "material": ms, "hromada": bool(p.get("hromada")),
+                         "abo": p.get("abo"), "pochato": pz["ld"] if pz else 0, "mapa": p.get("mapa", {})})
         if remont:
             treba.append(s)
             if zaraz and not mat_pizno:
@@ -354,19 +509,24 @@ def plan(m, y, pora_, misy, roky, pohoda, zn, tysk_vkh, kom_, znak=None, druha=F
             if p.get("hromada"):
                 s += "\n      спільне: потрібна згода громади на зборах"
             mozhna.append(s)
-    print("ТРЕБА (знос, вік, недокрите; кожне наступне — з того, що лишилось після попередніх):")
-    print("\n".join(f"  - {s}" for s in treba) if treba else "  нема")
+    pr_("ТРЕБА (знос, вік, недокрите; кожне наступне — з того, що лишилось після тих, що вміщаються):")
+    pr_("\n".join(f"  - {s}" for s in treba) if treba else "  нема")
     if suma[0]:
-        print(f"  Разом ТРЕБА зараз ≈{suma[0]}–{suma[1]} л-д (без заготівлі й толоки) з вільних ≈{vsogo:.0f}.")
-    print("МОЖНА (розвиток, коли є причина в стані):")
-    print("\n".join(f"  - {s}" for s in mozhna) if mozhna else "  нема")
+        pr_(f"  Разом ТРЕБА зараз ≈{suma[0]}–{suma[1]} л-д (без заготівлі й толоки) з вільних ≈{vsogo:.0f}.")
+        if suma[0] > vsogo:
+            tysk.append(f"будова: ТРЕБА ≈{suma[0]}–{suma[1]} л-д, а вільних рук ≈{vsogo:.0f} — усього не зробити: що відкласти, кого кликати (толока, наймит) — вирішує персонаж")
+    pr_("МОЖНА (розвиток, коли є причина в стані):")
+    pr_("\n".join(f"  - {s}" for s in mozhna) if mozhna else "  нема")
     tysk += nap
     pr = [x for x in rb(m).get("proekty", []) if not x.get("hotovo")]
     if pr:
-        print("Незакінчене: " + "; ".join(f"{x['id']} {kom(float(x['ld']))} л-д" for x in pr))
+        pr_("Незакінчене: " + "; ".join(f"{x['id']} {kom(float(x['ld']))} л-д" for x in pr))
     bor = [x for x in rb(m).get("toloka_borhy", []) if not x.get("viddano")]
     if bor:
-        print("Борги толоки (віддати днем на їхній толоці): " + "; ".join(f"{x['komu']} {x['dniv']} д." for x in bor))
+        pr_("Борги толоки (віддати днем на їхній толоці): " + "; ".join(f"{x['komu']} {x['dniv']} д." for x in bor))
+    if treba and not tykho:
+        pr_("Після рішення в розділі: `yadro.py budova zrobyty <id> …` (зроблене) або `yadro.py budova ne <пора> --rik N --chomu \"…\"`"
+            " (вирішили не будувати), а тоді вже `pora … --zapysaty`.")
     return tysk
 
 
@@ -381,7 +541,7 @@ def zapysaty_m(m):
 
 def zrobyty(a):
     if not a or "--pora" not in a or "--rik" not in a or "--ld" not in a:
-        sys.exit("budova zrobyty <id> --pora P --rik N --ld X [--toloka L --dniv D]")
+        sys.exit("budova zrobyty <id> --pora P --rik N --ld X [--toloka L --dniv D] [--na <id роботи>] [--pohoda \"…\"] [--ponad \"чому\"]")
     pid, pora_, ld = a[0], arg(a, "--pora"), arg(a, "--ld", float)
     d = dani()
     p = next((x for x in d["proekty"] if x["id"] == pid), None)
@@ -398,18 +558,46 @@ def zrobyty(a):
     if misy_p and not set(misy_p) & set(vikno_p):
         print(f"!!! Увага: «{p['nazva']}» роблять у {', '.join(MIS[x] for x in vikno_p)}, а пишеш «{pora_}» — перевір, чи так у розділі.")
     if p["typ"] != "zahotivlia":
-        brak = [(k_, b_) for k_, _, _, b_, _ in material_stan(m, d, p.get("material")) if b_]
+        brak = [(k_, b_) for k_, _, _, b_, _ in material_stan(m, d, p.get("material"), misy_p, None, pid) if b_]
         if brak:
             sys.exit("!!! Бракує матеріалу: " + "; ".join(f"{d['materialy'][k_]['nazva']} {kom(float(b_))}" for k_, b_ in brak)
-                     + " — спершу заготівля (zah_…). Нічого не записано.")
-    r.setdefault("pory", {}).setdefault(znak, {"ld": 0, "roboty": []})
-    r["pory"][znak]["ld"] = round(r["pory"][znak]["ld"] + ld, 2)
-    r["pory"][znak]["roboty"].append(f"{pid} {kom(ld)} л-д")
+                     + " — спершу заготівля (zah_…); відкладене на іншу роботу (materialy_pryznacheno) сюди не йде. Нічого не записано.")
+    # руки: більше, ніж є вільних рук потрібної ролі в місяці роботи цієї пори, записати не можна (budova.md §7 п. 1)
+    zapys = r.setdefault("pory", {}).setdefault(znak, {"ld": 0, "roboty": []})
+    kudy, ponad = {}, arg(a, "--ponad")
+    if misy_p:
+        roky = Y().roky_misiaciv(pora_, a, misy_p)
+        zn = {g[0]: Y().chyslo(g[1]) for g in m["znos"]["hrupy"]}
+        vil, _, _ = vilni(m, d, pora_, misy_p, roky, arg(a, "--pohoda", str, ""), zn)
+        pul = {mi: dict(v) for mi, v in vil.items()}
+        zniaty_vkladene(pul, misy_p, zapys)
+        vikno_r = [mi for mi in misy_p if mi in vikno_p] or misy_p
+        rol = rol_proektu(p)
+        vz = vziaty_ruky(pul, vikno_r, rol, ld, kudy)
+        if vz < ld - 0.01:
+            rs = {"чоловік": "чоловічих", "жінка": "жіночих"}.get(rol, "вільних")
+            msg = (f"«{p['nazva']}»: {kom(ld)} л-д, а {rs} рук у {', '.join(MIS[x] for x in vikno_r)} лишилось ≈{vz:.1f} "
+                   f"(після звичайної роботи й уже записаної будови цієї пори)")
+            if not ponad:
+                sys.exit("!!! " + msg + ". Нічого не записано. Якщо в розділі справді більше (толока — через --toloka; наймит, ночі) — "
+                         "--ponad \"чому\".")
+            print("!!! " + msg + f"; записую понад руки: {ponad}")
+    zapys["ld"] = round(zapys["ld"] + ld, 2)
+    for r_, x in kudy.items():
+        zapys.setdefault("rol", {})[r_] = round(zapys.get("rol", {}).get(r_, 0) + x, 2)
+    zapys["roboty"].append(f"{pid} {kom(ld)} л-д" + (f" (понад руки: {ponad})" if ponad else ""))
     if p["typ"] == "zahotivlia":
         mt = d["materialy"][p["material"]]
         x = ld * mt["na_ld"]
         r.setdefault("materialy", {})[p["material"]] = round(r.get("materialy", {}).get(p["material"], 0) + x, 2)
         print(f"Заготовлено {mt['nazva']} +{kom(x)} → {kom(float(r['materialy'][p['material']]))}")
+        na = arg(a, "--na")
+        if na:
+            if not any(q["id"] == na for q in d["proekty"]):
+                sys.exit("--na: нема роботи " + na)
+            pz = r.setdefault("materialy_pryznacheno", {}).setdefault(p["material"], {})
+            pz[na] = round(pz.get(na, 0) + x, 2)
+            print(f"  відкладено на «{next(q['nazva'] for q in d['proekty'] if q['id'] == na)}»")
         if p["material"] == "солома_м2":
             print(f"  Солома на дах береться з соломи свого врожаю (≈20–25 кг на м²): ≈{x * 0.0225:.2f} т — стільки менше на корм і паливо кінця зими; у розділі сказати [МОДЕЛЬ, budova.md §4]")
         zapysaty_m(m)
@@ -445,7 +633,7 @@ def zrobyty(a):
         print(f"«{p['nazva']}»: {kom(pr['ld'])} з ≈{p['ld'][0]}–{p['ld'][1]} л-д — не закінчено, переходить у наступну пору")
         zapysaty_m(m)
         return
-    mat = material_stan(m, d, p.get("material"))
+    mat = material_stan(m, d, p.get("material"), misy_p, None, pid)
     brak = [(kl, b) for kl, _, _, b, _ in mat if b]
     if brak:
         print("!!! Праці досить, але бракує матеріалу: " + "; ".join(f"{d['materialy'][k]['nazva']} {kom(float(b))}" for k, b in brak) + " — проєкт стоїть")
@@ -453,6 +641,13 @@ def zrobyty(a):
         return
     for kl, n, _, _, _ in mat:
         r["materialy"][kl] = round(r["materialy"][kl] - n, 2)
+        pz = r.get("materialy_pryznacheno", {}).get(kl, {})
+        if pid in pz:
+            pz[pid] = round(max(pz[pid] - n, 0), 2)
+            if not pz[pid]:
+                del pz[pid]
+        if kl in r.get("materialy_pryznacheno", {}) and not r["materialy_pryznacheno"][kl]:
+            del r["materialy_pryznacheno"][kl]
     if p.get("drova_m3"):
         for row in m["selo"]["komora"]:
             if row[0] == "дрова":
@@ -471,6 +666,9 @@ def zrobyty(a):
         zn[g][1] = kom(float(max(cur, min(b, ef.get("znos_max", 10)))))
     if ef.get("budivlia") and p.get("budivlia"):
         for k_, v in ef["budivlia"].items():
+            if v == "rik_mis":  # рік-місяць кінця пори, коли зроблено (холодна хата — раз на 12 місяців)
+                mk = misy_p[-1] if misy_p else 12
+                v = f"{Y().roky_misiaciv(pora_, a, [mk])[mk]}-{mk}"
             r["budivli"][p["budivlia"]][k_] = rik if v == "rik" else v
         if ef["budivlia"].get("dakh") and mat:
             r["budivli"][p["budivlia"]]["dakh"] = mat[0][0].split("_")[0]
@@ -482,14 +680,25 @@ def zrobyty(a):
     zapysaty_m(m)
 
 
+def dovira(hrom, slovo):
+    h = next((x for x in hrom if slovo in x["hto"]), None)
+    return max([int(x) for x in re.findall(r"\d", str(h.get("dovira", "1")))] or [1]) if h else 1
+
+
+def dorosli(riadok):
+    mm = re.search(r"(\d+)\s*доросл", str(riadok.get("ruky", "")))
+    return int(mm.group(1)) if mm else 1
+
+
 def toloka(a):
-    """КИДОК: хто прийшов на толоку (budova.md §5). Пише в rozbudova.toloka_ostannia і journal/kydky.md."""
+    """КИДОК: хто прийшов на толоку (budova.md §5). Кидок іде по живих дворах села (selo.dvory.riadky), довіра —
+    зі stosunky.json → hromada. Пише в rozbudova.toloka_ostannia і journal/kydky.md."""
     sys.path.insert(0, str(ROOT / "tools"))
     import kydky_log
     if not a or "--pora" not in a or "--rik" not in a:
-        sys.exit("budova.py toloka <id проєкту> --pora P --rik N --klyche \"Дагамунд,Гундіс,…\" [--mis 7]")
+        sys.exit("budova.py toloka <id проєкту> --pora P --rik N --klyche \"Дагамунд,Мерил,…\" | --klyche громада [--mis 7]")
     if "--klyche" not in a:
-        sys.exit("Кого кликати — рішення персонажа (budova.md §5): --klyche \"слова з імен через кому\" (stosunky.json → hromada)")
+        sys.exit("Кого кликати — рішення персонажа (budova.md §5): --klyche \"слова з назв дворів через кому\" (mayno.json → selo.dvory.riadky) або «громада» — усіх")
     klyche = [w.strip() for w in arg(a, "--klyche").split(",") if w.strip()]
     d = dani()
     p = next((x for x in d["proekty"] if x["id"] == a[0]), None)
@@ -499,37 +708,74 @@ def toloka(a):
     znak = Y().znak_pory(arg(a, "--pora"), a)
     t = d["toloka"]
     hrom = json.loads(FST.read_text(encoding="utf-8")).get("hromada", [])
+    riadky = [x for x in m["selo"]["dvory"]["riadky"] if x["n"] not in t["svoi_dvory"]]
+    vsi = any(w.lower() == "громада" for w in klyche)
+    kandydaty = [x for x in riadky if vsi or any(w.lower()[:max(4, len(w) - 1)] in x["dvir"].lower() for w in klyche)]  # «Мерила» → «Мерили»
+    if not kandydaty:
+        sys.exit("!!! Жодне слово з --klyche не знайдено в назвах дворів села (selo.dvory.riadky → «dvir»)")
     vynni = {x["komu"] for x in rb(m).get("toloka_borhy", []) if not x.get("viddano")}
+    misy_p = PORY.get(arg(a, "--pora"), [0])
+    mis0 = arg(a, "--mis", int, next((x for x in misy_p if x in p.get("misiatsi", [])), misy_p[0]))  # місяць роботи в цій порі
     seed = int(time.time())
     r = random.Random(seed)
     log = kydky_log.start()
-    print(f"Толока на «{p['nazva']}» ({znak}); кличе: {', '.join(klyche)}; seed {seed}")
+    print(f"Толока на «{p['nazva']}» ({znak}); кличе: {'усю громаду' if vsi else ', '.join(klyche)}; seed {seed}")
     prysh, vs = [], 0
-    for h in hrom:
-        hto = h["hto"]
-        if not any(w in hto for w in klyche):
+    for x in kandydaty:
+        hto = x["dvir"]
+        dor = dorosli(x)
+        if dor <= 0:
+            print(f"- {hto}: дорослих нема — нікому йти")
             continue
-        dv = max([int(x) for x in re.findall(r"\d", str(h.get("dovira", "1")))] or [1])
         rid = any(w in hto for w in t["rid_slova"])
+        dv = dovira(hrom, t["dovira_dvoriv"].get(str(x["n"]), t["dovira_inshym"]))
         pr = t["imovirnist_rid"] if rid else t["imovirnist_bazova"] + t["imovirnist_na_dovira"] * dv
-        if any(hto.split()[0] in v for v in vynni):
+        if hto in vynni:
             pr += t["plius_yakshcho_my_vynni"]
-        mis0 = arg(a, "--mis", int, PORY.get(arg(a, "--pora"), [0])[0])
         pr *= t["mnozhnyk_zhnyva"].get(str(mis0), 1.0)
         k = r.random()
-        n = t["liudei_vid_rodu"] if rid else t["liudei_vid_dvoru"]
+        n = min(t["liudei_vid_rodu"] if rid else t["liudei_vid_dvoru"], dor)
         ok = k < min(pr, 1.0)
-        print(f"- {hto}: шанс {kom(min(pr, 1.0))}, кидок {k:.3f} → " + (f"прийшли ({n})" if ok else "не прийшли"))
+        print(f"- {hto} (довіра {dv}" + (", рід" if rid else "") + f"): шанс {kom(min(pr, 1.0))}, кидок {k:.3f} → " + (f"прийшли ({n})" if ok else "не прийшли"))
         if ok:
             prysh.append([hto, n])
             vs += n
     tr = p["toloka"]["liudei"]
-    if not any(any(w in h["hto"] for w in klyche) for h in hrom):
-        print("!!! Жодне слово з --klyche не знайдено в stosunky.json → hromada")
     print(f"Разом прийшло {vs} (на «{p['nazva']}» треба {tr[0]}–{tr[1]})" + (" — мало: решту днів робити своїми руками або кликати ще" if vs < tr[0] else ""))
     kydky_log.finish(log)
     m.setdefault("rozbudova", {})["toloka_ostannia"] = {"proekt": p["id"], "koly": znak, "seed": seed, "pryishly": prysh}
     zapysaty_m(m)
+
+
+def ne(a):
+    """Назване рішення не будувати цієї пори (ТРЕБА відкладено) — щоб --zapysaty знав, що будову вирішено."""
+    if not a or a[0] not in PORY or "--rik" not in a or "--chomu" not in a:
+        sys.exit('budova ne <пора> --rik N --chomu "що вирішили й чому (своїми словами з розділу)"')
+    _, m = Y().load()
+    if "rozbudova" not in m:
+        sys.exit("нема state/mayno.json → rozbudova")
+    znak = Y().znak_pory(a[0], a)
+    e = m["rozbudova"].setdefault("pory", {}).setdefault(znak, {"ld": 0, "roboty": []})
+    e["ne"] = arg(a, "--chomu")
+    zapysaty_m(m)
+    print(f"Записано: {znak} — будову відкладено: {e['ne']}")
+
+
+def rishennia_pory(m, znak):
+    """Чи записано рішення будови цієї пори (зроблене або назване «не будуємо»)."""
+    e = rb(m).get("pory", {}).get(znak) or {}
+    return bool(e.get("ld") or e.get("ne"))
+
+
+def budivli_riadky(m, dvir="ansily"):
+    """[[назва, скільки, що відомо]] для сторінки двору — з rozbudova.budivli (єдине місце будівель).
+    dvir: «ansily» — двір Ансіли (без «dvir»), «hayny» — Гайнин, «hromada» — спільне."""
+    out = []
+    for bid, b in rb(m).get("budivli", {}).items():
+        if b.get("dvir", "ansily") != dvir:
+            continue
+        out.append([b.get("riadok", b["nazva"]), str(b.get("kilkist", 1)), b.get("pro", "")])
+    return out
 
 
 def stan(m=None):
@@ -540,7 +786,9 @@ def stan(m=None):
     if not r:
         sys.exit("нема state/mayno.json → rozbudova")
     rik, mis = Y().potochna_data(m) or (0, 0)
-    print("Руки: " + "; ".join(f"{x['hto']} ({x['rol']}, частка {kom(float(x['chastka']))}" + (f", до {x['do']}" if x.get("do") else "") + ")" for x in r.get("ruky", [])))
+    if not rik:
+        sys.exit("нема поточної дати (pidsumky_por порожні) — руки рахувати нема від чого")
+    print(f"Руки ({MIS.get(mis, '')} {rik}): " + "; ".join(f"{x[0]} ({x[1]}, частка {kom(float(x[3]))}: {x[4]})" for x in ruky(m, d, rik, mis)))
     print(f"Будівлі (вік на {rik}):")
     for bid, b in r.get("budivli", {}).items():
         a = vik(b, rik)
@@ -559,8 +807,11 @@ def perevir(m, y):
     if not r:
         return
     assert {"ruky", "budivli"} <= set(r), "rozbudova: треба ruky й budivli"
+    ly, _ = lyudy_i_zdorovya()
     for x in r["ruky"]:
-        assert x["rol"] in ("чоловік", "жінка") and 0 < x["chastka"] <= 1, f"rozbudova.ruky: {x}"
+        assert x["rol"] in ("чоловік", "жінка"), f"rozbudova.ruky: {x}"
+        assert x["hto"] in ly, f"rozbudova.ruky: «{x['hto']}» — нема в lyudy.json (руки рахуються з віку й здоров'я)"
+        assert "chastka" not in x, f"rozbudova.ruky: {x['hto']} — частку рушій рахує сам (budova-dani.json → ruky), не вписувати"
         for k_ in ("do", "vid"):
             assert not x.get(k_) or re.fullmatch(r"\d{3}-\d{1,2}", str(x[k_])), f"rozbudova.ruky.{k_}: «{x[k_]}» — формат «385-11»"
     for bid, b in r["budivli"].items():
@@ -580,6 +831,21 @@ def perevir(m, y):
             assert p["budivlia"] in bids, f"{p['id']}: будівля {p['budivlia']} не в rozbudova.budivli"
     for k in r.get("materialy", {}):
         assert k in d["materialy"], f"rozbudova.materialy: {k}"
+    pids = {p["id"] for p in d["proekty"]}
+    for k, v in r.get("materialy_pryznacheno", {}).items():
+        assert k in d["materialy"], f"rozbudova.materialy_pryznacheno: {k}"
+        for pid, n in v.items():
+            assert pid in pids, f"rozbudova.materialy_pryznacheno.{k}: нема роботи {pid}"
+        assert sum(v.values()) <= r.get("materialy", {}).get(k, 0) + 0.01, f"rozbudova.materialy_pryznacheno.{k}: відкладено більше, ніж є"
+    assert "budivli" not in m.get("selo", {}), "selo.budivli повернулось: будівлі живуть лише в rozbudova.budivli (budova.budivli_riadky)"
+    t = d["toloka"]
+    ns = {x["n"] for x in m["selo"]["dvory"]["riadky"]}
+    for n in [k for k in t["dovira_dvoriv"] if not k.startswith("_")] + [str(x) for x in t["svoi_dvory"]]:
+        assert int(n) in ns, f"budova-dani.json → toloka: двору №{n} нема в selo.dvory.riadky"
+    for p in d["proekty"]:
+        for tr in p.get("tryhery", []):
+            if "nema" in tr:
+                assert p.get("prychyna"), f"{p['id']}: тригер nema без prychyna"
     assert len(d["dni_na_misiats"]) == 12
 
 
@@ -623,11 +889,11 @@ def plan_cli(a):
 
 
 def main(a):
-    if not a or a[0] not in ("plan", "zrobyty", "stan", "toloka"):
+    if not a or a[0] not in ("plan", "zrobyty", "stan", "toloka", "ne"):
         print(__doc__)
         sys.exit(2)
     {"plan": lambda: plan_cli(a[1:]), "zrobyty": lambda: zrobyty(a[1:]), "stan": lambda: stan(),
-     "toloka": lambda: toloka(a[1:])}[a[0]]()
+     "toloka": lambda: toloka(a[1:]), "ne": lambda: ne(a[1:])}[a[0]]()
 
 
 if __name__ == "__main__":

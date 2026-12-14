@@ -16,6 +16,13 @@ e = html.escape
 # ---------------------------------------------------------------- іконки: кольорові малюнки 32×32 у стилі фігури
 # Кожна річ — свій малюнок: заливка кольором матеріалу + темний контур (#1b1b1b), як у фігури.
 # P — замкнена фігура з контуром, L — лінія (колір, товщина), C/E/R — коло, еліпс, прямокутник.
+
+def _budivli(d, dvir="ansily"):
+    """Будівлі двору для сторінки — з rozbudova.budivli (єдине місце; tools/budova.py → budivli_riadky)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import budova
+    return budova.budivli_riadky(d, dvir)
+
 def P(d, f):
     return f'<path d="{d}" fill="{f}"/>'
 
@@ -747,12 +754,14 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
                  + "".join(f'<li><b>{e(r[0])}</b> — {e(r[2])}</li>' for r in s["hudoba"]) + "</ul></details>")
     # двір Гайни за тином — увесь, картками (раніше худоба тут, а решта — таблицею в «Історії»; злито 14.12.2026)
     dh = d.get("dvir_hayny", {})
-    if dh.get("maino"):
+    bud_h = _budivli(d, "hayny")
+    if dh.get("maino") or bud_h:
         o.append('<h4>Гайнин двір, за тином</h4>' + (f'<p class="de">{e(dh["de"])}</p>' if dh.get("de") else "")
-                 + '<div class="sitka">' + "".join(kl(*r) for r in dh["maino"]) + "</div>")
-    # --- двір: будівлі + яма громади + знос
-    if s.get("budivli"):
-        o.append(f'<h3>Двір</h3><p class="de">{e(s.get("de", ""))}</p><div class="sitka">' + "".join(kl(*r) for r in s["budivli"]))
+                 + '<div class="sitka">' + "".join(kl(*r) for r in bud_h + dh.get("maino", [])) + "</div>")
+    # --- двір: будівлі (одне місце — rozbudova.budivli) + яма громади + знос
+    bud = _budivli(d)
+    if bud:
+        o.append(f'<h3>Двір</h3><p class="de">{e(s.get("de", ""))}</p><div class="sitka">' + "".join(kl(*r) for r in bud))
         ya = s.get("yama_hromady")
         if isinstance(ya, list) and ya and not isinstance(ya[0], list):
             o.append(kl(*ya[:3]))

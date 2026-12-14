@@ -256,11 +256,11 @@ def _dvoriv():
 
 
 def karta_mistsevist(geo):
-    pr = Proj(30.6, 31.12, 47.9, 48.235, 480)
+    pr = Proj(30.56, 31.08, 47.9, 48.235, 480)
     rnd = random.Random(386)
     o = pochatok(pr, "Місцевість навколо села")
     M = mista(geo)
-    ryky = gidrografiia(o, pr, geo, rnd, "k1", amp=3.2, tovshch=2.2, zsuv={"Південний Буг": "80%", "Синюха": "40%", "Кодима": "45%"})
+    ryky = gidrografiia(o, pr, geo, rnd, "k1", amp=3.2, tovshch=2.2, zsuv={"Південний Буг": "80%", "Синюха": "40%", "Кодима": "22%"})
     bug = next(Z for n, Z in ryky if n == "Південний Буг")
     sushi = lambda x, y: True
     # заплавні ліси й лозняк — уздовж рік; байраки — смугами до ріки; трава й кургани — на плато
@@ -269,23 +269,34 @@ def karta_mistsevist(geo):
     rozkyd(o, pr, rnd, ryky, sushi, 140, "KHtr", lambda x, y, d: d > 55)
     rozkyd(o, pr, rnd, ryky, sushi, 14, "KHkur", lambda x, y, d: d > 70 and y > 40)
     sx, sy = pr(M["selo"]["lon"], M["selo"]["lat"])
-    # три балки від плато до Бугу на схід від села [МОДЕЛЬ]
-    for i, (a, b) in enumerate(((.33, .52), (.5, .7), (.7, .86))):
-        x0, y0 = sx + 70 + i * 50, sy - 60 + i * 12
-        bx, by = min(bug, key=lambda q: math.dist(q, (x0 + 25, y0 + 70)))
-        P = zhvyvyty([(x0, y0), ((x0 + bx) / 2 + 6, (y0 + by) / 2), (bx, by)], rnd, 3, 8)
-        o.append(f'<path d="{gladko(P)}" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="1.5 1.8" opacity=".85"/>')
-        for t in (.35, .6, .8):
-            q = P[int(len(P) * t)]
-            o.append(f'<use href="#KHder" x="{q[0] + 4:.1f}" y="{q[1]:.1f}"/>')
-        napys(o, x0 + 4, y0 - 5, ("перша", "друга", "третя")[i] + " балка", 8, ital=True, kolir=INK2, anchor="middle")
+    # три балки — угору по Синюсі, на нашому (правому, західному) березі — село в куті між Бугом і Синюхою: «вище по Синюсі, за третьою балкою» (розд. 7),
+    # лука вище третьої балки — ≈11 верст; самі відстані 3, 6 і 9 км від гирла — [МОДЕЛЬ]
+    syn = next((Z for n, Z in ryky if n == "Синюха"), None)
+    if syn:
+        if syn[0][1] < syn[-1][1]:
+            syn = syn[::-1]                      # від гирла вгору
+        for i, kmr in enumerate((3, 6, 9)):
+            s_, j = 0.0, 0
+            while j < len(syn) - 1 and s_ < pr.km(kmr):
+                s_ += math.dist(syn[j], syn[j + 1]); j += 1
+            bx, by = syn[j]
+            x0, y0 = bx - pr.km(3.2), by + pr.km(.6)
+            P = zhvyvyty([(x0, y0), ((x0 + bx) / 2, (y0 + by) / 2 - 4), (bx + 3, by)], rnd, 2, 8)
+            o.append(f'<path d="{gladko(P)}" fill="none" stroke="{INK2}" stroke-width="1" stroke-dasharray="1.5 1.8" opacity=".85"/>')
+            for t in (.3, .6):
+                q = P[int(len(P) * t)]
+                o.append(f'<use href="#KHder" x="{q[0]:.1f}" y="{q[1] + 4:.1f}"/>')
+            napys(o, x0 - 4, y0 - 2, ("перша", "друга", "третя")[i] + " балка", 8, ital=True, kolir=INK2, anchor="end")
     # поля навколо сіл — смужками
     for pid in ("selo", "kinetspil", "synbrid", "kammist", "boleslav"):
         if pid not in M: continue
         x, y = pr(M[pid]["lon"], M[pid]["lat"])
-        for j in range(5 if pid == "selo" else 3):
+        for j in range(4 if pid == "selo" else 3):
             ang = rnd.uniform(-25, 25)
-            fx, fy = x + rnd.uniform(-32, 32), y + rnd.uniform(-34, -12) if pid != "kammist" else y + rnd.uniform(10, 30)
+            if pid == "selo":                     # нивки громади — на плато між Бугом і Синюхою, на зх. і пн. зх. від села
+                fx, fy = x - (24, 46, 66, 34)[j] + rnd.uniform(-3, 3), y + (-26, -38, -24, -52)[j] + rnd.uniform(-3, 3)
+            else:
+                fx, fy = x + rnd.uniform(-32, 32), y + rnd.uniform(-34, -12) if pid != "kammist" else y + rnd.uniform(10, 30)
             if not pr.vseredyni(fx, fy, 12) or min(vidst_do(Z, fx, fy) for _, Z in ryky) < 10: continue
             o.append(f'<g transform="rotate({ang:.0f} {fx:.0f} {fy:.0f})"><rect x="{fx - 11:.0f}" y="{fy - 4:.0f}" width="22" height="8" fill="{POLE}" opacity=".55" stroke="{INK2}" stroke-width=".4"/>'
                      + "".join(f'<path d="M{fx - 10:.0f} {fy - 3 + k * 2:.0f} h20" stroke="{INK2}" stroke-width=".3" opacity=".6"/>' for k in range(4)) + "</g>")
@@ -297,8 +308,11 @@ def karta_mistsevist(geo):
             mid = ((pa[0] + pb[0]) / 2 + kr[0], (pa[1] + pb[1]) / 2 + kr[1])
             shliakh(o, [pa, mid, pb], kolir=INK2, w=.9, dash="2 2.5", rnd=rnd)
     # біля села: поле поховань, гай, яма громади — малі знаки [МОДЕЛЬ: розташування]
-    o.append(f'<g opacity=".95"><use href="#KHmohyl" x="{sx + 18:.1f}" y="{sy - 20:.1f}"/><use href="#KHmohyl" x="{sx + 23:.1f}" y="{sy - 17:.1f}"/><use href="#KHmohyl" x="{sx + 27:.1f}" y="{sy - 21:.1f}"/></g>')
-    napys(o, sx + 32, sy - 24, "поле поховань", 7.8, ital=True, kolir=INK2, anchor="start")
+    # поле поховань — «над Бугом», ≈пів версти від двору Ансіли, на схилі (розд. 248, mistsevist.md); на плані села — вгору по Бугу, на пд. зх.
+    pk = pr.km(.5)
+    gx_, gy_ = sx - pk - 8, sy + pk + 4
+    o.append(f'<g opacity=".95"><use href="#KHmohyl" x="{gx_:.1f}" y="{gy_ - 3:.1f}"/><use href="#KHmohyl" x="{gx_ - 5:.1f}" y="{gy_:.1f}"/><use href="#KHmohyl" x="{gx_ - 9:.1f}" y="{gy_ - 4:.1f}"/></g>')
+    napys(o, gx_ - 14, gy_ + 2, "поле поховань", 7.8, ital=True, kolir=INK2, anchor="end")
     # села
     for pid in ("kinetspil", "kammist", "synbrid", "boleslav"):
         if pid not in M: continue
@@ -313,8 +327,9 @@ def karta_mistsevist(geo):
     # написи-краєвиди
     napys(o, pr.W * .25, pr.H * .78, "С Т Е П", 12, kolir=INK2, ls=".5em", ital=True)
     napys(o, pr.W * .8, pr.H * .28, "плато з курганами", 9, kolir=INK2, ital=True)
-    napys(o, pr.W * .7, pr.H - 34, "до Ольвії ≈200 верст униз по Бугу →", 8.2, kolir=INK2, ital=True, anchor="end")
-    napys(o, 18, pr.H * .36, "← до двору reiks на Дністрі — 5 днів", 8.2, kolir=INK2, ital=True, anchor="start")
+    napys(o, pr.W - 16, pr.H * .47, "до Ольвії ≈200 верст", 8.2, kolir=INK2, ital=True, anchor="end")
+    napys(o, pr.W - 16, pr.H * .47 + 11, "униз по Бугу ↘", 8.2, kolir=INK2, ital=True, anchor="end")
+    napys(o, 18, pr.H * .17, "← до двору reiks на Дністрі — 5 днів", 8.2, kolir=INK2, ital=True, anchor="start")
     ramka(o, pr, "Місцевість", "гирло Синюхи й сусідні села · IV ст.")
     troiandа(o, pr.W - 34, pr.H - 40)
     masshtab(o, pr, 18, pr.H - 18, 10)
@@ -482,7 +497,7 @@ def karta_shliakh(geo):
     napys(o, x, y, "Понт Евксинський", 10.5, kolir=VODA, ital=True, ls=".1em")
     # «світ Гайни»: де бував сам — коло навколо села (≈20 км) і рамки карт 1–2
     sx, sy = pr(M["selo"]["lon"], M["selo"]["lat"])
-    for (lon0, lon1, lat0, lat1), t in (((30.6, 31.12, 47.9, 48.235), "карта 1"), ((28.7, 31.05, 47.38, 48.32), "карта 2")):
+    for (lon0, lon1, lat0, lat1), t in (((30.56, 31.08, 47.9, 48.235), "карта 1"), ((28.7, 31.05, 47.38, 48.32), "карта 2")):
         a, b = pr(lon0, lat1), pr(lon1, lat0)
         o.append(f'<rect x="{a[0]:.1f}" y="{a[1]:.1f}" width="{b[0] - a[0]:.1f}" height="{b[1] - a[1]:.1f}" fill="none" stroke="{INK}" stroke-width=".6" stroke-dasharray="2 2"/>')
         napys(o, a[0] + 2, a[1] - 3, t if t == "карта 2" else "", 7.4, kolir=INK, anchor="start", ital=True)
@@ -525,8 +540,8 @@ def karty_html(geo=None):
     return ("<h3>Карти — для читача</h3>"
             '<p class="de">Три карти від ближньої до дальньої. Мітки «≈» і умовні знаки (ліс, кургани, поля, дороги) — наша модель: '
             "книга каже, що є, але не каже точно де. Точні карти з сучасними назвами й «Де це сьогодні» — нижче, після трьох.</p>"
-            f'<figure class="khk">{karta_mistsevist(geo)}<figcaption><b>1. Місцевість.</b> Село на лівому березі Бугу над гирлом Синюхи, '
-            "довкола — степ, кургани на плато, байраки й заплавний ліс. Сусідні села — від 7 верст (Кінецьпіль) до ≈18 км (Синюхин Брід)."
+            f'<figure class="khk">{karta_mistsevist(geo)}<figcaption><b>1. Місцевість.</b> Село на лівому березі Бугу, в куті між Бугом і Синюхою при самому гирлі, '
+            "довкола — степ, кургани на плато, байраки й заплавний ліс. Русла рік і сучасні села — з OpenStreetMap. Сусідні села — за 6–10 км по прямій: Кінецьпіль і Кам'яний Міст за Бугом, Болеславчик на нашому боці, між Бугом і Синюхою, Синюхин Брід угору по Синюсі."
             f"{hz}Це світ Гайни: у Синюхин Брід він ходив до Оди з п'ятнадцяти (розд. 242), у Кінецьпіль — гнати худобу й по сіль. Чи бував далі сам — книга не каже; вважаємо, що ні [МОДЕЛЬ].</span>"
             "</figcaption></figure>"
             f'<figure class="khk">{karta_reiks(geo)}<figcaption><b>2. Двір reiks.</b> П\'ять днів пішки на захід, через переправу на Кодимі, де люди reiks беруть мито. '

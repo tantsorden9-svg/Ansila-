@@ -69,7 +69,7 @@ def _vil(x, y, s=1.0, kol=None):
 def plan_dvoru(d, proekty):
     """План двору в масштабі 1 м = 6 px. Що стоїть — з книги; розміри — з дослідження (doslidzhennya/rozbudova.md):
     наземна хата черняхівців у середньому ≈38 м², повітки 3–11 м², зернові ями ≈1,3 м у діаметрі. Взаємне
-    розташування — як на плані села (tools/selo_plan.py): Буг і круча на пд. зх., брат на пн. зх., Гайна на сх., Мерила на пд."""
+    розташування — як на плані села (tools/selo_plan.py): Буг і круча на пд. сх., брат на пн. зх., Гайна на сх., Мерила на пд."""
     s = d.get("selo", {})
     bud = _budova().budivli_riadky(d)
     rnd = random.Random(356)
@@ -192,11 +192,14 @@ def plan_dvoru(d, proekty):
     napys(o, kx - kw / 2 - 5, ky + 8, "стара землянка", 6.8, kolir=INK2, ital=True, anchor="end")
 
     # сусіди й напрямки (відстані — як на плані села)
-    napys(o, 14, Y0 + 24, "↖ до Дагамунда ≈75 м (сто кроків)", 7.6, kolir=INK2, ital=True, anchor="start")
-    napys(o, W - 14, Y0 + 150, "Гайнин двір, за тином, ≈55 м →", 7.6, kolir=CHERV, ital=True, bold=True, anchor="end")
-    napys(o, W - 74, H - 14, "↓ Мерилин двір ≈45 м", 7.6, kolir=INK2, ital=True, anchor="middle")
-    napys(o, 14, H - 26, "↙ до кручі ≈70 м · до Бугу ≈130 м", 7.6, kolir=VODA, ital=True, anchor="start")
-    napys(o, 14, Y0 + 36, "↖ до криниці коло Дагамундового двору ≈100 м", 7.6, kolir=INK2, ital=True, anchor="start")
+    # 14.12.2026 (рецензія): напрямки й метри — з плану села (selo_plan.vid_dvoru_ansily), не вписані окремо
+    from selo_plan import vid_dvoru_ansily
+    v = vid_dvoru_ansily()
+    napys(o, 14, Y0 + 24, f"{v['dahamund'][0]} до Дагамунда ≈{v['dahamund'][1]} м (сто кроків)", 7.6, kolir=INK2, ital=True, anchor="start")
+    napys(o, W - 14, Y0 + 150, f"Гайнин двір, за тином, ≈{v['hayna'][1]} м {v['hayna'][0]}", 7.6, kolir=CHERV, ital=True, bold=True, anchor="end")
+    napys(o, W - 74, H - 14, f"{v['meryla'][0]} Мерилин двір ≈{v['meryla'][1]} м", 7.6, kolir=INK2, ital=True, anchor="middle")
+    napys(o, 14, H - 14, f"{v['kruch'][0]} до кручі ≈{v['kruch'][1]} м · до Бугу ≈{v['bug'][1]} м", 7.6, kolir=VODA, ital=True, anchor="start")
+    napys(o, 14, Y0 + 36, f"{v['kryn'][0]} до криниці коло Дагамундового двору ≈{v['kryn'][1]} м", 7.6, kolir=INK2, ital=True, anchor="start")
 
     # проєкти — пунктиром і номером, прив'язані до будівель
     kotvy = {1: (hx - hw / 2 + 4, hy - hh / 2 - 2, None), 2: (sx + 16, sy - 15, (sx, sy, 2.5 * K + 5)),

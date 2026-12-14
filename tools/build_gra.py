@@ -86,7 +86,7 @@ def dvir_start(m):
 def hayna_start(m):
     dh = m.get("dvir_hayny", {})
     mp = {r[0]: chyslo(r[1]) for r in dh.get("maino", [])}
-    return {"korovy": int(mp.get("корова", 0)), "molodniak": int(mp.get("телиця ряба", 0)), "vivci": int(mp.get("вівці", 0)),
+    return {"korovy": int(mp.get("корова", 0)) + int(mp.get("корова ряба", 0)), "molodniak": int(mp.get("телиця ряба", 0)), "vivci": int(mp.get("вівці", 0)),
             "kury": int(mp.get("кури", 0)), "opys": dh.get("de", "")}
 
 

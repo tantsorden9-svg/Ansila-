@@ -466,7 +466,8 @@ def hosp_page():
         o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки"))))
     if d.get("odynytsi"):
         o.append("<h3>Міри</h3>" + zhorn("Розгорнути таблицю: для чого кожна міра й скільки це в кг, літрах, км",
-                                          tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це"))))
+                                          tab(d["odynytsi"], ("Міра", "Для чого", "Як міряли", "Звичною мірою"))
+                                          .replace('<table class="geo">', '<table class="geo" data-bezmir="1">', 1)))
     return "".join(o)
 
 

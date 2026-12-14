@@ -349,6 +349,15 @@ def nema(q):
     return q in ("нема", "0", "−1", "-1") or q.startswith("−") or q.startswith("нема")
 
 
+def nema_vkinets(rows):
+    """Рядки, яких уже нема («нема», 0, −1, ≈0,00), — у кінець сітки, решта в своєму порядку (рецензія 14.12.2026)."""
+    def pusto(r):
+        q = r[1] if len(r) > 1 else ""
+        ch = chyslo(q)
+        return nema(q) or (ch is not None and ch < 0.005)
+    return sorted(rows, key=pusto)
+
+
 def mitka(z):
     z = str(z)
     if "[?]" in z:
@@ -724,13 +733,13 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     # блок «Що при ньому і як носить» прибрано 14.12.2026 (Ден: «дублює картки речей») — «як носить» у картці самої речі
     # --- торба: що в ній
     if a.get("torba"):
-        o.append('<h3>У торбі</h3><div class="sitka">' + "".join(kl(*r) for r in a["torba"]) + "</div>")
+        o.append('<h3>У торбі</h3><div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(a["torba"])) + "</div>")
     # --- особисте, що не потрапило в слоти
     reshta = [r for r in vsi if r[0] not in zaniati]
     if reshta:
-        o.append('<h3>Ще при собі</h3><div class="sitka">' + "".join(kl(*r) for r in reshta) + "</div>")
+        o.append('<h3>Ще при собі</h3><div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(reshta)) + "</div>")
     if a.get("vdoma"):
-        o.append('<h3>Його снасті й речі вдома</h3><div class="sitka">' + "".join(kl(*r) for r in a["vdoma"]) + "</div>")
+        o.append('<h3>Його снасті й речі вдома</h3><div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(a["vdoma"])) + "</div>")
     # --- родове дерево (люди двору — у ньому); у книзі — окрема сторінка #rodovid (14.12.2026); без даних — старий список
     if derevo_okremo and (pathlib.Path(__file__).resolve().parent.parent / "state" / "rodovid.json").exists():
         o.append('<h3>Родове дерево</h3><p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору — '
@@ -764,7 +773,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append("".join(shk))
         def nul(q):  # «≈0,00 копиця» — читачеві просто «нема»
             return "нема" if chyslo(q) is not None and chyslo(q) < 0.005 else q
-        o.append('<div class="sitka">' + "".join(kl(r[0], nul(r[1]), *r[2:], cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in kom + sil) + "</div>")
+        o.append('<div class="sitka">' + "".join(kl(r[0], nul(r[1]), *r[2:], cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in nema_vkinets(kom + sil)) + "</div>")
     # --- худоба за статтю
     hs = hudoba_za_stattiu(d, yadro)
     if hs:
@@ -780,7 +789,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     bud_h = _budivli(d, "hayny")
     if dh.get("maino") or bud_h:
         o.append('<h4>Гайнин двір, за тином</h4>' + (f'<p class="de">{e(dh["de"])}</p>' if dh.get("de") else "")
-                 + '<div class="sitka">' + "".join(kl(*r) for r in bud_h + dh.get("maino", [])) + "</div>")
+                 + '<div class="sitka">' + "".join(kl(*r) for r in bud_h + nema_vkinets(dh.get("maino", []))) + "</div>")
     # --- двір: будівлі (одне місце — rozbudova.budivli) + яма громади + знос
     bud = _budivli(d)
     if bud:
@@ -830,15 +839,14 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
                      + "".join('<svg class="mi"><use href="#i-dynarii"/></svg>' for _ in range(min(k, 20))) + "</span></button>")
         inshi = [r for r in tut if r is not sribla]
         if inshi:
-            o.append('<div class="sitka">' + "".join(kl(*r) for r in inshi) + "</div>")
+            o.append('<div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(inshi)) + "</div>")
     reshta = [r for r in rechi if r[0] not in vzhe]
     if reshta:
-        o.append('<h3>Інше</h3><div class="sitka">' + "".join(kl(*r) for r in reshta) + "</div>")
+        o.append('<h3>Інше</h3><div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(reshta)) + "</div>")
     if dubli:
         o.append(f'<p class="legend">Не показано окремо, бо вже є в коморі: {e(", ".join(dubli))}.</p>')
-    o.append('<p class="legend">Міри: у книзі — як тоді міряли, тут поруч — у звичних. '
-             'Міра зерна ≈45 кг · міра солі ≈70 кг · копиця сіна ≈350 кг · головка сиру ≈2,5 кг · '
-             'відро ≈7 л · верста ≈1,07 км · крок ≈0,75 м. Це оцінки [МОДЕЛЬ], бо посудини й копиці тоді не мали однієї мірки.</p>')
+    o.append('<p class="legend">Міри: у книзі — як тоді міряли, тут поруч — у звичних. Уся таблиця — у «Міри» нижче. '
+             'Це оцінки [МОДЕЛЬ], бо посудини й копиці тоді не мали однієї мірки.</p>')
     o.append('<p class="legend"><i class="mk">≈</i> оцінка [МОДЕЛЬ] · <i class="mk">?</i> невідомо · сіре — уже нема · '
              'торкни будь-що — звідки воно й що з ним. Числа міняються після кожного розділу.</p>')
     sprite = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'

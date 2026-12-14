@@ -407,7 +407,7 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
                         and (x.get("nar") in roky or any(re.search(rf"нар\.[^;]*{r}", x.get("hto", "")) for r in roky))]
                 if not dity:
                     Z.dodaj("Народження", f"«{l.strip(' -*')[:100]}» — дитини ({bat['imya']}, {roky}) нема в lyudy.json",
-                            "lyudy.json (+ zdorovya.json; ім'я — навесні, до того «<батьків> син (рік)»)")
+                            "lyudy.json (+ zdorovya.json; з осені 386 рушій сам заводить «Немовля (…)» — тоді `zdorovya.py imya`; ім'я — навесні, до того «<батьків> син (рік)»)")
                     continue
                 o_bat = next((o for o in R["osoby"] if o.get("lyudy") == bat["imya"]), None)
                 if o_bat and not any(o.get("lyudy") == d["imya"] for d in dity for o in R["osoby"]):

@@ -72,7 +72,7 @@ def main():
     podii, vagy = zip(*PODII)
     print(f"Живий світ, {rik} — {len(vybir)} людей:")
     for imya, vik, grupa in vybir:
-        if r.random() < shans_smerti(vik):
+        if rik < 387 and r.random() < shans_smerti(vik):  # з осені 386 смерть — лише кидком пори (tools/zdorovya.py pora)
             pod = "ПОМИРАЄ (перевір, що причина правдоподібна)"
         else:
             pod = r.choices(podii, vagy)[0]
@@ -90,6 +90,31 @@ STATOK_NAZVA = {1: "голод", 2: "бідний", 3: "середній", 4: "�
 def _chysla(s):
     import re
     return [int(x) for x in re.findall(r"(?<![\d.])([1-5])(?![\d.])", str(s))]
+
+
+def shans_statku(s, kat, remeslo=False, odni=False):
+    """Шанс за рік піднятись і впасти на щабель статку 1–5 [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §4]:
+    основа угору 20 % / униз 10 % (лихо 10 % — окремо, униз; разом униз ≈ угору); поганий урожай — униз +15 %, добрий — угору +10 %; ремесло — угору +5 %; одні руки — униз +10 %;
+    від середини (3) — тяга назад 5 % за щабель. За 20 років простий двір із середнього розходиться
+    ≈ 18/24/26/20/13 % по щаблях 1–5 (перевірка — doslidzhennya/kydky-shansy.md §4)."""
+    vhoru, vnyz, chomu = 0.20, 0.10, []
+    if kat == "поганий":
+        vnyz += 0.15; chomu.append("поганий урожай")
+    elif kat == "добрий":
+        vhoru += 0.10; chomu.append("добрий урожай")
+    if remeslo:
+        vhoru += 0.05; chomu.append("ремесло")
+    if odni:
+        vnyz += 0.10; chomu.append("одні руки")
+    if s > 3:
+        vnyz += 0.05 * (s - 3); chomu.append("багатий — є що втрачати")
+    elif s < 3:
+        vhoru += 0.05 * (3 - s); chomu.append("бідний — менше втрачати, родина росте")
+    if s >= 5:
+        vhoru = 0.0
+    if s <= 1:
+        vnyz = 0.0
+    return round(vhoru, 2), round(vnyz, 2), ", ".join(chomu) or "звичайний рік"
 
 
 def dvory_rik(d, kat, r=None):
@@ -147,27 +172,31 @@ def dvory_rik(d, kat, r=None):
             dod.append("тягло: " + ("є" if r.random() < 0.2 * st_ else "позичає"))
         if dod:
             print(f"  двір {rd['n']} ({rd['dvir']}) — заповнити: " + "; ".join(dod))
-    # (3) рух статку за рік
-    zsuv = {"поганий": -1, "добрий": 1}.get(kat, 0)
-    print(f"Статок дворів за рік (урожай — {kat}; d6 {zsuv:+d}, ремесло +1, одні руки −1, лихо −1: ≤2 → −1, ≥6 → +1) [МОДЕЛЬ]:")
+    # (3) рух статку за рік — шанси, а не d6 [МОДЕЛЬ, doslidzhennya/kydky-shansy.md §4]: селянський двір рухається
+    # то вгору, то вниз (Чаянов — цикл родини; Шанін — «багатонапрямна» мобільність: багаті часто занепадають, бідні
+    # підводяться), тож крайні статки тягнуть до середини; урожай, ремесло, руки й лихо зсувають шанс.
+    print(f"Статок дворів за рік (урожай — {kat}; шанс угору й униз, кидок 0–1; лихо 10 % — униз) [МОДЕЛЬ]:")
     print("  (двір Ансіли — не кидається: його статок рахує hospodarstvo.py з лишку; щойно заповнені — рухаються з наступного року)")
     for rd in riadky:
         ch = _chysla(rd.get("statok"))
         if rd["n"] == 1 or len(ch) != 1 or "[?]" in str(rd.get("statok")):
             continue
-        lykho = r.random() < 0.1
         lin = str(rd.get("liniia", ""))
         remeslo = bool(lin) and "[?]" not in lin and not lin.startswith("свій хліб")
         ruky = _chysla(rd.get("ruky"))
         odni = bool(ruky) and "[?]" not in str(rd.get("ruky")) and ruky[0] <= 1
-        k = r.randint(1, 6) + zsuv - lykho + remeslo - odni
-        nove = max(1, min(5, ch[0] + (-1 if k <= 2 else 1 if k >= 6 else 0)))
+        vhoru, vnyz, chomu = shans_statku(ch[0], kat, remeslo, odni)
+        lykho = r.random() < 0.1
+        k = r.random()
+        zsuv = -1 if lykho or k < vnyz else 1 if k < vnyz + vhoru else 0
+        nove = max(1, min(5, ch[0] + zsuv))
         nasl = ""
         if nove == 1:
             nasl = " → голод: віддає дитину в наймити / позичає зерно / продає корову / повертає смугу / іде геть"
         elif nove >= 4 and nove > ch[0]:
             nasl = " → наймає, бере смугу, купує тягло, дає в борг; заздрять"
-        print(f"  {rd['dvir']}: {ch[0]} → {nove} (кидок {k}{'; лихо — падіж, пожежа чи смерть годувальника' if lykho else ''}){nasl}")
+        print(f"  {rd['dvir']}: {ch[0]} → {nove} (угору {vhoru:.0%}, униз {vnyz:.0%}: {chomu}; кидок {k:.2f}"
+              f"{'; ЛИХО — падіж, пожежа чи смерть годувальника' if lykho else ''}){nasl}")
     print("  яма громади: внесок від дворів зі статком 3+ — кидок волі (≈1 з 3) у кожного; не автомат")
     for s in dv.get("susidni_sela", []):
         dod = []

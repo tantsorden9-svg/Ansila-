@@ -11,9 +11,17 @@
   python3 tools/zdorovya.py likuvannia <ім'я> <так|ні> [--liniia L] — чи лікували/відлежали тяжку ознаку
         (останню, або останню на лінії L, коли тяжких кілька)
         (рішення персонажів у циклі). «ні» → великий шанс хронічної лінії на наступній порі.
+  python3 tools/zdorovya.py smert <ім'я> --pora P --rik N
+        кидок пори (`pora`, з осені 386) дав «ПОМИРАЄ ЦІЄЇ ПОРИ»: причина — з ліній ознак людини; місяць — у цій порі,
+        не раніше за ознаку цієї пори; без свіжої ознаки — останній місяць пори, а ознака — на її початку. --rik — як у `pora`.
   python3 tools/zdorovya.py smert <ім'я> --rik N [--vid-misiatsia M]
-        аркуш року (tools/rik.py N — вересень N−1 … серпень N) дав «ПОМИРАЄ»: причина — з ліній ознак людини;
+        (до осені 386) аркуш року (tools/rik.py N — вересень N−1 … серпень N) дав «ПОМИРАЄ»: причина — з ліній ознак людини;
         місяць — так, щоб ознака була в тексті раніше. M — перший місяць, який ще не написаний (за замовчуванням вересень).
+  python3 tools/zdorovya.py imya "<Немовля (…)>" <Ім'я>
+        немовля дістало ім'я (спершу imena.py): перейменувати запис у zdorovya.json і lyudy.json.
+  Смерть з осені 386 (цикл 387) кидається в `pora` кожному з записом здоров'я — ПІСЛЯ ознак і пологів цієї пори:
+        річний шанс за віком (svit.shans_smerti) × множник людини, розкладений на 4 пори з вагою пори (zdorovya.md §11).
+        Жива дитина з пологів одразу дістає запис («Немовля (…)») і кидок першого місяця.
   Пора: --rik — рік, коли пора почалась: осінь 386 → 386, зима 386/87 → 386, весна 387 → 387, літо 387 → 387.
   python3 tools/zdorovya.py zavesty <ім'я> --vahy K/Z/D --chomu "чому такі ваги" [--nar ВІД-ДО] [--oznaka "пора|рік|коли|що|лінія|легко/тяжко"]… [--nazavzhdy "…"]… [--proba]
         нова названа людина (у lyudy.json) — запис здоров'я: міцність кидком з вагами, рік народження кидком у межах книги
@@ -204,6 +212,11 @@ def rik_pory(pora, rik):
     return rik + 1 if pora == "зима" else rik
 
 
+def rik_tsyklu(pora, rik):
+    """Рік аркуша (tools/rik.py N: вересень N−1 … серпень N), до якого належить пора: осінь і зима 386 → 387, весна й літо 387 → 387."""
+    return rik + 1 if pora in ("осінь", "зима") else rik
+
+
 def kod_pory(pora, rik):
     return f"{pora} {rik}" if pora != "зима" else f"зима {rik}/{str(rik + 1)[-2:]}"
 
@@ -229,7 +242,8 @@ def tyazhka_nedavno(h, k_teper, por=4):
 
 
 def mnozhnyk_smerti(imya, rik, holod=False):
-    """Множник до шансу смерті за віком (rik.py §8–9): міцність, хронічні лінії, тяжка хвороба за останній рік, голод [МОДЕЛЬ, §9В]."""
+    """Множник до шансу смерті за віком на рік rik (вересень rik−1 … серпень rik): міцність, хронічні лінії,
+    тяжка хвороба за останній рік, голод [МОДЕЛЬ, §9В]. Пора рахує те саме через mnozhnyk_h (з ознаками цієї пори)."""
     try:
         z = load()
     except FileNotFoundError:
@@ -237,6 +251,11 @@ def mnozhnyk_smerti(imya, rik, holod=False):
     h = z["lyudy"].get(imya)
     if not h:
         return (1.2, "поганий урожай ×1,2") if holod else (1.0, "")
+    return mnozhnyk_h(h, indeks("осінь", rik - 1), holod)
+
+
+def mnozhnyk_h(h, k0, holod=False):
+    """k0 — індекс пори, ДО якої дивимось назад: ознаки пір k0−4 … k0−1 (для пори k — передати k+1, тоді ознаки цієї пори рахуються)."""
     m, chomu = 1.0, []
     if h.get("mitsnist") == "кволий":
         m *= 1.5; chomu.append("кволий ×1,5")
@@ -244,14 +263,77 @@ def mnozhnyk_smerti(imya, rik, holod=False):
         m *= 0.7; chomu.append("дужий ×0,7")
     for l in khronichni(h)[:2]:
         m *= 1.3; chomu.append(f"хронічна «{l}» ×1,3")
-    k0 = indeks("осінь", rik - 1)
     if any(o["liniia"] == "серце й голова" and 0 < k0 - o.get("k", -99) <= 4 for o in h.get("oznaky", [])):
         m *= 1.3; chomu.append("ознака серця чи удару за рік ×1,3")
     if tyazhka_nedavno(h, k0):
         m *= 1.3; chomu.append("тяжко хворів за рік ×1,3")
     if holod:
-        m *= 1.2; chomu.append("поганий урожай ×1,2")
+        m *= 1.2; chomu.append("голод чи поганий урожай ×1,2")
     return m, ", ".join(chomu)
+
+
+# Смерть — кидком пори, ПІСЛЯ ознак цієї пори (з циклу 387, тобто з осені 386; до того — аркуш року rik.py §8–9).
+# Річний шанс за віком (svit.shans_smerti) × множник людини → шанс пори q_п = 1 − (1 − q)^¼ × вага пори [МОДЕЛЬ, zdorovya.md §2, §5, §11].
+SMERT_PO_PORAKH_Z = 387
+VAHA_PORY = {  # середнє 1,0: річна смертність та сама, лише розкладена по порах
+    "діти": {"осінь": 0.94, "зима": 1.0, "весна": 0.94, "літо": 1.12},   # до 15: літо — кишкові (губернії України: ≈28 % смертей немовлят улітку, ≈25 % узимку — Natkhov & Vasilenok 2022)
+    "дорослі": {"осінь": 0.95, "зима": 1.05, "весна": 1.1, "літо": 0.9},  # 15–49: м'якше, ніж у старших [МОДЕЛЬ]
+    "50+": {"осінь": 0.95, "зима": 1.1, "весна": 1.15, "літо": 0.8},      # сільська Англія: пік у березні, найменше в липні (Wrigley & Schofield 1981)
+}
+# Немовля [МОДЕЛЬ, zdorovya.md §11]: доіндустріальна Австрія 1630–1908 — 28,6 % до року, з них 9,9 % у перший місяць
+# (≈35 % смертей немовлят). Отже: перший місяць — кидок при народженні 0,35 × 0,27 ≈ 0,095; решта першого року —
+# 1 − (1 − 0,27)/(1 − 0,095) ≈ 0,19 на рік, розкладено на 4 пори після народження; основа 0,17, бо множник хвороб зверху.
+NEONAT = 0.095
+NEMOVLYA_RIK = 0.17  # з хворобами пори (×1,3 тяжко хворів) дає ≈19 % — разом до року ≈27 % (рев'ю 14.12.2026, 3000 немовлят)
+# Мати 16–45 заміжня: таблиця віку вже містить смерть від пологів, а рушій кидає її окремо (kydok_pologiv).
+# Щоб не рахувати двічі — з річного шансу віднімається власна частка пологів рушія [МОДЕЛЬ, з частоти пологів і шансу смерті при них]:
+MATERYNSKA_CHASTKA = ((35, 0.006), (40, 0.011), (46, 0.007))  # симуляція пологів рушія (рев'ю 14.12.2026, 4000 жінок): 16–34 — 0,6 %, 35–39 — 1,1 %, 40–45 — 0,7 % на рік; нижче 0,7 % на рік не опускається
+
+
+def mis_vid_narodzhennia(nar, mis, p_, rik):
+    """Скільки повних місяців від народження до середнього місяця пори (для малих, заведених до рушія немовлят)."""
+    if nar is None:
+        return None
+    m = MIS_PORY[p_][1]
+    r_m = rik + 1 if (p_ == "зима" and m < 9) else rik
+    return (r_m * 12 + m) - (nar * 12 + (mis or 1))
+
+
+def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False):
+    """Шанс померти цієї пори й чому. v — вік у роках (за березневим правилом); немовля, заведене рушієм, — за порами
+    від народження; мала дитина без k_nar — за місяцями від народження (mis_vik), бо березневе правило тримає «вік 0» до 20 місяців."""
+    from svit import shans_smerti
+    chomu = []
+    k_nar = h.get("k_nar")
+    if k_nar is None and mis_vik is not None and 0 <= mis_vik < 60:
+        v = mis_vik // 12
+        if v == 0:
+            k_nar = k - max(mis_vik // 3, 1)  # немовля до рушія: перший місяць уже прожило — решта року як у немовляти
+    if k_nar is not None and k - k_nar <= 4:
+        if k <= k_nar:
+            return 0.0, "пора народження — перший місяць кинуто при пологах"
+        q = NEMOVLYA_RIK; chomu.append(f"немовля, {k - k_nar}-а пора від народження: {NEMOVLYA_RIK:.0%} на рік без першого місяця")
+        if maty_pomerla:
+            q = min(q * 2, 0.9); chomu.append("мати померла — треба мамка ×2")
+    else:
+        if h.get("k_nar") is not None:
+            v = (k - h["k_nar"]) // 4
+        q = shans_smerti(v)
+        chomu.append(f"вік {v if v is not None else '?'}: {q:.1%} на рік")
+    if h.get("zaminya") and not h.get("bezplidna") and v is not None and 16 <= v <= 45:
+        for do, dp in MATERYNSKA_CHASTKA:
+            if v < do:
+                q2 = max(q - dp, 0.007)
+                chomu.append(f"мінус частка пологів {q - q2:.1%} (пологи кидаються окремо)"); q = q2
+                break
+    m, ch = mnozhnyk_h(h, k + 1, holod)
+    if ch:
+        chomu.append(ch)
+    q_rik = min(q * m, 0.95)
+    hrupa = "діти" if (v is not None and v < 15) or (k_nar is not None and k - k_nar <= 4) else "50+" if (v is not None and v >= 50) else "дорослі"
+    w = VAHA_PORY[hrupa][p_]
+    chomu.append(f"пора «{p_}» ×{w:g}")
+    return (1 - (1 - q_rik) ** 0.25) * w, "; ".join(chomu)
 
 
 def komu(dlia, v):
@@ -303,9 +385,12 @@ def pora(args):
     zhyvi = []
     for imya, h in z["lyudy"].items():
         nar, mis, pom = nar_mis(imya, z, ly)
-        if (pom and pom <= rv) or h.get("smert") or (nar is not None and nar > rv):
+        if (pom and pom <= rv) or h.get("smert") or h.get("pomre_pory") or (nar is not None and nar > rv):
             continue
         zhyvi.append(imya)
+    smert_tut = rik_tsyklu(p_, rik) >= SMERT_PO_PORAKH_Z
+    print("Смерть — кидок цієї пори кожному, ПІСЛЯ ознак і пологів (шанс за віком і здоров'ям, розкладений на пори)."
+          if smert_tut else f"Смерть цього року — з аркуша року (tools/rik.py {rik_tsyklu(p_, rik)} §8–9); по порах — з осені {SMERT_PO_PORAKH_Z - 1}.")
     grupy = {p["imya"]: p.get("grupa") for p in json.loads(FL.read_text(encoding="utf-8"))["lyudy"]
              + json.loads(FL.read_text(encoding="utf-8")).get("bez_viku", [])}
     zhyvi.sort(key=lambda i: grupy.get(i) not in DVIR_GRUPY)
@@ -367,6 +452,20 @@ def pora(args):
                 ryadky.append(f"ОЗНАКА НАПЕРЕД (удар/серце): {shcho}" + dod)
         # 3. вагітність і пологи
         ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z)
+        # 4. смерть пори — після ознак і пологів, щоб хвороба цієї пори вже рахувалась (вказівка Дена 14.12.2026)
+        if smert_tut and not h.get("smert"):
+            nar_, mis_, _ = nar_mis(imya, z, ly)
+            hm = z["lyudy"].get(h.get("maty") or "", {})
+            q, chomu = shans_smerti_pory(h, v, p_, k, holod, mis_vid_narodzhennia(nar_, mis_, p_, rik),
+                                         bool(hm.get("smert") or hm.get("pomre_pory")))
+            if R.random() < q:
+                h["pomre_pory"] = {"k": k, "pora": kod, "shans": round(q, 4)}
+                ryadky.append(f"ПОМИРАЄ ЦІЄЇ ПОРИ (шанс {q:.2%}: {chomu}) — причину й місяць дає "
+                              f"`zdorovya.py smert \"{imya}\" --pora {p_} --rik {rik}`")
+                if h.get("vahitnist"):
+                    ryadky.append(f"вагітна (пологи ≈{h['vahitnist']['pology']}) — дитина гине з нею; у kanon.md")
+                    zakripyty(h, f"померла вагітною ({kod}), дитина не народилась")
+                    del h["vahitnist"]
         if ryadky:
             print(f"- {imya}{'' if v is None else ', ' + str(v)} [{h.get('mitsnist', '?')}]:")
             for r_ in ryadky:
@@ -378,6 +477,11 @@ def pora(args):
     print("Лікування — активне (pravyla.md §1): відвари, пара, жир, припарки; «відлежав» теж лікування.")
     if not proba:
         z["pory"][kod] = f"кинуто {__import__('datetime').date.today()}"
+        if NOVI_LY:
+            d = json.loads(FL.read_text(encoding="utf-8"))
+            d["lyudy"] += NOVI_LY
+            FL.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print("→ у lyudy.json — немовлята: " + ", ".join(x["imya"] for x in NOVI_LY))
         zberehty(z)
         print(f"→ записано в state/zdorovya.json (пора «{kod}»).")
 
@@ -397,6 +501,72 @@ def kydok_pologiv(h, v):
     dyt = "мертвонароджене" if R.random() < 0.045 else ("двійня" if R.random() < 0.012 else "жива дитина")
     stat = "хлопчик" if R.random() < 0.51 else "дівчинка"
     return {"maty": mat, "dytyna": dyt, "stat": stat, "shans_smerti_materi": round(p_sm, 3)}
+
+
+NOVI_LY = []  # немовлята цієї пори — у lyudy.json пишуться разом зі збереженням пори (не в --proba)
+
+
+def nemovlya(z, maty, h_m, k, p_, rik, mis_kod, nas, i, n):
+    """Жива дитина з пологів: запис здоров'я й рядок у lyudy.json одразу (тимчасове ім'я, доки не назвуть),
+    кидок першого місяця — тут же [МОДЕЛЬ, zdorovya.md §11]. Далі — сезонний кидок пори, як усім."""
+    stat = nas.get("stat") if i == 0 else ("хлопчик" if R.random() < 0.51 else "дівчинка")
+    imya = f"Немовля ({stat}; мати {maty}; {mis_kod}" + (f"; {i + 1}-е з двійні" if n > 1 else "") + ")"
+    vagy = (35, 55, 10) if n > 1 else (20, 60, 20)
+    kk = R.randint(1, 100)
+    mits = "кволий" if kk <= vagy[0] else "звичайна" if kk <= vagy[0] + vagy[1] else "дужий"
+    d = {"mitsnist": mits, "mitsnist_chomu": f"кидок {kk} з 100 при народженні (ваги {vagy[0]}/{vagy[1]}/{vagy[2]}"
+         + (", двійня — частіше слабкі" if n > 1 else "") + ")",
+         "nar": rik_pory(p_, rik), "mis": MIS_PORY[p_][1], "k_nar": k, "nemovlya": True, "maty": maty, "linii": {}, "oznaky": []}
+    z["lyudy"][imya] = d
+    p = NEONAT * (2 if n > 1 else 1) * (2 if nas.get("maty") == "помирає" else 1)
+    chomu = "перший місяць" + (" ×2 двійня" if n > 1 else "") + (" ×2 мати померла — треба мамка" if nas.get("maty") == "помирає" else "")
+    hto = f"немовля, {stat}; мати {maty}; нар. {mis_kod}; ім'я — коли дадуть (`tools/zdorovya.py imya`)"
+    pom = None
+    if R.random() < p:
+        prych = R.choice(["у перші дні не взяло груди, згасло", "гарячка на першому тижні", "пупок загнився — гарячка",
+                          "народилось слабким, не пережило першого місяця"])
+        d["smert"] = {"koly": mis_kod, "vik": 0, "prychyna": prych, "liniia": "немовля", "oznaky_napered": [],
+                      "dzherelo": "zdorovya.py pora (кидок першого місяця при пологах)"}
+        zakripyty(h_m, f"дитина ({stat}, {mis_kod}) померла в перші тижні: {prych}")
+        hto += f"; † {mis_kod} — {prych}"
+        pom = d["nar"]
+        r = f"НЕМОВЛЯ ПОМИРАЄ в перший місяць (шанс {p:.1%}: {chomu}): {prych} — у тексті цієї пори; kanon.md, родовід"
+    else:
+        r = (f"НЕМОВЛЯ живе перший місяць (шанс смерті {p:.1%}: {chomu}); міцність — {mits}. "
+             f"Запис: «{imya}»; ім'я — коли дадуть: `zdorovya.py imya \"{imya}\" <Ім'я>` (після imena.py)")
+    try:
+        grupa = next((x.get("grupa") for x in json.loads(FL.read_text(encoding="utf-8"))["lyudy"] if x["imya"] == maty), None)
+    except FileNotFoundError:
+        grupa = None
+    NOVI_LY.append({k_: v_ for k_, v_ in (("imya", imya), ("nar", d["nar"]), ("mis", d["mis"]), ("pom", pom),
+                                           ("grupa", grupa), ("hto", hto)) if v_ is not None})
+    return r
+
+
+def imya_nemovlyati(args):
+    """Немовля дістало ім'я: перейменувати запис у zdorovya.json і lyudy.json (решта — як було)."""
+    if len(args) < 2:
+        print(__doc__); sys.exit(2)
+    stare, nove = args[0], args[1]
+    z = load()
+    h = z["lyudy"].get(stare)
+    if not h or not h.get("nemovlya"):
+        print(f"«{stare}» — нема такого немовляти в zdorovya.json"); sys.exit(1)
+    if nove in z["lyudy"]:
+        print(f"«{nove}» уже є в zdorovya.json"); sys.exit(1)
+    d = json.loads(FL.read_text(encoding="utf-8"))
+    for x in d["lyudy"]:
+        if x["imya"] == nove:
+            print(f"«{nove}» уже є в lyudy.json"); sys.exit(1)
+    for x in d["lyudy"]:
+        if x["imya"] == stare:
+            x["imya"] = nove
+            x["hto"] = x.get("hto", "").replace("ім'я — коли дадуть (`tools/zdorovya.py imya`)", f"до імені — «{stare}»")
+    h.pop("nemovlya", None); h["tymchasove_imya"] = stare
+    z["lyudy"] = {(nove if i == stare else i): v for i, v in z["lyudy"].items()}
+    FL.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    zberehty(z)
+    print(f"→ «{stare}» тепер «{nove}» (zdorovya.json і lyudy.json); у rodovid.json — додати, якщо ще нема")
 
 
 def vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z):
@@ -425,8 +595,11 @@ def vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z):
                 zakripyty(h, f"тяжкі пологи ({mis_kod})")
             if nas.get("dytyna") == "мертвонароджене":
                 zakripyty(h, f"дитина народилась мертвою ({mis_kod})")
-            out.append(f"ПОЛОГИ ЦІЄЇ ПОРИ: мати — {nas.get('maty')}; дитина — {nas.get('dytyna')}, {nas.get('stat')}. "
-                       "Живу дитину вписати в lyudy.json (ім'я — навесні, за звичаєм); мертву — у kanon.md.")
+            out.append(f"ПОЛОГИ ЦІЄЇ ПОРИ: мати — {nas.get('maty')}; дитина — {nas.get('dytyna')}, {nas.get('stat')}."
+                       + (" Мертву — у kanon.md." if nas.get("dytyna") == "мертвонароджене" else ""))
+            n_dit = 0 if nas.get("dytyna") == "мертвонароджене" else 2 if nas.get("dytyna") == "двійня" else 1
+            for i in range(n_dit):
+                out.append(nemovlya(z, imya, h, k, p_, rik, mis_kod, nas, i, n_dit))
             if nas.get("maty") == "помирає":
                 h["smert"] = {"koly": mis_kod, "vik": v, "prychyna": "пологи (кровотеча чи пологова гарячка)",
                               "oznaky_napered": [o["shcho"] for o in h.get("oznaky", []) if o["liniia"] == "вагітність" and k - o["k"] <= 1],
@@ -524,27 +697,15 @@ def smert(args):
     h = z["lyudy"].setdefault(imya, {"mitsnist": "звичайна", "mitsnist_chomu": "не кидалось — заведено при смерті", "oznaky": [], "linii": {}})
     if h.get("smert") and "--proba" not in args:
         print(f"Смерть «{imya}» уже кинута ({h['smert']['koly']}: {h['smert']['prychyna']}). Не перекидати."); sys.exit(1)
+    if "--pora" in args:
+        return smert_pory(args, imya, z, ly, h)
+    if rik >= SMERT_PO_PORAKH_Z:
+        print(f"З осені {SMERT_PO_PORAKH_Z - 1} смерть дає лише кидок пори: `zdorovya.py smert \"{imya}\" --pora P --rik N` "
+              "після «ПОМИРАЄ ЦІЄЇ ПОРИ». Без кидка — не пишу."); sys.exit(1)
     v = vik(imya, z, ly, rik)
     k_teper = indeks("осінь", rik - 1)
     print(f"=== Смерть: {imya}{'' if v is None else ', ' + str(v)} — причина з ознак (рік {rik - 1}/{str(rik)[-2:]}, від {MIS[vid]}) ===")
-    vagy, chomu = {}, {}
-    for l, info in h.get("linii", {}).items():
-        n = sum(1 for o in h.get("oznaky", []) if o["liniia"] == l and k_teper - o.get("k", -99) <= 12)
-        if n or info.get("khronichna"):
-            vagy[l] = 2 * n + (3 if info.get("khronichna") else 0)
-            chomu[l] = f"{n} ознак за 3 роки" + (", хронічна" if info.get("khronichna") else "")
-    if v is not None and v >= 60:
-        vagy["виснаження"] = vagy.get("виснаження", 0) + 2; chomu.setdefault("виснаження", "старість")
-    if v is not None and v >= 45 and "серце й голова" not in vagy:
-        vagy["серце й голова"] = 0.5; chomu["серце й голова"] = "без ознак — лише тло (вік)"
-    if v is not None and v < 5:
-        for l, w in (("живіт", 3), ("груди", 3), ("гарячка", 2)):
-            vagy[l] = vagy.get(l, 0) + w; chomu.setdefault(l, "мала дитина")
-    vagy["нещасний випадок"] = 1.5 if (v is not None and 15 <= v < 60) else 0.7
-    chomu["нещасний випадок"] = "без ознак наперед"
-    for l, w in sorted(vagy.items(), key=lambda x: -x[1]):
-        print(f"  вага {w:>4}: {l} ({chomu[l]})")
-    l = R.choices(list(vagy), list(vagy.values()))[0]
+    l = vybraty_prychynu(h, v, k_teper)
     prychyna = R.choice(NESHCHASNI) if l == "нещасний випадок" else PRYCHYNY_LINII.get(l, l)
     if l == "виснаження" and v is not None and v >= 60 and not any(o["liniia"] == l for o in h.get("oznaky", [])):
         prychyna = "старість: знесилів(ла), не встає, перестає їсти"
@@ -581,6 +742,83 @@ def smert(args):
         zakripyty(h, f"† {h['smert']['koly']} — {prychyna}")
         zberehty(z)
         print("→ записано в state/zdorovya.json → smert і в hto (lyudy.json); дописати pom у lyudy.json, kanon.md, родовід.")
+
+
+def smert_pory(args, imya, z, ly, h):
+    """Смерть, яку дав кидок пори (`pora` → «ПОМИРАЄ ЦІЄЇ ПОРИ»): причина з ознак, місяць — у цій порі,
+    не раніше за ознаку цієї пори; без свіжої ознаки — останній місяць пори, а ознака — на її початку."""
+    p_ = args[args.index("--pora") + 1]
+    if p_ not in PORY:
+        print(f"пора — {PORY}"); sys.exit(2)
+    rik = rik_arg(args)
+    k = indeks(p_, rik)
+    rv = rik_pory(p_, rik)
+    v = vik(imya, z, ly, rv)
+    pp = h.get("pomre_pory")
+    if not pp or pp.get("k") != k:
+        print(f"УВАГА: кидок пори {kod_pory(p_, rik)} не давав «{imya}: ПОМИРАЄ» (pomre_pory: {pp}). Смерть — лише з кидка.")
+        if "--proba" not in args:
+            sys.exit(1)
+    print(f"=== Смерть: {imya}{'' if v is None else ', ' + str(v)} — причина з ознак (пора {kod_pory(p_, rik)}) ===")
+    if h.get("k_nar") is not None and k - h["k_nar"] <= 20:
+        v = (k - h["k_nar"]) // 4  # немовля й мала дитина — вік з пір від народження
+    l = vybraty_prychynu(h, v, k + 1)
+    prychyna = R.choice(NESHCHASNI) if l == "нещасний випадок" else PRYCHYNY_LINII.get(l, l)
+    if l == "виснаження" and v is not None and v >= 60 and not any(o["liniia"] == l for o in h.get("oznaky", [])):
+        prychyna = "старість: знесилів(ла), не встає, перестає їсти"
+    misiatsi = MIS_PORY[p_]
+    tsia = [o for o in h.get("oznaky", []) if o["liniia"] == l and o.get("k") == k]
+    davni = [o for o in h.get("oznaky", []) if o["liniia"] == l and 0 < k - o.get("k", -99) <= 2]
+    if any(x.get("k") == k for x in h.get("pology", [])):
+        vybir = misiatsi[1:]  # народила цієї пори (пологи записані середнім місяцем) — смерть не раніше пологів
+    elif l == "нещасний випадок" or davni:
+        vybir = misiatsi
+    elif tsia:
+        vybir = misiatsi[1:]  # ознака цієї пори записана середнім місяцем — смерть не раніше
+    else:
+        vybir = misiatsi[-1:]
+    mis = R.choice(vybir)
+    rik_m = rv if not (p_ == "зима" and mis == 12) else rik
+    ozn = [f"{o['koly']}: {o['shcho']}" for o in h.get("oznaky", []) if o["liniia"] == l and 0 <= k - o.get("k", -99) <= 12]
+    print(f"Причина: {prychyna} (лінія «{l}»)")
+    print(f"Місяць: {MIS[mis]} {rik_m}")
+    if l == "нещасний випадок":
+        print("Ознак наперед не треба — випадок; у тексті — обставини (робота, погода, звідки).")
+    elif tsia or davni:
+        print("Ознаки наперед (на них посилатись у розділі й «Науковому коментарі»): " + "; ".join(ozn))
+    else:
+        napad = l == "серце й голова" and R.random() < 0.23
+        print("Свіжої ознаки нема → ОБОВ'ЯЗКОВО ознака на початку цієї пори (перший місяць): "
+              + ("короткий напад за тиждень-два (кидок 23 %, Rothwell 2005): " + R.choice(OZNAKY_UDARU) if napad
+                 else "тло й перша ознака хвороби (що болить, з чого почалось)") + (" Давні: " + "; ".join(ozn) if ozn else ""))
+    h["smert"] = {"koly": f"{MIS[mis]} {rik_m}", "vik": v, "prychyna": prychyna, "liniia": l,
+                  "oznaky_napered": ozn, "dzherelo": f"zdorovya.py pora {kod_pory(p_, rik)} → smert → journal/kydky.md"}
+    if "--proba" not in args:
+        zakripyty(h, f"† {h['smert']['koly']} — {prychyna}")
+        zberehty(z)
+        print("→ записано в state/zdorovya.json → smert і в hto (lyudy.json); дописати pom у lyudy.json, kanon.md, родовід.")
+
+
+def vybraty_prychynu(h, v, k_teper):
+    """Лінія причини смерті з ознак людини (ваги: 2 за ознаку за 3 роки, +3 хронічна, вік) — кидок."""
+    vagy, chomu = {}, {}
+    for l, info in h.get("linii", {}).items():
+        n = sum(1 for o in h.get("oznaky", []) if o["liniia"] == l and k_teper - o.get("k", -99) <= 12)
+        if n or info.get("khronichna"):
+            vagy[l] = 2 * n + (3 if info.get("khronichna") else 0)
+            chomu[l] = f"{n} ознак за 3 роки" + (", хронічна" if info.get("khronichna") else "")
+    if v is not None and v >= 60:
+        vagy["виснаження"] = vagy.get("виснаження", 0) + 2; chomu.setdefault("виснаження", "старість")
+    if v is not None and v >= 45 and "серце й голова" not in vagy:
+        vagy["серце й голова"] = 0.5; chomu["серце й голова"] = "без ознак — лише тло (вік)"
+    if v is not None and v < 5:
+        for l, w in (("живіт", 3), ("груди", 3), ("гарячка", 2)):
+            vagy[l] = vagy.get(l, 0) + w; chomu.setdefault(l, "мала дитина")
+    vagy["нещасний випадок"] = 1.5 if (v is not None and 15 <= v < 60) else 0.7
+    chomu["нещасний випадок"] = "без ознак наперед"
+    for l, w in sorted(vagy.items(), key=lambda x: -x[1]):
+        print(f"  вага {w:>4}: {l} ({chomu[l]})")
+    return R.choices(list(vagy), list(vagy.values()))[0]
 
 
 def likuvannia(args):
@@ -634,7 +872,9 @@ def perevir():
     bez_ly = [i for i, h in z["lyudy"].items() if h.get("nazavzhdy") and i not in vsi]
     ne = z.get("ne_vidstezhuiutsia", {})
     bez_zd = [i for i, p in vsi.items() if i not in z["lyudy"] and i not in ne and not mertvyi(p)]
+    bez_smerti = [f"{i} ({h['pomre_pory']['pora']})" for i, h in z["lyudy"].items() if h.get("pomre_pory") and not h.get("smert")]
     print("zdorovya.json: людей", len(z["lyudy"]), "; без запису в lyudy.json і без nar:", bad or "нема")
+    print("кидок пори дав «ПОМИРАЄ», а причини й місяця нема:", ", ".join(bez_smerti) + " — `zdorovya.py smert … --pora`" if bez_smerti else "нема")
     print("назавжди (заборони, хронічне, пологи, смерть) — у hto lyudy.json:", "усе на місці" if not zgub else "ЗГУБЛЕНО:")
     for r in zgub:
         print(f"   {r}   ← повернути в hto (`zdorovya.py perevir --dopysaty`)")
@@ -648,7 +888,7 @@ def perevir():
         zgub = []
     print("живі учасники без запису здоров'я:", "нема" if not bez_zd else ", ".join(bez_zd)
           + " — `zdorovya.py zavesty` (міцність кидком, ознаки з книги) або в ne_vidstezhuiutsia з причиною")
-    if bad or zgub or bezp or bez_ly or bez_zd:
+    if bad or zgub or bezp or bez_ly or bez_zd or bez_smerti:
         sys.exit(1)
 
 
@@ -708,6 +948,8 @@ def main():
         likuvannia(rest)
     elif c == "knyha":
         knyha(rest)
+    elif c == "imya":
+        imya_nemovlyati(rest)
     elif c == "zavesty":
         if rest and rest[0] in load()["lyudy"]:
             print(f"«{rest[0]}» уже має запис здоров'я — не перекидати."); sys.exit(1)

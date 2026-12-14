@@ -134,15 +134,19 @@ def main():
         v = None if nar is None else vik(dict(p, nar=nar, mis=p.get("mis", h.get("mis", 1))), rik)
         (blyzki if p.get("grupa") == "Село над гирлом Синюхи" else daleki).append((p["imya"], v, p.get("grupa", "")))
     podii, vagy = zip(*svit.PODII)
-    print("Смерть — кидок кожному (здоров'я: tools/zdorovya.py; причину й місяць дає `zdorovya.py smert`):")
+    po_porakh = rik >= zdorovya.SMERT_PO_PORAKH_Z
     pomerly = set()
-    for imya, v, g in blyzki + daleki:
-        m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, kat == "поганий")
-        if R.random() < svit.shans_smerti(v) * m:
-            pomerly.add(imya)
-            print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: ПОМИРАЄ" + (f"  (здоров'я: {chomu})" if chomu else ""))
-    if not pomerly:
-        print("- ніхто")
+    if po_porakh:
+        print("Смерть — не тут: кидком кожної пори (`zdorovya.py pora`), після хвороб і пологів тієї пори.")
+    else:
+        print("Смерть — кидок кожному (здоров'я: tools/zdorovya.py; причину й місяць дає `zdorovya.py smert`):")
+        for imya, v, g in blyzki + daleki:
+            m, chomu = zdorovya.mnozhnyk_smerti(imya, rik, kat == "поганий")
+            if R.random() < svit.shans_smerti(v) * m:
+                pomerly.add(imya)
+                print(f"- {imya}{'' if v is None else ', ' + str(v)} [{g}]: ПОМИРАЄ" + (f"  (здоров'я: {chomu})" if chomu else ""))
+        if not pomerly:
+            print("- ніхто")
     blyzki = [x for x in blyzki if x[0] not in pomerly]
     daleki = [x for x in daleki if x[0] not in pomerly]
     print("Поруч (село) — події, 3:")
@@ -160,21 +164,28 @@ def main():
         if (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik or zd.get(p["imya"], {}).get("smert"):
             continue
         v = vik(p, rik)
-        m, chomu = zdorovya.mnozhnyk_smerti(p["imya"], rik, kat == "поганий")
-        if R.random() < svit.shans_smerti(v) * m:
-            pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert` (з ознак людини; ознака — в тексті раніше)"
+        if po_porakh:
+            pod, chomu = "живе на вересень; хвороби й смерть — кидком кожної пори: `tools/zdorovya.py pora`", ""
         else:
-            pod = "живий; хвороби — кидком кожної пори: `tools/zdorovya.py pora`"
+            m, chomu = zdorovya.mnozhnyk_smerti(p["imya"], rik, kat == "поганий")
+            if R.random() < svit.shans_smerti(v) * m:
+                pod = "ПОМИРАЄ — причину й місяць дає `tools/zdorovya.py smert` (з ознак людини; ознака — в тексті раніше)"
+            else:
+                pod = "живий; хвороби — кидком кожної пори: `tools/zdorovya.py pora`"
         print(f"- {p['imya']}, {v}: {pod}" + (f"  (здоров'я: {chomu})" if chomu else ""))
         for t in zd.get(p["imya"], {}).get("nazavzhdy", []):
             print(f"      назавжди: {t}")  # заборони й наслідки — не губити (вказівка Дена 14.12.2026)
 
     print("\n── 9б. Здоров'я року (tools/zdorovya.py: міцність, хронічне, пошесть у селі; doslidzhennya/zdorovya.md) ──")
     zdorovya.rik_(R, rik, kat, PROBA)
-    print("Кидок здоров'я кожної пори (ознаки, вагітність, пологи наперед; --holod, коли рушій показав нестачу їжі):")
+    print("Кидок здоров'я кожної пори (ознаки, вагітність, пологи наперед" + (", смерть" if po_porakh else "")
+          + "; --holod, коли рушій показав нестачу їжі):")
     for pora_, r_ in (("осінь", n), ("зима", n), ("весна", rik), ("літо", rik)):
         print(f"  python3 tools/zdorovya.py pora {pora_} --rik {r_}")
-    print(f"Смерть з аркуша: python3 tools/zdorovya.py smert <ім'я> --rik {rik} [--vid-misiatsia M]")
+    if po_porakh:
+        print("Смерть з пори: python3 tools/zdorovya.py smert <ім'я> --pora <пора> --rik <як у pora>")
+    else:
+        print(f"Смерть з аркуша: python3 tools/zdorovya.py smert <ім'я> --rik {rik} [--vid-misiatsia M]")
 
     print("\n── 10. Село ──")
     for shcho, p in SELO:

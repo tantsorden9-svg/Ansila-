@@ -88,6 +88,38 @@ def main():
         if len(m) > 1:
             print(f"!!! УВАГА: аркуш року {rik} кинуто {len(m)} рази — чинний ПЕРШИЙ; повтор — порушення правила")
 
+    hdr(f"3в. Здоров'я пір року {rik} (state/zdorovya.json — кидки `zdorovya.py pora`; з осені 386 тут і смерть)")
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import zdorovya as zd_
+        z = zd_.load()
+        k0 = zd_.indeks("осінь", rik - 1)
+        for k in range(k0, k0 + 4):
+            p_, r_ = zd_.pora_z_indeksu(k)
+            kod = zd_.kod_pory(p_, r_)
+            if kod not in z.get("pory", {}) and k < zd_.indeks("весна", 386):
+                print(f"  {kod}: до рушія здоров'я (розд. ≤259) — не кидається")
+                continue
+            if kod not in z.get("pory", {}):
+                print(f"  {kod}: кидка ще нема — python3 tools/zdorovya.py pora {p_} --rik {r_}")
+                continue
+            print(f"  {kod}:")
+            for imya, h in z["lyudy"].items():
+                ozn = [f"{o['shcho']} [{o['liniia']}, {o.get('vazhkist')}]" for o in h.get("oznaky", []) if o.get("k") == k]
+                pol = [f"пологи: мати — {x.get('maty')}; дитина — {x.get('dytyna')}, {x.get('stat')}" for x in h.get("pology", []) if x.get("k") == k]
+                vh = h.get("vahitnist", {})
+                vah = [f"завагітніла, пологи ≈{vh['pology']}"] if vh and vh.get("k_pology", -9) - 3 == k else []
+                nem = [f"народилось — {h.get('mitsnist')}" + (f"; † {h['smert']['koly']} — {h['smert']['prychyna']}" if h.get("smert") and h["smert"].get("liniia") == "немовля" else "")] if h.get("k_nar") == k else []
+                sm = [f"† {h['smert']['koly']} — {h['smert']['prychyna']}" + (f" (ознаки: {'; '.join(h['smert'].get('oznaky_napered') or [])})" if h['smert'].get('oznaky_napered') else "")] \
+                    if h.get("smert") and (h.get("pomre_pory", {}).get("k") == k or (h["smert"].get("dzherelo", "").startswith("zdorovya.py pora (кидок пологів") and any(x.get("k") == k for x in h.get("pology", [])))) else []
+                if h.get("pomre_pory", {}).get("k") == k and not h.get("smert"):
+                    sm = [f"ПОМИРАЄ цієї пори — причини й місяця ще нема: zdorovya.py smert \"{imya}\" --pora {p_} --rik {r_}"]
+                rr = ozn + pol + vah + nem + sm
+                if rr:
+                    print(f"    {imya}: " + "; ".join(rr))
+    except Exception as e:  # noqa: BLE001
+        print(f"  НЕ ПРОЧИТАВ state/zdorovya.json: {e}")
+
     hdr("4. Двір і майно — коротко (state/mayno.json; повні числа — сторінка «Господарство», у прозу — лише що змінилось і чому)")
     md = json.loads(tekst("mayno.json"))
     s = md.get("selo", {})

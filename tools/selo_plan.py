@@ -386,7 +386,7 @@ def plan_sela(dv):
             o.append(f'<rect x="{mx0 + v * KPX:.1f}" y="{my0}" width="{100 * KPX:.1f}" height="4" fill="{INK if i % 2 == 0 else PAP}" stroke="{INK}" stroke-width=".5"/>')
         o.append(f'<text x="{mx0 + v * KPX:.1f}" y="{my0 - 4}" text-anchor="middle" font-family="Georgia,serif" font-size="7.6" fill="{INK}">{v}</text>')
     o.append(f'<text x="{mx0 + 500 * KPX + 5:.1f}" y="{my0 + 4}" font-family="Georgia,serif" font-size="8" fill="{INK}">м</text>')
-    o.append(f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">500 м ≈ 670 кроків ≈ пів версти · хати в 2–3 рази більші за масштаб</text>')
+    o.append(f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">хати намальовано в 2–3 рази більшими за масштаб</text>')
     # легенда статку
     lx, ly = 22, H - 118
     o.append(f'<rect x="{lx - 8}" y="{ly - 14}" width="108" height="90" fill="{PAP}" stroke="{INK}" stroke-width=".7" opacity=".94"/>')

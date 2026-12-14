@@ -222,7 +222,7 @@ def plan_dvoru(d, proekty):
     for v in (0, 10, 20):
         o.append(f'<text x="{mx0 + v * K:.1f}" y="{my0 - 3}" text-anchor="middle" font-family="Georgia,serif" font-size="7.4" fill="{INK}">{v}</text>')
     o.append(f'<text x="{mx0 + 20 * K + 5:.1f}" y="{my0 + 4}" font-family="Georgia,serif" font-size="7.6" fill="{INK}">м</text>'
-             f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="6.6" font-style="italic" fill="{INK2}">20 м ≈ 27 кроків · клітинка 10 м</text>')
+             f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="6.6" font-style="italic" fill="{INK2}">клітинка — 10 м</text>')
     o.append(f'<g transform="translate({W - 150} {H - 74})"><circle r="5" fill="{CHERV}"/><text x="9" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">треба</text>'
              f'<circle cx="44" r="5" fill="{ZOL}"/><text x="53" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">можна</text>'
              f'<text x="0" y="15" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">номер — зі списку нижче</text></g>')

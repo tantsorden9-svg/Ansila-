@@ -392,28 +392,41 @@ def hosp_page():
         pass
     # --- 3. Історія
     o.append('<h2 class="rozdil">Історія</h2>')
-    for sh in [d.get("shlyakh")] + list(d.get("shlyakh_poperedni") or []):  # поточний оповідач, тоді попередні
+    # 14.12.2026, на слово читача («внизу дуже багато тексту»): шлях поточного оповідача — відкрито; решту довгих таблиць
+    # історії згорнуто — нічого не прибрано, розгортається одним дотиком.
+    def zhorn(pidpys, vnutri):
+        return f'<details class="tabl"><summary>{e(pidpys)}</summary>{vnutri}</details>' if vnutri else ""
+    for i_sh, sh in enumerate([d.get("shlyakh")] + list(d.get("shlyakh_poperedni") or [])):  # поточний оповідач, тоді попередні
         if not sh:
             continue
-        o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>")
-        if sh.get("shchabli"): o.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
-        if sh.get("shlyakhy"): o.append("<h4>Шляхи, якими він ішов</h4>" + tab(sh["shlyakhy"], ("Шлях", "Коли", "Що це було", "Певність")))
-        if sh.get("istoriia"): o.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
+        vn = []
+        if sh.get("shchabli"): vn.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
+        if sh.get("shlyakhy"): vn.append("<h4>Шляхи, якими він ішов</h4>" + tab(sh["shlyakhy"], ("Шлях", "Коли", "Що це було", "Певність")))
+        if sh.get("istoriia"): vn.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
         for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
-            if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
+            if sh.get(k): vn.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
+        if i_sh == 0:
+            o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>. Зараз: {e(sh.get('shchabel',''))}.</p>" + "".join(vn))
+        else:  # попередній оповідач: «зараз» у нього вже минуле — під згорткою як останній щабель
+            o.append(f"<h3>Шлях життя — {e(sh.get('khto',''))}</h3><p><b>{e(sh.get('shlyakh',''))}</b>.</p>"
+                     + zhorn("Розгорнути: служба, походи, рік за роком",
+                             f"<p>Останній щабель: {e(sh.get('shchabel',''))}.</p>" + "".join(vn)))
     if d.get("rik_za_rokom"):
-        o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
+        rr = d["rik_za_rokom"]
+        o.append("<h3>Рік за роком — двір у селі</h3>"
+                 + zhorn(f"Розгорнути таблицю: урожай, зерно, худоба й срібло, {rr[0][0]}–{rr[-1][0]}",
+                         tab(rr, ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося"))))
     # прибрано 14.12.2026 (дублі нового, на слово читача): «Зерно — давні записи» (є в «Рік за роком»), «Люди двору — давні
     # примітки» (є в родовому дереві), «Ансіла: посада й плата» (дописано в його шлях), «Знос поштучно» (картки речей і
     # смуги зносу; віз — картка), «Двір Гайни» (картками в «Зараз»), «Худоба — як змінювалось стадо» (згорнуто під стадом).
     # Дані лишились у state/mayno.json — з них рахують рушії.
-    o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3>")
-    for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")):
-        if r.get(k): o.append(f"<h4>{nazva}</h4>" + tab(r[k]))
+    vn = [f"<h4>{nazva}</h4>" + tab(r[k]) for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")) if r.get(k)]
     if d.get("demohrafiya_dvoru"):
-        o.append("<h4>Народилося й померло при дворі (тріска Ансіли)</h4>" + tab(d["demohrafiya_dvoru"], ("Рік", "Народилося", "Померло", "")))
+        vn.append("<h4>Народилося й померло при дворі (тріска Ансіли)</h4>" + tab(d["demohrafiya_dvoru"], ("Рік", "Народилося", "Померло", "")))
+    o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3><p class=\"de\">Де Ансіла служив 362–377: комори, люди, коні, народжені й померлі.</p>"
+             + zhorn("Розгорнути", "".join(vn)))
     if d.get("tsiny"):
-        o.append("<h3>Ціни</h3>" + tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки")))
+        o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки"))))
     if d.get("odynytsi"):
         o.append("<h3>Міри</h3>" + tab(d["odynytsi"], ("Міра", "Для чого", "Скільки це")))
     return "".join(o)

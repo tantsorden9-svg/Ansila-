@@ -5,7 +5,7 @@
 """
 import html, json, pathlib, re, sys
 from inventar import rechi_page, derevo_html, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
-from poznachky import ochystyty, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
+from poznachky import ochystyty, dlia_chytacha, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
@@ -484,9 +484,9 @@ def build():
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
                 .replace("__MAP__", '""')  # окремої сторінки «Карта» нема з 14.12.2026 — карти на сторінці двору
                 .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
-                .replace("__HOSP__", json.dumps(ochystyty(hosp_page()), ensure_ascii=False))
+                .replace("__HOSP__", json.dumps(ochystyty(dlia_chytacha(hosp_page())), ensure_ascii=False))
                 .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
-                .replace("__DVIR_SUB__", json.dumps(ochystyty(dvir_sub()), ensure_ascii=False))
+                .replace("__DVIR_SUB__", json.dumps(ochystyty(dlia_chytacha(dvir_sub())), ensure_ascii=False))
                 .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 

@@ -201,3 +201,167 @@ JS = r"""
 LEGENDA = ('<span class="pz z">✓</span> є в книзі · <span class="pz m">≈</span> оцінка · '
            '<span class="pz n">?</span> невідомо · <span class="pz p">~</span> припущення · '
            '<span class="pz k">⚄</span> кидок кубика. Натисни на знак — побачиш, звідки.')
+
+
+# --- Службові слова → слова для читача (14.12.2026, перевірка сторінки двору: шляхи до файлів, назви полів і
+# «МОДЕЛЬ» видно читачеві). У файлах лишається як є; міняється лише показ на сторінці двору.
+_CHYT = (
+    (re.compile(r"(?:\.\./)?journal/kydky\.md(?::\d+…?)?|журнал/kydky\.md(?::\d+…?)?"), "журнал кидків"),
+    (re.compile(r"(?:journal/)?dod_[a-z_]+(?:\.py)?"), "журнал кидків"),
+    (re.compile(r"(?:doslidzhennya/)?[a-z0-9-]+\.md(?:\s*§\s*[\d.а-яa-z]+)?\.?"), "дослідження"),
+    (re.compile(r"(?:tools/)?yadro\.py|yadro-dani\.json(?:\s*→\s*\w+)?"), "рушій"),
+    (re.compile(r"(?:tools/)?(?:rik|hospodarstvo|svit|arkush)\.py(?:\s+\S+)?"), "рушій"),
+    (re.compile(r"\bselo\.komora\b"), "комора"),
+    (re.compile(r"\bselo\.dilianky\b"), "ділянки села"),
+    (re.compile(r"\bselo\b(?=\))"), "двір"),
+    (re.compile(r"\bdakh_stiny\b"), "дах і стіни"),
+    (re.compile(r"\bdvir_hayny\b"), "Гайнин двір"),
+    (re.compile(r"\bdvory_rik\b"), "кидок дворів"),
+    (re.compile(r"\b(?:mira_seredni|ruky_zhnyva|susheni_plody)\b"), "рушій"),
+    (re.compile(r"(?<!\[)\bМОДЕЛЬ\b"), "оцінка"),
+)
+
+
+# слова, які чіпаємо лише у видимому тексті й підказках (data-z/n/q), не в класах та іконках
+_SLOVA = (
+    (re.compile(r"\bmayno(?:\s+[a-z_]+(?:\.[a-z_]+)*)?(?![a-z_])"), "стан двору"),
+    (re.compile(r"\bkanon\b"), "канон книги"),
+    (re.compile(r"\bmistsevist\b"), "опис місцевості"),
+    (re.compile(r"\blyudy\b"), "люди"),
+    (re.compile(r"\bsluzhba\b"), "служба"),
+    (re.compile(r"(рушій|ділянки села|кидок)\.[a-z_][a-z_.0-9]*"), r"\1"),
+    (re.compile(r"\bsvit\.(?=кидок)"), ""),
+    (re.compile(r"рушій\s*→\s*рушій"), "рушій"),
+    (re.compile(r"\bbazovi\b"), "базових"),
+    (re.compile(r"\bslava\b"), "слава"),
+    (re.compile(r"\bkanal:"), "збут:"),
+    (re.compile(r"\bstan:"), "стан:"),
+    (re.compile(r"«daie»"), "«дає»"),
+    (re.compile(r"(журнал кидків»?)(,?\s*[\d.]*\s*)«?журнал кидків»?"), r"\1\2"),
+)
+_VNUTR = re.compile(r"(\[[^\[\]]*)\[([^\[\]]*)\]")  # [МОДЕЛЬ; … [журнал …] …] → [МОДЕЛЬ; … (журнал …) …]
+_ATR = re.compile(r'(data-[znq]=")([^"]*)(")')
+
+
+def _slova(x):
+    for rx, slovo in _SLOVA:
+        x = rx.sub(slovo, x)
+    while _VNUTR.search(x):
+        x = _VNUTR.sub(r"\1(\2)", x)
+    return x
+
+
+def dlia_chytacha(s):
+    """HTML сторінки → той самий HTML без шляхів до файлів і назв полів (і в тексті, і в підказках)."""
+    if not s:
+        return s
+    for rx, slovo in _CHYT:
+        s = rx.sub(slovo, s)
+    out = []
+    for part in re.split(r"(<(?:script|style)\b.*?</(?:script|style)>|<[^>]+>)", s, flags=re.S):
+        if part.startswith("<script") or part.startswith("<style"):
+            out.append(part)
+        elif part.startswith("<"):
+            out.append(_ATR.sub(lambda m: m.group(1) + _slova(m.group(2)) + m.group(3), part))
+        else:
+            out.append(_slova(part))
+    return zvychni_miry("".join(out))
+
+
+# --- Звичні міри для Дена (14.12.2026: «для мене хай буде в кг, грамах, літрах… а в самій книзі — як тоді міряли»).
+# На сторінці двору біля кожної тодішньої міри — сучасна, з «≈», бо це оцінка моделі (doslidzhennya/yadro/yadro-dani.json
+# → odynytsi; hospodarstvo-torhivlya.md §5.2). Розділи книги не чіпаємо.
+SUCH = {
+    "міра": (45, "кг"),        # зерно: ≈три місяці хліба й каші на дорослого, 40–50 кг [МОДЕЛЬ]
+    "міра_солі": (70, "кг"),   # та сама посудина ≈60 л; сіль важча за зерно (≈1,2 кг/л проти ≈0,75) [МОДЕЛЬ]
+    "копиця": (350, "кг"),     # корм 1 голові ВРХ на 1–1,5 міс., ≈8–10 кг сіна на день [МОДЕЛЬ]
+    "головка": (2.5, "кг"),    # 2–3 кг сиру з 20–30 л молока (hospodarstvo-torhivlya.md §5.2)
+    "верста": (1.07, "км"),    # 500 сажнів
+    "крок": (0.75, "м"),
+    "відро": (7, "л"),
+    "кадка": (40, "л"),        # мала дубова кадка в ямі [МОДЕЛЬ]
+    "кошик": (12, "кг"),
+    "в'язка": (2, "кг"),
+    "шматок": (1, "кг"),
+    "горщик": (2, "л"),
+    "мішечок": (3, "кг"),
+    "мішок": (30, "кг"),
+}
+_ODN = {"міри": "міра", "мір": "міра", "міра": "міра", "копиць": "копиця", "копиці": "копиця", "копиця": "копиця",
+        "головок": "головка", "головки": "головка", "головка": "головка", "верст": "верста", "версти": "верста",
+        "верста": "верста", "кроків": "крок", "кроки": "крок", "крок": "крок", "відра": "відро", "відер": "відро"}
+_N = r"\d+(?:[.,]\d+)?(?:/\d+)?"
+_MIRA = re.compile(r"(?<![\d/,.])(" + _N + r"(?:\s*[–-]\s*" + _N + r")?|пів)\s*("
+                   + "|".join(sorted(_ODN, key=len, reverse=True)) + r")(?![а-яіїєґ'’])(?!\s*\(≈)")
+
+
+def _chyslo(t):
+    if t == "пів":
+        return 0.5
+    if "/" in t:
+        a, b = t.split("/")
+        return float(a.replace(",", ".")) / float(b)
+    return float(t.replace(",", "."))
+
+
+def _format(v, u):
+    if u == "кг" and v >= 1000:
+        v, u = v / 1000, "т"
+    if u == "м" and v >= 1000:
+        v, u = v / 1000, "км"
+    if u == "т":
+        s = f"{v:.1f}" if v < 10 else f"{round(v):d}"
+    elif v >= 100:
+        s = f"{int(round(v / 5) * 5):d}"  # ≈518 кг — хибна точність; до 5 кг
+    elif v < 10 and abs(v - round(v)) > 0.05:
+        s = f"{v:.1f}"
+    else:
+        s = f"{round(v):d}"
+    return s.replace(".", ",").replace(",0", "") if s.endswith(",0") else s.replace(".", ","), u
+
+
+def suchasne(k, odn, k2=None):
+    """k (або k–k2) одиниць тодішньої міри → «≈140 кг», «≈290–540 кг»."""
+    f, u = SUCH[odn]
+    if k2 is None:
+        s, uu = _format(k * f, u)
+        return f"≈{s} {uu}"
+    s2, uu = _format(k2 * f, u)
+    s1, u1 = _format(k * f, u)
+    if u1 != uu:  # 0,6 т–1,4 т → у тоннах обидва
+        s1 = f"{k * f / 1000:.1f}".replace(".", ",")
+    return f"≈{s1}–{s2} {uu}"
+
+
+def zvychni_miry(s):
+    """Після «3,11 міри», «36 копиць», «20 верст», «100 кроків» — сучасна міра (лише в тексті, не в тегах).
+    Поза дужками — «(≈140 кг)», усередині дужок — «, ≈140 кг», щоб не було дужок у дужках.
+    Сіль шукаємо і в сусідніх тегах: у коморі «сіль» і «0,6 міри» — різні клітинки."""
+    out, bufer = [], ""
+    for part in re.split(r"(<[^>]+>)", s):
+        if part.startswith("<"):
+            out.append(part)
+            if re.match(r"</?(?:button|td|tr|li|p|div)\b", part):
+                bufer += " ¶ "
+            continue
+        def rep(m, part=part):
+            odn = _ODN[m.group(2)]
+            pered = (bufer + part[:m.start()])[-16:]
+            pislia = part[m.end():m.end() + 8]
+            if re.search(r"км\s*≈\s*$", pered):  # підпис масштабу «10 км ≈ 9 верст» — км уже є
+                return m.group(0)
+            if odn == "міра" and (re.match(r"\s*сол", pislia) or re.search(r"(сіль|солі)[^¶]{0,4}$", pered)):
+                odn = "міра_солі"
+            try:
+                ch = re.split(r"\s*[–-]\s*", m.group(1))
+                k2 = _chyslo(ch[1]) if len(ch) > 1 else None
+                su = suchasne(_chyslo(ch[0]), odn, k2)
+            except (ValueError, KeyError, ZeroDivisionError):
+                return m.group(0)
+            ryadok = (bufer + part[:m.start()]).rsplit("¶", 1)[-1]
+            v_duzhkah = ryadok.count("(") > ryadok.count(")")
+            return f"{m.group(0)}, {su}" if v_duzhkah else f"{m.group(0)} ({su})"
+        nove = _MIRA.sub(rep, part)
+        out.append(nove)
+        bufer = (bufer + part)[-200:]
+    return "".join(out)

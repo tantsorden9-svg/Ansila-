@@ -309,8 +309,14 @@ def ikona(nazva):
 
 
 def chyslo(s):
-    m = re.search(r"\d+(?:[.,]\d+)?", str(s))
-    return float(m.group(0).replace(",", ".")) if m else None
+    s = str(s)
+    m = re.search(r"\d+(?:[.,]\d+)?", s)
+    if m:
+        return float(m.group(0).replace(",", "."))
+    for zn, v in (("½", .5), ("¼", .25), ("¾", .75), ("пів", .5)):
+        if zn in s:
+            return v
+    return None
 
 
 def nema(q):
@@ -724,7 +730,9 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
                 shk.append(f'<div class="shk"><div class="shk-t"><b>{e(n)}</b> вистачить ≈на {mis:.0f} міс. ({m.group(1)} душі)</div>'
                            f'<div class="shk-b"><span style="width:{min(100, mis / 12 * 100):.0f}%"></span></div></div>')
         o.append("".join(shk))
-        o.append('<div class="sitka">' + "".join(kl(*r, cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in kom + sil) + "</div>")
+        def nul(q):  # «≈0,00 копиця» — читачеві просто «нема»
+            return "нема" if chyslo(q) is not None and chyslo(q) < 0.005 else q
+        o.append('<div class="sitka">' + "".join(kl(r[0], nul(r[1]), *r[2:], cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in kom + sil) + "</div>")
     # --- худоба за статтю
     hs = hudoba_za_stattiu(d, yadro)
     if hs:
@@ -796,6 +804,9 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append('<h3>Інше</h3><div class="sitka">' + "".join(kl(*r) for r in reshta) + "</div>")
     if dubli:
         o.append(f'<p class="legend">Не показано окремо, бо вже є в коморі: {e(", ".join(dubli))}.</p>')
+    o.append('<p class="legend">Міри: у книзі — як тоді міряли, тут поруч — у звичних. '
+             'Міра зерна ≈45 кг · міра солі ≈70 кг · копиця сіна ≈350 кг · головка сиру ≈2,5 кг · '
+             'відро ≈7 л · верста ≈1,07 км · крок ≈0,75 м. Це оцінки [МОДЕЛЬ], бо посудини й копиці тоді не мали однієї мірки.</p>')
     o.append('<p class="legend"><i class="mk">≈</i> оцінка [МОДЕЛЬ] · <i class="mk">?</i> невідомо · сіре — уже нема · '
              'торкни будь-що — звідки воно й що з ним. Числа міняються після кожного розділу.</p>')
     sprite = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'

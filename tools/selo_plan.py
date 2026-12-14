@@ -16,14 +16,16 @@ from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, POLE, CHERV,
 e = html.escape
 
 STATOK = {1: ("голод", "#9C3B2E"), 2: ("бідний", "#C27A4A"), 3: ("середній", "#C9AE6C"), 4: ("заможний", "#8E9A62"), 5: ("багатий", "#5E7F4F")}
-KOROTKO = {1: "Ансіли", 2: "брата", 3: "Гайни", 4: "Мерили", 5: "старости", 6: "ткалі", 7: "з волами", 8: "третій з кутка",
-           9: "повитухи", 10: "з-під кручі", 11: "з бугаєм", 12: "коновала", 13: "Аудагіса", 14: "Гунтилиної невістки",
-           15: "Аудагісового свата", 16: "«троє чоловіків»", 17: "Ратілиної рідні", 18: "незгаданий 1", 19: "пастуха", 20: "незгаданий 3"}
 # (x, y) на полотні 480×400 [МОДЕЛЬ]
 MISTSE = {1: (372, 205), 3: (420, 168), 4: (395, 252), 2: (262, 196), 9: (215, 245), 12: (300, 250), 13: (176, 196),
           15: (140, 240), 16: (250, 142), 17: (345, 132), 18: (170, 142), 20: (372, 80), 19: (268, 84),
           5: (70, 92), 6: (110, 60), 7: (40, 140), 8: (128, 112), 14: (64, 190),
           10: (128, 330), 11: (236, 316)}
+
+
+def korotko(dvir):
+    """Підпис хати на плані — ім'я двору з тріски («Ґудилубів», «Мерили»), без пояснень у дужках."""
+    return re.split(r" — | \(", dvir or "")[0].strip()
 
 
 def hata(o, x, y, n, st, holovna=False):
@@ -103,7 +105,7 @@ def plan_sela(dv):
         if holovna:
             o.append(f'<circle cx="{x}" cy="{y}" r="22" fill="{CHERV}" opacity=".1" stroke="{CHERV}" stroke-width=".8" stroke-dasharray="2 2"/>')
         hata(o, x, y, n, r.get("statok"), holovna)
-        napys(o, x, y + (24 if holovna else 19), KOROTKO.get(n, ""), 8 if not holovna else 9, kolir=CHERV if holovna else INK, bold=holovna)
+        napys(o, x, y + (24 if holovna else 19), korotko(rr.get(n, {}).get("dvir", "")), 8 if not holovna else 9, kolir=CHERV if holovna else INK, bold=holovna)
         o.append("</g>")
     # кіл бугая біля 11
     bx, by = MISTSE[11]
@@ -138,7 +140,7 @@ def blok_sela(dv):
         nz, kol = STATOK.get(st, ("?", "#999"))
         tochky = "".join(f'<i class="{"on" if j < (st or 0) else ""}" style="{f"background:{kol}" if j < (st or 0) else ""}"></i>' for j in range(5))
         hto = r.get("hto", "")
-        hto_k = hto if hto and hto != "[?]" else "люди не названі [?]"
+        hto_k = hto.split(" (ім'я — кидок")[0] if hto and hto != "[?]" else "?"
         if len(hto_k) > 90:
             hto_k = hto_k[:88].rsplit(" ", 1)[0] + "…"
         ri = ruky_ikony(r.get("ruky"))
@@ -167,7 +169,7 @@ def selo_html(dv):
             "Мерилин — при ньому, Гайнин — за тином, а ще є «дальній кут» і хати «з-під кручі» та «над річкою».</p>"
             f'<figure class="khk">{plan_sela(dv)}</figure>'
             + blok_sela(dv)
-            + '<p class="de">● — дорослі, • — діти (за тріскою). «[?]» — двір є, а людей книга ще не назвала: їх назве кидок, коли двір увійде в розділ.</p>')
+            + '<p class="de">● — дорослі, • — діти (за тріскою). Імена господарів, яких книга не назвала, кинуто за звичаєм і записано в журнал кидків.</p>')
 
 
 CSS = """

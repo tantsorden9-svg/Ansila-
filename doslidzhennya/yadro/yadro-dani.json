@@ -842,7 +842,7 @@
     }
   ],
   "znos": {
-    "_pro": "Знос — групами (вибір користувача); поштучно — лише важливі речі. Кожна група має бали стану 0–10 (10 — нове). Щосезону бали падають на «spad_na_sezon» × множники; на порозі — подія «треба лагодити». Лагодження повертає бали й коштує праці й матеріалу.",
+    "_pro": "Знос — групами (вибір користувача); поштучно — лише важливі речі. Кожна група має бали стану 0–10 (10 — нове). Щосезону бали падають на «spad_na_sezon» × множники; на порозі — подія «треба лагодити». Лагодження повертає бали й коштує праці й матеріалу. З 14.12.2026 (Ден: «всі речі мають свою прочність») — кожна річ має свої бали: rechi_normy (дослідження doslidzhennya/rechi-sluzhba.md), рахує tools/rechi.py; групи instrument/odyah/posud/snasti — середнє речей в ужитку.",
     "hrupy": [
       {
         "id": "dakh_stiny",
@@ -1187,7 +1187,2220 @@
         "sluzhba": "12–25 років до повного перекриття",
         "mitka": "АНАЛОГІЯ + МОДЕЛЬ (див. dakh_stiny)"
       }
-    ]
+    ],
+    "rechi_normy": {
+      "_pro": "Строки служби й поломки речей для черняхівського (готського) села на Південному Бузі біля гирла Синюхи, 375–390 рр. Шкала стану 0–10 (10 — нове). sluzhba_rokiv — повний строк до викидання при звичайному селянському вжитку, ВКЛЮЧНО зі звичайними ремонтами та типовими випадками. vzhytok — інтенсивність використання за сезон (0 — не використовують, 1 — звичайно, до 1.5 — важко). vypadok.shans_za_sezon — частка за сезон (лише в сезонах із поля sezony, якщо воно є); naslidok — мінус балів або 'зламано'/'втрачено'. lahodzhennia: vidnovliuie_baliv — скільки балів повертає ремонт, але не вище maks_pislia_remontu; zaminiuiut_pislia_remontiv — після скількох ремонтів річ міняють (0 — не лагодять). Пропозиція (модель): кожен ремонт знижує maks_pislia_remontu на 1. znos_za_sezon_pry_vzhytku_1 — ПОХІДНЕ число (модель): балів зносу за сезон при vzhytok=1, підібране так, щоб із ремонтами й випадками річ у середньому доживала до середини sluzhba_rokiv; поріг непридатності — 2 бали. Фактичний знос = це число × vzhytok сезону. Якщо число більше 10 (постоли, стріли, петля), річ витратна: зношується за один сезон, і рушій має просто видавати нову. vpevnenist: 'дослідження' — пряме джерело про черняхівську культуру/епоху (часто лише про існування й будову речі, а строк — оцінка, це сказано в prymitka); 'аналогія' — етнографія XVIII–XX ст., етноархеологія інших народів, експериментальна археологія; 'модель' — моя оцінка без прямого джерела. varianty/chastyny — уточнення для складених або двоваріантних речей; рушій може брати їх замість загальних чисел.",
+      "rechi": {
+        "сорочка льняна (щоденна)": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            1,
+            2
+          ],
+          "shcho_znoshuietsia": "лікті, комір і пахви (ластки), поділ; полотно рідшає від прання в лузі й биття праником",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.8,
+            "vesna": 1,
+            "lito": 1.3
+          },
+          "vypadok": [
+            {
+              "shcho": "зачепилась і порвалась",
+              "shans_za_sezon": 0.05,
+              "naslidok": -2
+            },
+            {
+              "shcho": "пропалена іскрою з вогнища",
+              "shans_za_sezon": 0.01,
+              "naslidok": -4
+            },
+            {
+              "shcho": "вкрадена з сушіння",
+              "shans_za_sezon": 0.005,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "1–2 години",
+            "materialy": "латка з полотна, лляна нитка",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 5,
+            "prymitka": "зношену пускають на онучі, пелюшки, ганчір'я"
+          },
+          "dzherela": [
+            {
+              "nazva": "Натільний одяг як компонент українського костюма ХІХ – поч. ХХ ст. (буденні, пожнивні, святкові сорочки; білизну забезпечувала дружина)",
+              "url": "https://osvita.ua/vnz/reports/culture/10967/",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "лікті протерлись до дір, комір посірів",
+          "prymitka": "Етнографія XIX ст. дає лише побут (жених приносив 2–3 сорочки, білизну забезпечувала дружина); строк служби — оцінка.",
+          "znos_za_sezon_pry_vzhytku_1": 2.31
+        },
+        "сорочка льняна (святкова)": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            5,
+            20
+          ],
+          "shcho_znoshuietsia": "вишивка й комір; у скрині — міль і миші, жовтіє на згинах",
+          "vzhytok": {
+            "osin": 0.25,
+            "zyma": 0.15,
+            "vesna": 0.15,
+            "lito": 0.1
+          },
+          "vypadok": [
+            {
+              "shcho": "попсована міллю чи мишами в скрині",
+              "shans_za_sezon": 0.02,
+              "naslidok": -2
+            },
+            {
+              "shcho": "пляма від воску чи вина",
+              "shans_za_sezon": 0.02,
+              "naslidok": -1
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "кілька вечорів",
+            "materialy": "полотно, нитки для вишивки",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "весільну сорочку часто бережуть до смерті"
+          },
+          "dzherela": [
+            {
+              "nazva": "Натільний одяг як компонент українського костюма ХІХ – поч. ХХ ст. (буденні, пожнивні, святкові сорочки; білизну забезпечувала дружина)",
+              "url": "https://osvita.ua/vnz/reports/culture/10967/",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "пожовкла на згинах, пахне скринею",
+          "prymitka": "Осінь вище через весілля після жнив.",
+          "znos_za_sezon_pry_vzhytku_1": 1.17
+        },
+        "штани вовняні": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            2,
+            4
+          ],
+          "shcho_znoshuietsia": "коліна, сидіння, низ холош біля онуч",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.2,
+            "vesna": 1,
+            "lito": 0.5
+          },
+          "vypadok": [
+            {
+              "shcho": "міль у теплу пору при зберіганні",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2,
+              "sezony": [
+                "vesna",
+                "lito"
+              ]
+            },
+            {
+              "shcho": "пропалені біля вогню",
+              "shans_za_sezon": 0.02,
+              "naslidok": -3
+            },
+            {
+              "shcho": "розійшовся шов",
+              "shans_za_sezon": 0.04,
+              "naslidok": -1
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "2–3 години",
+            "materialy": "латка з вовняного сукна, вовняна нитка",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 4,
+            "prymitka": "останні шматки — на онучі"
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "коліна витерлись до блиску, на сідниці латка",
+          "prymitka": "Влітку частину роботи могли робити в лляних штанях, тому влітку вжиток знижено.",
+          "znos_za_sezon_pry_vzhytku_1": 1.12
+        },
+        "кожух (4 овчини)": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            8,
+            20
+          ],
+          "shcho_znoshuietsia": "шви під пахвами, поли й комір; хутро лисіє, шкіра дубіє після намокання",
+          "vzhytok": {
+            "osin": 0.6,
+            "zyma": 1.3,
+            "vesna": 0.4,
+            "lito": 0
+          },
+          "vypadok": [
+            {
+              "shcho": "міль або миші під час літнього зберігання",
+              "shans_za_sezon": 0.04,
+              "naslidok": -2,
+              "sezony": [
+                "lito",
+                "vesna"
+              ]
+            },
+            {
+              "shcho": "намок і задубів, пересушений біля вогню",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2,
+              "sezony": [
+                "osin",
+                "zyma"
+              ]
+            },
+            {
+              "shcho": "вкрадено",
+              "shans_za_sezon": 0.005,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам або кушнір",
+            "chas": "1–2 дні",
+            "materialy": "латка з овчини, жильна чи лляна нитка, жир для м'якості шкіри",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 6,
+            "prymitka": "старий кожух перешивають на дитину чи на безрукавку"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вікіпедія: Кожух; Укрінформ «Мандрівка в світ столітніх кожухів» (кожухи передавали з покоління в покоління)",
+              "url": "https://www.ukrinform.ua/rubric-regions/3196801-mandrivka-v-svit-stolitnih-kozuhiv.html",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Іван Франко, «Історія кожуха» (кожух переходить між власниками, латається й перешивається)",
+              "url": "https://osvita.ua/school/literature/f/76537/",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "поли витерлись, хутро на ліктях вилізло",
+          "prymitka": "Кожухи XIX–XX ст. носили десятиліттями й передавали в родині; для 4-овчинного короткого кожуха взято нижчу межу.",
+          "znos_za_sezon_pry_vzhytku_1": 0.26
+        },
+        "шапка повстяна чи хутряна": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            3,
+            6
+          ],
+          "shcho_znoshuietsia": "повсть звалюється й протирається на маківці; хутро лисіє",
+          "vzhytok": {
+            "osin": 0.8,
+            "zyma": 1.2,
+            "vesna": 0.6,
+            "lito": 0.2
+          },
+          "vypadok": [
+            {
+              "shcho": "загублено (вітер, ліс, річка)",
+              "shans_za_sezon": 0.02,
+              "naslidok": "втрачено"
+            },
+            {
+              "shcho": "міль",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2,
+              "sezony": [
+                "vesna",
+                "lito"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам або господиня",
+            "chas": "година",
+            "materialy": "латка з повсті чи хутра",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "шапка злиняла й обвисла",
+          "znos_za_sezon_pry_vzhytku_1": 0.59
+        },
+        "ремінь шкіряний з пряжкою": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            4,
+            10
+          ],
+          "shcho_znoshuietsia": "шкіра тріскається біля дірок і біля пряжки; язичок пряжки гнеться",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "язичок пряжки зламався",
+              "shans_za_sezon": 0.01,
+              "naslidok": -3
+            },
+            {
+              "shcho": "ремінь порвався біля дірки",
+              "shans_za_sezon": 0.015,
+              "naslidok": -4
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (шкіра), коваль (пряжка)",
+            "chas": "година; коваль — пів дня",
+            "materialy": "новий кінець ременя, новий язичок",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "пряжку зазвичай переносять на новий ремінь"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вікіпедія: Черняхівська культура (залізні пряжки, фібули, кістяні гребені як характерні вироби)",
+              "url": "https://uk.wikipedia.org/wiki/Черняхівська_культура",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "ремінь потріскався біля дірок",
+          "prymitka": "Залізні пряжки й кінчики ременів — характерні черняхівські речі (існування — дослідження, строк — модель).",
+          "znos_za_sezon_pry_vzhytku_1": 0.44
+        },
+        "онучі вовняні": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            0.5,
+            1
+          ],
+          "shcho_znoshuietsia": "п'ята й пальці; звалюються від вологи",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.3,
+            "vesna": 1,
+            "lito": 0.5
+          },
+          "vypadok": [
+            {
+              "shcho": "згоріли, сушачись біля вогню",
+              "shans_za_sezon": 0.03,
+              "naslidok": -5
+            },
+            {
+              "shcho": "загубились",
+              "shans_za_sezon": 0.02,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "пів години",
+            "materialy": "латка з сукна або перемотати іншим боком",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 7,
+            "zaminiuiut_pislia_remontiv": 2,
+            "prymitka": "потім — ганчір'я"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вікіпедія: Постоли (сиром'ятна шкіра, онучі, просочування дьогтем)",
+              "url": "https://uk.wikipedia.org/wiki/Постоли",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "онуча протерлась на п'яті, мокра й холодна",
+          "prymitka": "На Гуцульщині взимку мотали кілька онуч одна на одну (етнографія).",
+          "znos_za_sezon_pry_vzhytku_1": 3.47
+        },
+        "постоли з сириці": {
+          "katehoriia": "взуття",
+          "sluzhba_rokiv": [
+            0.17,
+            0.33
+          ],
+          "shcho_znoshuietsia": "підошва під п'ятою й пальцями протирається; рвуться волоки (ремінці)",
+          "vzhytok": {
+            "osin": 1.2,
+            "zyma": 0.8,
+            "vesna": 1.3,
+            "lito": 0.6
+          },
+          "vypadok": [
+            {
+              "shcho": "розмокли й розлізлись",
+              "shans_za_sezon": 0.1,
+              "naslidok": -3,
+              "sezony": [
+                "osin",
+                "vesna"
+              ]
+            },
+            {
+              "shcho": "пересушені біля вогню, задубіли й тріснули",
+              "shans_za_sezon": 0.05,
+              "naslidok": -3,
+              "sezony": [
+                "osin",
+                "zyma"
+              ]
+            },
+            {
+              "shcho": "погриз собака",
+              "shans_za_sezon": 0.03,
+              "naslidok": -4
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "15 хв — нові волоки; година — латка",
+            "materialy": "сириця, ремінці, дьоготь/жир для просочення",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 7,
+            "zaminiuiut_pislia_remontiv": 2,
+            "prymitka": "нову пару роблять з того ж шматка воловини за вечір"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вікіпедія: Постоли (сиром'ятна шкіра, онучі, просочування дьогтем)",
+              "url": "https://uk.wikipedia.org/wiki/Постоли",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Вікіпедія (рос.): Лапти — селянин зношував 50–60 пар на рік (розрахунки Л. Мілова)",
+              "url": "https://ru.wikipedia.org/wiki/Лапти",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "постоли розлізлись, пальці мокнуть",
+          "prymitka": "Прямих даних про строк сирицевих постолів немає. Ліве лико зношувалось за 4–10 днів (50–60 пар на рік) — це нижня межа для слабшого матеріалу; сириця значно міцніша. Влітку багато ходили босоніж — вжиток знижено.",
+          "znos_za_sezon_pry_vzhytku_1": 12.47
+        },
+        "чоботи шкіряні": {
+          "katehoriia": "взуття",
+          "sluzhba_rokiv": [
+            1,
+            3
+          ],
+          "shcho_znoshuietsia": "підошва під передньою частиною стопи; шов між підошвою й халявою",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1.2,
+            "lito": 0.4
+          },
+          "vypadok": [
+            {
+              "shcho": "розійшовся шов",
+              "shans_za_sezon": 0.05,
+              "naslidok": -2
+            },
+            {
+              "shcho": "пропалені біля вогню",
+              "shans_za_sezon": 0.02,
+              "naslidok": -3
+            },
+            {
+              "shcho": "вкрадено",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "шевець або сам",
+            "chas": "день",
+            "materialy": "нова підошва чи латка, дратва, віск, жир",
+            "vidnovliuie_baliv": 4,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [
+            {
+              "nazva": "Arming shoes of the fifteenth century (Acta Periodica Duellatorum): найчастіше підошви середньовічного взуття протерті під передньою частиною стопи",
+              "url": "https://bop.unibe.ch/apd/article/download/6859/9745/24667",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "підошва протерлась під пальцями, чобіт пропускає воду",
+          "prymitka": "Чоботи — дорожча річ, на селі їх бережуть: улітку босоніж або постоли.",
+          "znos_za_sezon_pry_vzhytku_1": 1.99
+        },
+        "рукавиця заяча": {
+          "katehoriia": "одяг",
+          "sluzhba_rokiv": [
+            1,
+            3
+          ],
+          "shcho_znoshuietsia": "тонка заяча шкура рветься, хутро сиплеться на долоні",
+          "vzhytok": {
+            "osin": 0.4,
+            "zyma": 1.3,
+            "vesna": 0.3,
+            "lito": 0
+          },
+          "vypadok": [
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.05,
+              "naslidok": "втрачено",
+              "sezony": [
+                "osin",
+                "zyma",
+                "vesna"
+              ]
+            },
+            {
+              "shcho": "порвалась",
+              "shans_za_sezon": 0.05,
+              "naslidok": -3,
+              "sezony": [
+                "osin",
+                "zyma",
+                "vesna"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "година",
+            "materialy": "жильна чи лляна нитка, клапоть шкури",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 7,
+            "zaminiuiut_pislia_remontiv": 2
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "рукавиця облізла на долоні",
+          "znos_za_sezon_pry_vzhytku_1": 1.7
+        },
+        "торба шкіряна": {
+          "katehoriia": "особисте",
+          "sluzhba_rokiv": [
+            3,
+            8
+          ],
+          "shcho_znoshuietsia": "ремінь і шви на кутах; дно протирається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "відірвався ремінь",
+              "shans_za_sezon": 0.03,
+              "naslidok": -3
+            },
+            {
+              "shcho": "миші прогризли (якщо лежить з їжею)",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2
+            },
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "година",
+            "materialy": "ремінь, латка, дратва",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "кут торби протерся, шов розлазиться",
+          "znos_za_sezon_pry_vzhytku_1": 0.37
+        },
+        "гребінь кістяний": {
+          "katehoriia": "особисте",
+          "sluzhba_rokiv": [
+            3,
+            10
+          ],
+          "shcho_znoshuietsia": "зубці ламаються (спершу крайні й тонкі); накладки тріскаються",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "впав чи наступили — зламано кілька зубців",
+              "shans_za_sezon": 0.04,
+              "naslidok": -2
+            },
+            {
+              "shcho": "тріснула накладка",
+              "shans_za_sezon": 0.01,
+              "naslidok": -5
+            },
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (підпиляти), різьбяр по кістці (замінити вкладиш)",
+            "chas": "година — сам; день — майстер",
+            "materialy": "кістяний чи роговий вкладиш, залізні чи бронзові заклепки",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "гребенем із кількома зламаними зубцями користуються далі"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вдовченков Е.В. Позднеантичные костяные гребни с территории Нижнего Подонья, 2025 (будова трьохшарових гребенів, заклепки, обламані зуби)",
+              "url": "https://pdfs.semanticscholar.org/bee6/5c725263c13a7c37848b3c63fdb330d2a562.pdf",
+              "typ": "дослідження"
+            },
+            {
+              "nazva": "Вікіпедія: Черняхівська культура (залізні пряжки, фібули, кістяні гребені як характерні вироби)",
+              "url": "https://uk.wikipedia.org/wiki/Черняхівська_культура",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "у гребені бракує трьох зубців",
+          "prymitka": "Черняхівські гребені — трьохшарові: вкладиші з зубцями затиснуті між накладками на залізних чи бронзових заклепках, тож вкладиш можна замінити. У похованні з Кузнецовського I при гребені лежали 15 обламаних зубців. Строк служби — модель.",
+          "znos_za_sezon_pry_vzhytku_1": 0.23
+        },
+        "фібула (бронзова/залізна)": {
+          "katehoriia": "особисте",
+          "sluzhba_rokiv": [
+            5,
+            30
+          ],
+          "shcho_znoshuietsia": "голка й пружина (часто з одного дроту) — гнуться й ламаються; залізна ще й іржавіє",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась голка чи пружина",
+              "shans_za_sezon": 0.01,
+              "naslidok": -4
+            },
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.004,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "коваль чи ювелір (бронзоливарник)",
+            "chas": "пів дня",
+            "materialy": "новий дріт для голки й пружини",
+            "vidnovliuie_baliv": 4,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "сліди ремонту на фібулах — звична археологічна ознака"
+          },
+          "dzherela": [
+            {
+              "nazva": "Вікіпедія: Черняхівська культура (залізні пряжки, фібули, кістяні гребені як характерні вироби)",
+              "url": "https://uk.wikipedia.org/wiki/Черняхівська_культура",
+              "typ": "дослідження"
+            },
+            {
+              "nazva": "Legio X Fretensis wiki: Фібула (будова; сліди ремонту як звична ознака)",
+              "url": "https://x-legio.com/wiki/fibula",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "фібула не тримає — голка погнулась",
+          "varianty": {
+            "бронзова": {
+              "sluzhba_rokiv": [
+                10,
+                30
+              ]
+            },
+            "залізна": {
+              "sluzhba_rokiv": [
+                5,
+                15
+              ],
+              "prymitka": "іржа; у вогкій хаті ще й -1 бал на рік"
+            }
+          },
+          "znos_za_sezon_pry_vzhytku_1": 0.13
+        },
+        "ніж залізний з роговим руків'ям": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            3,
+            10
+          ],
+          "shcho_znoshuietsia": "лезо сточується від постійного точіння й вужчає; рогове руків'я тріскається й хитається",
+          "vzhytok": {
+            "osin": 1.2,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            },
+            {
+              "shcho": "руків'я тріснуло",
+              "shans_za_sezon": 0.02,
+              "naslidok": -2
+            },
+            {
+              "shcho": "лезо зламалось",
+              "shans_za_sezon": 0.005,
+              "naslidok": "зламано"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (оселок, нове руків'я), коваль (перекувати)",
+            "chas": "руків'я — день; коваль — пів дня",
+            "materialy": "ріг, оселок, березова смола",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "щотижневе підгострювання — частина звичайного вжитку, не ремонт"
+          },
+          "dzherela": [
+            {
+              "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+              "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "лезо сточилось до вузької смужки",
+          "prymitka": "Осінь вище через забій худоби.",
+          "znos_za_sezon_pry_vzhytku_1": 0.29
+        },
+        "кресало з кременем": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "кремінь затуплюється й сколюється (міняють часто); саме кресало стирається повільно",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.2,
+            "vesna": 1,
+            "lito": 0.8
+          },
+          "vypadok": [
+            {
+              "shcho": "загублено кремінь чи трут",
+              "shans_za_sezon": 0.03,
+              "naslidok": -3
+            },
+            {
+              "shcho": "загублено кресало",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "кілька хвилин — новий кремінь",
+            "materialy": "кремінь, трут",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 10
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "кремінь затупився, іскра ледь сиплеться",
+          "prymitka": "Кремінь — витратний матеріал; балами 0–10 тут описане кресало разом із кременем.",
+          "znos_za_sezon_pry_vzhytku_1": 0.37
+        },
+        "писало кістяне": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            3,
+            10
+          ],
+          "shcho_znoshuietsia": "вістря стирається й ламається",
+          "vzhytok": {
+            "osin": 0.3,
+            "zyma": 0.4,
+            "vesna": 0.3,
+            "lito": 0.2
+          },
+          "vypadok": [
+            {
+              "shcho": "вістря зламалось",
+              "shans_za_sezon": 0.02,
+              "naslidok": -4
+            },
+            {
+              "shcho": "загублено",
+              "shans_za_sezon": 0.01,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів години",
+            "materialy": "кістка, ніж, оселок",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "вістря писала стерлось",
+          "znos_za_sezon_pry_vzhytku_1": 0.92
+        },
+        "сокира (залізо + топорище)": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            10,
+            30
+          ],
+          "shcho_znoshuietsia": "топорище тріскається біля обуха й розхитується (міняють кожні 1–4 роки); лезо щербиться",
+          "vzhytok": {
+            "osin": 1.2,
+            "zyma": 1.3,
+            "vesna": 1,
+            "lito": 0.7
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалось топорище",
+              "shans_za_sezon": 0.05,
+              "naslidok": -5
+            },
+            {
+              "shcho": "лезо вищербилось об сучок чи камінь",
+              "shans_za_sezon": 0.04,
+              "naslidok": -2
+            },
+            {
+              "shcho": "сокира злетіла з топорища й загубилась у воді",
+              "shans_za_sezon": 0.003,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (топорище), коваль (наварити й відтягнути лезо)",
+            "chas": "топорище — день; коваль — пів дня",
+            "materialy": "ясен, граб чи клен на топорище, клин; залізо чи сталь для наварки",
+            "vidnovliuie_baliv": 5,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 10,
+            "prymitka": "залізну частину міняють лише після кількох наварок"
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "топорище хитається, лезо в щербинах",
+          "znos_za_sezon_pry_vzhytku_1": 0.1
+        },
+        "серп": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            3,
+            10
+          ],
+          "shcho_znoshuietsia": "лезо тупиться, насічка (зубчики) стирається; руків'я розхитується",
+          "vzhytok": {
+            "osin": 0.3,
+            "zyma": 0,
+            "vesna": 0,
+            "lito": 1.5
+          },
+          "vypadok": [
+            {
+              "shcho": "зламався об камінь",
+              "shans_za_sezon": 0.02,
+              "naslidok": "зламано",
+              "sezony": [
+                "lito",
+                "osin"
+              ]
+            },
+            {
+              "shcho": "загублено в стерні",
+              "shans_za_sezon": 0.02,
+              "naslidok": "втрачено",
+              "sezony": [
+                "lito",
+                "osin"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (оселок), коваль (насікти, відтягнути)",
+            "chas": "коваль — кілька годин",
+            "materialy": "оселок, нове руків'я",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [
+            {
+              "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+              "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "серп затупився, ріже, а не жне",
+          "prymitka": "Серпи — найчастіша черняхівська землеробська знахідка (дослідження). Строк служби — модель.",
+          "znos_za_sezon_pry_vzhytku_1": 0.61
+        },
+        "коса": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "лезо щербиться й тупиться; кріплення до кісся (кільце, клин) слабне",
+          "vzhytok": {
+            "osin": 0.3,
+            "zyma": 0,
+            "vesna": 0.1,
+            "lito": 1.5
+          },
+          "vypadok": [
+            {
+              "shcho": "вищербилась об камінь чи кротовину",
+              "shans_za_sezon": 0.06,
+              "naslidok": -2,
+              "sezony": [
+                "lito",
+                "osin"
+              ]
+            },
+            {
+              "shcho": "тріснула",
+              "shans_za_sezon": 0.02,
+              "naslidok": "зламано",
+              "sezony": [
+                "lito",
+                "osin"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (точити, клепати), коваль (перекувати)",
+            "chas": "сам — пів години; коваль — день",
+            "materialy": "оселок, кісся з ясена, клин",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3,
+            "prymitka": "холодне клепання — етнографія XIX ст.; чи клепали в IV ст., невідомо"
+          },
+          "dzherela": [
+            {
+              "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+              "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "коса вищербилась, бере траву через раз",
+          "prymitka": "Коси в черняхівській культурі рідші за серпи й трапляються переважно на південних пам'ятках — тобто Південний Буг підходить. Строк служби — модель.",
+          "znos_za_sezon_pry_vzhytku_1": 0.34
+        },
+        "рало з залізним наральником": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            3,
+            8
+          ],
+          "shcho_znoshuietsia": "дерев'яні частини (гряділь, полоз, стійка) ламаються; наральник затуплюється й стирається",
+          "vzhytok": {
+            "osin": 1.4,
+            "zyma": 0,
+            "vesna": 1.4,
+            "lito": 0.3
+          },
+          "vypadok": [
+            {
+              "shcho": "гряділь чи полоз зламався об корінь чи камінь",
+              "shans_za_sezon": 0.05,
+              "naslidok": -5,
+              "sezony": [
+                "osin",
+                "vesna"
+              ]
+            },
+            {
+              "shcho": "наральник злетів у борозні",
+              "shans_za_sezon": 0.02,
+              "naslidok": -2,
+              "sezony": [
+                "osin",
+                "vesna"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (дерев'яні частини), коваль (відтягнути й загострити наральник)",
+            "chas": "дерево — 2–3 дні; коваль — пів дня",
+            "materialy": "дуб, ясен; залізо для наварки",
+            "vidnovliuie_baliv": 4,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 6,
+            "prymitka": "дерев'яні частини міняють багато разів; наральник після 2–3 перековувань стає закоротким — новий"
+          },
+          "dzherela": [
+            {
+              "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+              "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+              "typ": "дослідження"
+            },
+            {
+              "nazva": "(Re)constructing an Early Medieval Irish Ard // EXARC Journal 2022/2 (довготривалі досліди з ралами в Lauresham)",
+              "url": "https://exarc.net/issue-2022-2/ea/reconstructing-early-medieval-irish-ard",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "наральник затупився, рало вискакує з борозни",
+          "prymitka": "Залізні наральники типів IБ1/IВ1 (за Красновим) і чересла — черняхівські знахідки. У довготривалих дослідах у Lauresham наральники помітно стерлися за кілька років, але працювали; гряділь ламався так само часто.",
+          "znos_za_sezon_pry_vzhytku_1": 1.34
+        },
+        "ярмо двомісне (ясен)": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "притики (занози) ламаються й губляться; брус тріскається; ремені чи вірьовки перетираються",
+          "vzhytok": {
+            "osin": 1.2,
+            "zyma": 0.3,
+            "vesna": 1.3,
+            "lito": 0.8
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась чи загубилась притика",
+              "shans_za_sezon": 0.06,
+              "naslidok": -1
+            },
+            {
+              "shcho": "тріснув брус",
+              "shans_za_sezon": 0.01,
+              "naslidok": "зламано"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам; коваль — скоба на тріщину",
+            "chas": "притика — година; скоба — пів дня",
+            "materialy": "ясенові притики, ремінь, залізна скоба",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "притика тріснула, ярмо муляє волові шию",
+          "znos_za_sezon_pry_vzhytku_1": 0.14
+        },
+        "віз (колеса, вісь)": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            8,
+            20
+          ],
+          "shcho_znoshuietsia": "дерев'яна вісь стирається в маточинах; обід і спиці коліс розхитуються й тріскаються",
+          "vzhytok": {
+            "osin": 1.3,
+            "zyma": 0.4,
+            "vesna": 1,
+            "lito": 1.2
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась вісь",
+              "shans_za_sezon": 0.05,
+              "naslidok": -5,
+              "sezony": [
+                "osin",
+                "vesna",
+                "lito"
+              ]
+            },
+            {
+              "shcho": "розсохлось колесо, вилетіла спиця",
+              "shans_za_sezon": 0.05,
+              "naslidok": -3,
+              "sezony": [
+                "lito",
+                "osin"
+              ]
+            },
+            {
+              "shcho": "перекинувся",
+              "shans_za_sezon": 0.01,
+              "naslidok": -4
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (вісь), колісник-стельмах (колесо)",
+            "chas": "вісь — 2 дні; колесо — тиждень",
+            "materialy": "дуб, граб, ясен; дьоготь для змащування",
+            "vidnovliuie_baliv": 4,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 8
+          },
+          "dzherela": [
+            {
+              "nazva": "Амміан Марцеллін, Історія, кн. XXXI (готи 376–378 рр. з численними возами, табір з возів)",
+              "url": "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ammian/31*.html",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "вісь рипить, колесо хитається",
+          "prymitka": "Готи 376–378 рр. мали численні вози (Амміан). Взимку частіше сани — вжиток знижено.",
+          "znos_za_sezon_pry_vzhytku_1": 0.28
+        },
+        "жорна ручні": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            10,
+            30
+          ],
+          "shcho_znoshuietsia": "робочі поверхні загладжуються (треба насікати); бігун тоншає; дерев'яна ручка й веретено ламаються",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась ручка чи веретено",
+              "shans_za_sezon": 0.05,
+              "naslidok": -1
+            },
+            {
+              "shcho": "тріснув бігун",
+              "shans_za_sezon": 0.004,
+              "naslidok": "зламано"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (насікти поверхню, нова ручка)",
+            "chas": "насічка — 2–3 години раз на кілька місяців",
+            "materialy": "кам'яний чи залізний пробійник, дерево",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 15,
+            "prymitka": "розбиті жорна йдуть на будівельний камінь"
+          },
+          "dzherela": [
+            {
+              "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+              "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+              "typ": "дослідження"
+            },
+            {
+              "nazva": "Rotary Querns in the Museum of Archaeology, University of Stavanger (NGU report 2014.002): насічка робочої поверхні, повторне використання розбитих жорен",
+              "url": "https://static.ngu.no/upload/Publikasjoner/Rapporter/2014/2014_002.pdf",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "жорна загладились, борошно йде грубе",
+          "prymitka": "Ротаційні жорна є майже на кожному черняхівському поселенні; у Центральній Україні — з вулканічного туфу, осередок виробництва біля сіл Лугова й Жорнище на Вінниччині. Діаметр 45–47 см, товщина 7–10 см, на поверхнях сліди насічки. Строк служби — модель.",
+          "znos_za_sezon_pry_vzhytku_1": 0.2
+        },
+        "ткацький верстат і пряслиця": {
+          "katehoriia": "знаряддя",
+          "sluzhba_rokiv": [
+            10,
+            25
+          ],
+          "shcho_znoshuietsia": "верстат: грузила б'ються, планки й навій тріскаються; пряслиця: б'ється й губиться",
+          "vzhytok": {
+            "osin": 0.6,
+            "zyma": 1.4,
+            "vesna": 0.8,
+            "lito": 0.2
+          },
+          "vypadok": [
+            {
+              "shcho": "розбилось грузило",
+              "shans_za_sezon": 0.05,
+              "naslidok": -1
+            },
+            {
+              "shcho": "тріснула рама",
+              "shans_za_sezon": 0.005,
+              "naslidok": -5
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам і господиня",
+            "chas": "грузило — зліпити й обпалити за день; планка — день",
+            "materialy": "глина, дерево",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 10
+          },
+          "dzherela": [
+            {
+              "nazva": "Войнаровський В. Ткацтво у населення півдня... (черняхівське ткацтво: вертикальний верстат, пірамідальні грузила), 2014",
+              "url": "https://jnas.nbuv.gov.ua/j-pdf/Mdapv_2014_18_11.pdf",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "дослідження",
+          "dlia_prozy": "верстат перекосився, грузила побиті",
+          "prymitka": "Черняхівське ткацтво — вертикальний верстат із пірамідальними грузилами (дослідження). Строки — модель.",
+          "chastyny": {
+            "ткацький верстат": {
+              "sluzhba_rokiv": [
+                10,
+                25
+              ],
+              "vzhytok": {
+                "osin": 0.6,
+                "zyma": 1.4,
+                "vesna": 0.8,
+                "lito": 0.2
+              }
+            },
+            "пряслиця": {
+              "sluzhba_rokiv": [
+                2,
+                10
+              ],
+              "vzhytok": {
+                "osin": 1,
+                "zyma": 1.3,
+                "vesna": 0.8,
+                "lito": 0.5
+              },
+              "vypadok": [
+                {
+                  "shcho": "впала й розбилась",
+                  "shans_za_sezon": 0.03,
+                  "naslidok": "зламано"
+                },
+                {
+                  "shcho": "загубилась",
+                  "shans_za_sezon": 0.03,
+                  "naslidok": "втрачено"
+                }
+              ],
+              "prymitka": "глиняну пряслицю легко зробити нову; ламається не від зносу, а від випадку"
+            }
+          },
+          "znos_za_sezon_pry_vzhytku_1": 0.34
+        },
+        "лук (дерев'яний) і тетива": {
+          "katehoriia": "зброя/полювання",
+          "sluzhba_rokiv": [
+            2,
+            10
+          ],
+          "shcho_znoshuietsia": "тетива перетирається біля вушок і посередині; лук «бере набір» (прогинається назавжди) і тріскається на спинці",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.8,
+            "vesna": 0.4,
+            "lito": 0.3
+          },
+          "vypadok": [
+            {
+              "shcho": "лопнула тетива",
+              "shans_za_sezon": 0.08,
+              "naslidok": -3
+            },
+            {
+              "shcho": "лук тріснув",
+              "shans_za_sezon": 0.02,
+              "naslidok": "зламано"
+            },
+            {
+              "shcho": "відсирів",
+              "shans_za_sezon": 0.05,
+              "naslidok": -1,
+              "sezony": [
+                "osin",
+                "vesna"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "тетива — день; змащування — пів години",
+            "materialy": "льон, коноплі чи жили на тетиву; жир, віск",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 5
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "тетива розлохматилась біля вушка",
+          "chastyny": {
+            "лук": {
+              "sluzhba_rokiv": [
+                2,
+                10
+              ]
+            },
+            "тетива": {
+              "sluzhba_rokiv": [
+                0.25,
+                1
+              ],
+              "prymitka": "витратна частина; запасну тримають при собі"
+            }
+          },
+          "znos_za_sezon_pry_vzhytku_1": 0.24
+        },
+        "стріли": {
+          "katehoriia": "зброя/полювання",
+          "sluzhba_rokiv": [
+            0.1,
+            1
+          ],
+          "shcho_znoshuietsia": "пір'я обтріпується, древко гнеться чи ламається, вістря тупиться",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.8,
+            "vesna": 0.4,
+            "lito": 0.3
+          },
+          "vypadok": [
+            {
+              "shcho": "загублено чи зламано кілька стріл на полюванні",
+              "shans_za_sezon": 0.3,
+              "naslidok": -3
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "вечір на кілька стріл",
+            "materialy": "ліщина чи калина на древка, пір'я, жили, клей",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "пір'я на стрілі обтріпалось",
+          "prymitka": "Бали тут — на в'язку стріл, а не на одну.",
+          "znos_za_sezon_pry_vzhytku_1": 9.29
+        },
+        "казан (залізний чи бронзовий)": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            15,
+            50
+          ],
+          "shcho_znoshuietsia": "дужка й вушка відриваються; дно прогорає чи тріскається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "відірвалась дужка",
+              "shans_za_sezon": 0.01,
+              "naslidok": -2
+            },
+            {
+              "shcho": "тріснуло дно від удару чи перегріву",
+              "shans_za_sezon": 0.003,
+              "naslidok": -5
+            },
+            {
+              "shcho": "вкрадено чи забрано в набіг",
+              "shans_za_sezon": 0.002,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "коваль чи бронзоливарник",
+            "chas": "день",
+            "materialy": "латка на заклепках, нова дужка",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 4
+          },
+          "dzherela": [
+            {
+              "nazva": "Надвірняк О.В., Погорілець О.Г. Нові знахідки бронзових казанів типу Hemmoor на Поділлі // OIUM 4. Черняхівська культура, 2014",
+              "url": "https://www.academia.edu/33698684/",
+              "typ": "дослідження"
+            }
+          ],
+          "vpevnenist": "модель",
+          "dlia_prozy": "дно казана в латках на заклепках",
+          "prymitka": "Бронзові казани типу Hemmoor на Поділлі — римський імпорт, дорога й рідкісна річ; буденно варили в глиняних горщиках. Строк — модель.",
+          "varianty": {
+            "бронзовий": {
+              "sluzhba_rokiv": [
+                20,
+                50
+              ]
+            },
+            "залізний": {
+              "sluzhba_rokiv": [
+                10,
+                30
+              ],
+              "prymitka": "іржавіє, дно тоншає"
+            }
+          },
+          "znos_za_sezon_pry_vzhytku_1": 0.06
+        },
+        "горщик кухонний ліплений": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            0.3,
+            2
+          ],
+          "shcho_znoshuietsia": "тріщини від вогню (перепад тепла), дно прогорає, вінця щербляться",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "розбився",
+              "shans_za_sezon": 0.12,
+              "naslidok": "зламано"
+            },
+            {
+              "shcho": "тріснув на вогні",
+              "shans_za_sezon": 0.08,
+              "naslidok": -4
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів години",
+            "materialy": "лоза чи ремінець — обв'язати тріщину",
+            "vidnovliuie_baliv": 1,
+            "maks_pislia_remontu": 5,
+            "zaminiuiut_pislia_remontiv": 1,
+            "prymitka": "розбитий горщик ідуть на зберігання чи жаровню; новий господиня ліпить сама"
+          },
+          "dzherela": [
+            {
+              "nazva": "Espenshade C.T. 2000, огляд етноархеологічних даних про строк служби посуду (Foster 1960; Deal 1998; DeBoer & Lathrap 1979; Arnold 1991)",
+              "url": "https://www.floridamuseum.ufl.edu/wp-content/uploads/sites/44/2017/04/espensh.pdf",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Straight K.D. A Houseful of Pots // Ancient Mesoamerica, 2017 (буденні кухонні горщики: середній строк 0,4 року)",
+              "url": "https://www.cambridge.org/core/journals/ancient-mesoamerica/article/houseful-of-pots-applying-ethnoarchaeological-data-to-estimate-annual-ceramic-vessel-consumption-rates-of-classic-maya-households/3E114D852B603EF13218DBFF68172674",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Shott M.J. Mortal Pots: On Use Life and Vessel Size in the Formation of Ceramic Assemblages // American Antiquity 61(3), 1996",
+              "url": "https://www.cambridge.org/core/journals/american-antiquity/article/mortal-pots-on-use-life-and-vessel-size-in-the-formation-of-ceramic-assemblages/F1B1078925DF234F983AC6FF531BFDD1",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "горщик тріснув, юшка сочиться",
+          "prymitka": "Етнографія: буденні кухонні горщики служать у середньому 0,4–1 рік (Straight; Foster), 0,58–3,72 року (Deal). Більші горщики живуть довше (Shott). Ліплений черняхівський горщик — подібна низькотемпературна кераміка.",
+          "znos_za_sezon_pry_vzhytku_1": 0.53
+        },
+        "гончарна миска (сіра лощена черняхівська)": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            1,
+            5
+          ],
+          "shcho_znoshuietsia": "краї щербляться, лощіння стирається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "розбилась",
+              "shans_za_sezon": 0.05,
+              "naslidok": "зламано"
+            },
+            {
+              "shcho": "щербина на краю",
+              "shans_za_sezon": 0.05,
+              "naslidok": -2
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (рідко)",
+            "chas": "година",
+            "materialy": "свердлити отвори й стягнути ремінцем",
+            "vidnovliuie_baliv": 1,
+            "maks_pislia_remontu": 6,
+            "zaminiuiut_pislia_remontiv": 1,
+            "prymitka": "новий посуд купують чи вимінюють у гончаря"
+          },
+          "dzherela": [
+            {
+              "nazva": "Енциклопедія історії України: Черняхівська культура (гончарний посуд на крузі, обпалений у горнах, поруч ліплений)",
+              "url": "https://resource.history.org.ua/cgi-bin/eiu/history.exe?Z21ID=&I21DBN=DOP&P21DBN=EIU&S21STN=1&S21REF=10&S21FMT=eiu_all&C21COM=S&S21CNR=20&S21P01=0&S21P02=0&S21P03=TRN=&S21COLORTERMS=0&S21STR=Cherniakhivska_k_ra",
+              "typ": "дослідження"
+            },
+            {
+              "nazva": "Espenshade C.T. 2000, огляд етноархеологічних даних про строк служби посуду (Foster 1960; Deal 1998; DeBoer & Lathrap 1979; Arnold 1991)",
+              "url": "https://www.floridamuseum.ufl.edu/wp-content/uploads/sites/44/2017/04/espensh.pdf",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "краї миски вищерблені, лощіння стерлось",
+          "prymitka": "Черняхівський сірий лощений посуд — круговий, обпалений у горнах, твердіший за ліплений; на вогонь не ставиться, тому живе довше за кухонні горщики (Foster для мисок: 0,5 року — це м'якша кераміка).",
+          "znos_za_sezon_pry_vzhytku_1": 0.19
+        },
+        "ложка дерев'яна": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            1,
+            4
+          ],
+          "shcho_znoshuietsia": "край черпачка стирається й тріскається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "тріснула",
+              "shans_za_sezon": 0.04,
+              "naslidok": "зламано"
+            },
+            {
+              "shcho": "загублено чи згоріла",
+              "shans_za_sezon": 0.02,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "вечір — вистругати нову",
+            "materialy": "клен, липа, береза",
+            "vidnovliuie_baliv": 0,
+            "maks_pislia_remontu": 10,
+            "zaminiuiut_pislia_remontiv": 0,
+            "prymitka": "не лагодять — роблять нову"
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "ложка обгризена по краю",
+          "znos_za_sezon_pry_vzhytku_1": 0.32
+        },
+        "глечик": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            2,
+            8
+          ],
+          "shcho_znoshuietsia": "шийка й ручка, вінця щербляться",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "розбився",
+              "shans_za_sezon": 0.03,
+              "naslidok": "зламано"
+            },
+            {
+              "shcho": "відбилась ручка",
+              "shans_za_sezon": 0.03,
+              "naslidok": -3
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "—",
+            "chas": "—",
+            "materialy": "—",
+            "vidnovliuie_baliv": 0,
+            "maks_pislia_remontu": 10,
+            "zaminiuiut_pislia_remontiv": 0,
+            "prymitka": "новий у гончаря"
+          },
+          "dzherela": [
+            {
+              "nazva": "Espenshade C.T. 2000, огляд етноархеологічних даних про строк служби посуду (Foster 1960; Deal 1998; DeBoer & Lathrap 1979; Arnold 1991)",
+              "url": "https://www.floridamuseum.ufl.edu/wp-content/uploads/sites/44/2017/04/espensh.pdf",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Nelson B.A. Ceramic Ethnoarchaeology (водяні глеки служать ~6–10 років, кухонні горщики значно менше)",
+              "url": "https://muse.jhu.edu/pub/208/oa_edited_volume/chapter/3178063",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "у глечика відбита ручка",
+          "prymitka": "Етнографія: посуд для рідин без вогню служить 6–10 років (Foster 6,3; Nelson ~6–10); глечик, який щодня носять до річки, б'ється частіше.",
+          "znos_za_sezon_pry_vzhytku_1": 0.07
+        },
+        "діжка на воду": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "обручі слабнуть і лопаються; клепки розсихаються; дно підгниває",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.8,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "розсохлась без води",
+              "shans_za_sezon": 0.05,
+              "naslidok": -2,
+              "sezony": [
+                "lito"
+              ]
+            },
+            {
+              "shcho": "вода замерзла й розірвала",
+              "shans_za_sezon": 0.04,
+              "naslidok": -4,
+              "sezony": [
+                "zyma"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (лозові обручі), бондар (нова клепка)",
+            "chas": "обручі — пів дня; бондар — день",
+            "materialy": "ліщина чи лоза на обручі, дуб на клепки",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 4,
+            "prymitka": "розсохлу діжку замочують, щоб набрякла"
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "діжка тече між клепками",
+          "prymitka": "Наявність бондарства в черняхівську добу вважаю ймовірною (дерев'яні посудини відомі в похованнях), але прямих даних про діжки тут не перевірено.",
+          "znos_za_sezon_pry_vzhytku_1": 0.38
+        },
+        "коромисло": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "кінці з гачками чи зарубками стираються; тріщина посередині",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "тріснуло",
+              "shans_za_sezon": 0.01,
+              "naslidok": "зламано"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів дня — нове",
+            "materialy": "верба, липа, клен",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 2
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "коромисло тріснуло посередині",
+          "prymitka": "Коромисло добре відоме в українській етнографії; для IV ст. археологічно не засвідчене — можна замінити носінням відер у руках.",
+          "znos_za_sezon_pry_vzhytku_1": 0.17
+        },
+        "кадка": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            10,
+            25
+          ],
+          "shcho_znoshuietsia": "обручі, дно",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "миші прогризли кут чи дно підгнило",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам або бондар",
+            "chas": "пів дня",
+            "materialy": "лоза, дуб",
+            "vidnovliuie_baliv": 3,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 4
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "кадка розсохлась, обруч сповз",
+          "znos_za_sezon_pry_vzhytku_1": 0.18
+        },
+        "корито дерев'яне": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            5,
+            15
+          ],
+          "shcho_znoshuietsia": "тріщини вздовж волокон від висихання; дно протирається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "тріснуло від сонця чи морозу",
+              "shans_za_sezon": 0.03,
+              "naslidok": -3,
+              "sezony": [
+                "zyma",
+                "lito"
+              ]
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів дня",
+            "materialy": "мох, смола, залізна скоба",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "корито тріснуло по волокну",
+          "znos_za_sezon_pry_vzhytku_1": 0.27
+        },
+        "кошик плетений з лози": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            1,
+            4
+          ],
+          "shcho_znoshuietsia": "дно й ручка; лоза пересихає й ламається",
+          "vzhytok": {
+            "osin": 1.3,
+            "zyma": 0.5,
+            "vesna": 0.8,
+            "lito": 1.1
+          },
+          "vypadok": [
+            {
+              "shcho": "продавилось дно під вагою",
+              "shans_za_sezon": 0.05,
+              "naslidok": -3
+            },
+            {
+              "shcho": "підгнив від вогкості",
+              "shans_za_sezon": 0.03,
+              "naslidok": -2
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "година",
+            "materialy": "свіжа лоза",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "з дна кошика стирчать зламані прути",
+          "znos_za_sezon_pry_vzhytku_1": 1.12
+        },
+        "мішок полотняний": {
+          "katehoriia": "кухня",
+          "sluzhba_rokiv": [
+            1,
+            3
+          ],
+          "shcho_znoshuietsia": "кути й дно протираються; шов розлазиться",
+          "vzhytok": {
+            "osin": 1.3,
+            "zyma": 0.8,
+            "vesna": 1,
+            "lito": 1.2
+          },
+          "vypadok": [
+            {
+              "shcho": "миші прогризли",
+              "shans_za_sezon": 0.08,
+              "naslidok": -3
+            },
+            {
+              "shcho": "порвався",
+              "shans_za_sezon": 0.03,
+              "naslidok": -3
+            },
+            {
+              "shcho": "вкрадено разом із зерном",
+              "shans_za_sezon": 0.005,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "господиня",
+            "chas": "година",
+            "materialy": "латка з полотна",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 4
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "з мішка сиплеться через дірку в куті",
+          "znos_za_sezon_pry_vzhytku_1": 1.26
+        },
+        "лава": {
+          "katehoriia": "хата",
+          "sluzhba_rokiv": [
+            10,
+            30
+          ],
+          "shcho_znoshuietsia": "ніжки розхитуються в гніздах; дошка тріскається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась ніжка",
+              "shans_za_sezon": 0.01,
+              "naslidok": -3
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів дня",
+            "materialy": "дерево, клин",
+            "vidnovliuie_baliv": 4,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 4
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "лава хитається",
+          "znos_za_sezon_pry_vzhytku_1": 0.22
+        },
+        "скриня дубова": {
+          "katehoriia": "хата",
+          "sluzhba_rokiv": [
+            30,
+            100
+          ],
+          "shcho_znoshuietsia": "завіси (шкіряні чи залізні) і замок; дно від вогкості",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "вогкість чи шашіль",
+              "shans_za_sezon": 0.01,
+              "naslidok": -1
+            },
+            {
+              "shcho": "миші прогризли кут",
+              "shans_za_sezon": 0.01,
+              "naslidok": -1
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам (шкіряні завіси), коваль (залізні)",
+            "chas": "пів дня",
+            "materialy": "шкіра чи залізо",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 9,
+            "zaminiuiut_pislia_remontiv": 6
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "кришка скрині провисла на завісах",
+          "prymitka": "Скриню часто передають у спадок.",
+          "znos_za_sezon_pry_vzhytku_1": 0.05
+        },
+        "верша з лози": {
+          "katehoriia": "рибальство",
+          "sluzhba_rokiv": [
+            1,
+            3
+          ],
+          "shcho_znoshuietsia": "лозини гниють і ламаються; горловина розходиться",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.2,
+            "vesna": 1.3,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "знесло водою чи забрали з річки",
+              "shans_za_sezon": 0.05,
+              "naslidok": "втрачено"
+            },
+            {
+              "shcho": "порвала велика риба чи видра",
+              "shans_za_sezon": 0.04,
+              "naslidok": -3
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "кілька годин",
+            "materialy": "свіжа лоза, лико",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 4
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "верша обросла слизом, прутки підгнили",
+          "prymitka": "Навесні (нерест, велика вода) вжиток найвищий.",
+          "znos_za_sezon_pry_vzhytku_1": 1.06
+        },
+        "сітка конопляна": {
+          "katehoriia": "рибальство",
+          "sluzhba_rokiv": [
+            1,
+            3
+          ],
+          "shcho_znoshuietsia": "вузли й нитки гниють від вологи; вічка рвуться; тятиви перетираються",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.2,
+            "vesna": 1.2,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "зачепилась за корч і порвалась",
+              "shans_za_sezon": 0.08,
+              "naslidok": -3
+            },
+            {
+              "shcho": "не висушили — загнила",
+              "shans_za_sezon": 0.05,
+              "naslidok": -2
+            },
+            {
+              "shcho": "вкрадено",
+              "shans_za_sezon": 0.02,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам або господиня",
+            "chas": "кілька годин",
+            "materialy": "конопляна нитка, глиця; кора для дублення",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 6
+          },
+          "dzherela": [
+            {
+              "nazva": "Малініна А. Конструкція та технологія плетіння рибальських сіток степової України (НМНАПУ): сітку треба одразу сушити, інакше гниє",
+              "url": "https://www.pyrohiv.com/upload/product/1719964800/file_66851f826db7b.pdf",
+              "typ": "аналогія"
+            },
+            {
+              "nazva": "Heritage NL: Barking and Bark Tanning (дублення сіток корою, щоб не гнили)",
+              "url": "https://heritagenl.ca/discover/provincial-historic-commemorations-program-designations/bark-tanning/",
+              "typ": "аналогія"
+            }
+          ],
+          "vpevnenist": "аналогія",
+          "dlia_prozy": "сітка в дірах, нитки потемніли й крихкі",
+          "prymitka": "Етнографія: сітку треба одразу сушити, інакше вона руйнується; щоб не гнили, сітки дубили корою, і дублення повторювали.",
+          "znos_za_sezon_pry_vzhytku_1": 1.7
+        },
+        "гачок залізний/бронзовий": {
+          "katehoriia": "рибальство",
+          "sluzhba_rokiv": [
+            0.5,
+            3
+          ],
+          "shcho_znoshuietsia": "вістря тупиться, гачок розгинається; залізний іржавіє",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.3,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "обірвався на корчі чи з рибою",
+              "shans_za_sezon": 0.2,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "кілька хвилин",
+            "materialy": "оселок",
+            "vidnovliuie_baliv": 2,
+            "maks_pislia_remontu": 8,
+            "zaminiuiut_pislia_remontiv": 3
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "гачок розігнувся",
+          "prymitka": "Губиться набагато частіше, ніж зношується.",
+          "znos_za_sezon_pry_vzhytku_1": 0.72
+        },
+        "петля з сириці на зайця": {
+          "katehoriia": "полювання",
+          "sluzhba_rokiv": [
+            0.1,
+            0.5
+          ],
+          "shcho_znoshuietsia": "сириця розмокає й тягнеться, пересихає й ламається",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 1.3,
+            "vesna": 0.3,
+            "lito": 0.1
+          },
+          "vypadok": [
+            {
+              "shcho": "перегризли чи забрав звір",
+              "shans_za_sezon": 0.15,
+              "naslidok": "втрачено"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "пів години — нова",
+            "materialy": "сириця",
+            "vidnovliuie_baliv": 0,
+            "maks_pislia_remontu": 10,
+            "zaminiuiut_pislia_remontiv": 0,
+            "prymitka": "не лагодять — роблять нову"
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "петля розмокла й не затягується",
+          "znos_za_sezon_pry_vzhytku_1": 8.1
+        },
+        "жердина": {
+          "katehoriia": "рибальство",
+          "sluzhba_rokiv": [
+            1,
+            5
+          ],
+          "shcho_znoshuietsia": "нижній кінець гниє, тріщини",
+          "vzhytok": {
+            "osin": 1,
+            "zyma": 0.5,
+            "vesna": 1,
+            "lito": 1
+          },
+          "vypadok": [
+            {
+              "shcho": "зламалась",
+              "shans_za_sezon": 0.04,
+              "naslidok": "зламано"
+            }
+          ],
+          "lahodzhennia": {
+            "khto": "сам",
+            "chas": "година — вирізати нову",
+            "materialy": "ліщина, вільха, ясен",
+            "vidnovliuie_baliv": 0,
+            "maks_pislia_remontu": 10,
+            "zaminiuiut_pislia_remontiv": 0
+          },
+          "dzherela": [],
+          "vpevnenist": "модель",
+          "dlia_prozy": "жердина підгнила знизу",
+          "znos_za_sezon_pry_vzhytku_1": 0.4
+        }
+      },
+      "dzherela_zahalni": [
+        {
+          "nazva": "Бейдин Г.В., Григорьянц М.Н., Любичев М.В. Новые находки орудий сельскохозяйственного назначения на памятниках черняховской культуры в Харьковской области // Древности 2005",
+          "url": "https://ekhnuir.karazin.ua/bitstreams/df4556b0-62de-4143-8874-38e10f648347/download",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Енциклопедія історії України: Черняхівська культура (гончарний посуд на крузі, обпалений у горнах, поруч ліплений)",
+          "url": "https://resource.history.org.ua/cgi-bin/eiu/history.exe?Z21ID=&I21DBN=DOP&P21DBN=EIU&S21STN=1&S21REF=10&S21FMT=eiu_all&C21COM=S&S21CNR=20&S21P01=0&S21P02=0&S21P03=TRN=&S21COLORTERMS=0&S21STR=Cherniakhivska_k_ra",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Вікіпедія: Черняхівська культура (залізні пряжки, фібули, кістяні гребені як характерні вироби)",
+          "url": "https://uk.wikipedia.org/wiki/Черняхівська_культура",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Вдовченков Е.В. Позднеантичные костяные гребни с территории Нижнего Подонья, 2025 (будова трьохшарових гребенів, заклепки, обламані зуби)",
+          "url": "https://pdfs.semanticscholar.org/bee6/5c725263c13a7c37848b3c63fdb330d2a562.pdf",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Надвірняк О.В., Погорілець О.Г. Нові знахідки бронзових казанів типу Hemmoor на Поділлі // OIUM 4. Черняхівська культура, 2014",
+          "url": "https://www.academia.edu/33698684/",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Войнаровський В. Ткацтво у населення півдня... (черняхівське ткацтво: вертикальний верстат, пірамідальні грузила), 2014",
+          "url": "https://jnas.nbuv.gov.ua/j-pdf/Mdapv_2014_18_11.pdf",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "Амміан Марцеллін, Історія, кн. XXXI (готи 376–378 рр. з численними возами, табір з возів)",
+          "url": "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ammian/31*.html",
+          "typ": "дослідження"
+        },
+        {
+          "nazva": "(Re)constructing an Early Medieval Irish Ard // EXARC Journal 2022/2 (довготривалі досліди з ралами в Lauresham)",
+          "url": "https://exarc.net/issue-2022-2/ea/reconstructing-early-medieval-irish-ard",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Espenshade C.T. 2000, огляд етноархеологічних даних про строк служби посуду (Foster 1960; Deal 1998; DeBoer & Lathrap 1979; Arnold 1991)",
+          "url": "https://www.floridamuseum.ufl.edu/wp-content/uploads/sites/44/2017/04/espensh.pdf",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Shott M.J. Mortal Pots: On Use Life and Vessel Size in the Formation of Ceramic Assemblages // American Antiquity 61(3), 1996",
+          "url": "https://www.cambridge.org/core/journals/american-antiquity/article/mortal-pots-on-use-life-and-vessel-size-in-the-formation-of-ceramic-assemblages/F1B1078925DF234F983AC6FF531BFDD1",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Straight K.D. A Houseful of Pots // Ancient Mesoamerica, 2017 (буденні кухонні горщики: середній строк 0,4 року)",
+          "url": "https://www.cambridge.org/core/journals/ancient-mesoamerica/article/houseful-of-pots-applying-ethnoarchaeological-data-to-estimate-annual-ceramic-vessel-consumption-rates-of-classic-maya-households/3E114D852B603EF13218DBFF68172674",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Nelson B.A. Ceramic Ethnoarchaeology (водяні глеки служать ~6–10 років, кухонні горщики значно менше)",
+          "url": "https://muse.jhu.edu/pub/208/oa_edited_volume/chapter/3178063",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Rotary Querns in the Museum of Archaeology, University of Stavanger (NGU report 2014.002): насічка робочої поверхні, повторне використання розбитих жорен",
+          "url": "https://static.ngu.no/upload/Publikasjoner/Rapporter/2014/2014_002.pdf",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Вікіпедія: Постоли (сиром'ятна шкіра, онучі, просочування дьогтем)",
+          "url": "https://uk.wikipedia.org/wiki/Постоли",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Вікіпедія (рос.): Лапти — селянин зношував 50–60 пар на рік (розрахунки Л. Мілова)",
+          "url": "https://ru.wikipedia.org/wiki/Лапти",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Вікіпедія: Кожух; Укрінформ «Мандрівка в світ столітніх кожухів» (кожухи передавали з покоління в покоління)",
+          "url": "https://www.ukrinform.ua/rubric-regions/3196801-mandrivka-v-svit-stolitnih-kozuhiv.html",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Іван Франко, «Історія кожуха» (кожух переходить між власниками, латається й перешивається)",
+          "url": "https://osvita.ua/school/literature/f/76537/",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Натільний одяг як компонент українського костюма ХІХ – поч. ХХ ст. (буденні, пожнивні, святкові сорочки; білизну забезпечувала дружина)",
+          "url": "https://osvita.ua/vnz/reports/culture/10967/",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Малініна А. Конструкція та технологія плетіння рибальських сіток степової України (НМНАПУ): сітку треба одразу сушити, інакше гниє",
+          "url": "https://www.pyrohiv.com/upload/product/1719964800/file_66851f826db7b.pdf",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Heritage NL: Barking and Bark Tanning (дублення сіток корою, щоб не гнили)",
+          "url": "https://heritagenl.ca/discover/provincial-historic-commemorations-program-designations/bark-tanning/",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Arming shoes of the fifteenth century (Acta Periodica Duellatorum): найчастіше підошви середньовічного взуття протерті під передньою частиною стопи",
+          "url": "https://bop.unibe.ch/apd/article/download/6859/9745/24667",
+          "typ": "аналогія"
+        },
+        {
+          "nazva": "Legio X Fretensis wiki: Фібула (будова; сліди ремонту як звична ознака)",
+          "url": "https://x-legio.com/wiki/fibula",
+          "typ": "аналогія"
+        }
+      ]
+    }
   },
   "sezonnyi_lantsiuh": {
     "_pro": "Один кидок погоди на сезон (таблиця POHODA в tools/rik.py). Підсумок сезону — вхід наступного. Рушій проходить місяці сезону, застосовує множники, друкує «тиск» і переносить залишки.",

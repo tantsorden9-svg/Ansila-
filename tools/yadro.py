@@ -8,6 +8,8 @@
   python3 tools/yadro.py znimok <пора> --rik N                 — зробити знімок для пори, вже записаної до 13.12.2026 (лише якщо його нема)
   python3 tools/yadro.py perevir                                — дані читаються, поля на місці
   python3 tools/yadro.py budova plan|zrobyty|stan …            — будова й розбудова двору (tools/budova.py, doslidzhennya/budova.md)
+  python3 tools/yadro.py rechi stan|vypadky|lahodyty|nova|vtracheno …  — міцність кожної речі (tools/rechi.py):
+      ПОРЯДОК ПОРИ: rechi vypadky <пора> --rik N (кидок випадків) → pora … → рішення (лагодити, міняти) → pora … --zapysaty
 
 Знімок: з --zapysaty рушій кладе в state/mayno.json → pidsumky_por["«пора» рік"] таблицю на кінець пори
 (худоба по головах, зерно, сіно, сіль, дрова, солонина, знос) і тиск цього запуску. tools/check.py --lint
@@ -30,6 +32,7 @@ import json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
 import budova as BUDOVA  # noqa: E402  будова й розбудова (doslidzhennya/budova.md §7)
+import rechi as RECHI  # noqa: E402  міцність кожної речі (doslidzhennya/rechi-sluzhba.md; Ден 14.12.2026)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
@@ -389,6 +392,12 @@ def pora(args):
     print("\nЗнос за пору (бали 0–10; поріг — «треба лагодити»):")
     pid = PORA_ID[pora_]
     nove_zn = {}
+    nove_rechi, hrupy_rechei = {}, {}
+    if RECHI.spys(m):
+        nove_rechi, hrupy_rechei, druk_r, tysk_r = RECHI.pora_rechi(y, m, pora_, ef.get("znos", {}), len(misy))
+        print("Речі по одній (tools/rechi.py; групи нижче — середнє речей в ужитку):")
+        print("\n".join(druk_r))
+        tysk += tysk_r
     for g in y["znos"]["hrupy"]:
         r = zn.get(g["id"])
         b = chyslo(r[1]) if r else None
@@ -397,6 +406,8 @@ def pora(args):
             print(f"- {g['nazva']}: бали [?] (спад за пору −{spad:.2f})")
             continue
         b2 = round(b - spad, 2)
+        if g["id"] in hrupy_rechei:  # з 14.12.2026 — середнє речей групи, не спільний спад
+            b2 = hrupy_rechei[g["id"]]
         nove_zn[g["id"]] = b2
         mark = ""
         if b2 <= g["porih"]:
@@ -432,12 +443,16 @@ def pora(args):
     print("Рішення пори: " + "; ".join(pz["rishennia_personazha"]))
     print("Вихід пори (вхід наступної): " + "; ".join(pz["vykhid"]))
     if "--zapysaty" in args:
+        if RECHI.spys(m) and znak_pory(pora_, args) not in m["znos"].get("rechi_vypadky", []):
+            sys.exit(f"\n!!! Нічого не записано: випадки з речами для {znak_pory(pora_, args)} ще не кинуто. Спершу:\n"
+                     f"    python3 tools/yadro.py rechi vypadky {pora_} --rik … (кидок, раз на пору; tools/rechi.py)\n"
+                     "  тоді рішення (rechi lahodyty / nova / vtracheno), тоді знову pora … — і вже --zapysaty.")
         if any(t.startswith("будова: ТРЕБА") for t in tysk) and not BUDOVA.rishennia_pory(m, znak_pory(pora_, args)):
             sys.exit("\n!!! Нічого не записано: цієї пори є «будова: ТРЕБА», а рішення будови не записано. Спершу — що вирішив персонаж у розділі:\n"
                      "    python3 tools/yadro.py budova zrobyty <id> --pora … --rik … --ld …   (зроблене)\n"
                      "    python3 tools/yadro.py budova ne <пора> --rik … --chomu \"…\"          (вирішили не будувати)\n"
                      "  тоді вже --zapysaty (doslidzhennya/budova.md §7, /dali крок 3).")
-        zapys(m, kinec, nove_zn, pora_, args, tysk)
+        zapys(m, kinec, nove_zn, pora_, args, tysk, nove_rechi)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")
 
@@ -473,7 +488,7 @@ def tablytsia(rjadky):
     return "\n".join(["| Господарство на кінець пори (рушій, [МОДЕЛЬ]) | |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rjadky])
 
 
-def zapys(m, kinec, nove_zn, pora_, args, tysk=()):
+def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
     s = m["selo"]
     znak = znak_pory(pora_, args)
     zn = m.setdefault("znos", {})
@@ -507,6 +522,8 @@ def zapys(m, kinec, nove_zn, pora_, args, tysk=()):
     for r in m.get("znos", {}).get("hrupy", []):
         if r[0] in nove_zn:
             r[1] = f"{nove_zn[r[0]]:g}".replace(".", ",")
+    if nove_rechi:
+        RECHI.zapysaty_pory(m, nove_rechi, znak)
     zn["ostannia_pora"] = znak
     zapysani.append(znak)
     m.setdefault("pidsumky_por", {})[znak] = {"tablytsia": znimok(m), "tysk_zapysu": list(tysk)}
@@ -548,6 +565,8 @@ def stan():
         print(f"- {r[0]}: {r[1]} — {r[2][:90]}")
     for r in m.get("znos", {}).get("poshtuchno", []):
         print(f"- поштучно: {r[0]} — {r[1]}")
+    if RECHI.spys(m):
+        print(f"Речі по одній: {len(RECHI.spys(m))} записів — python3 tools/yadro.py rechi stan")
 
 
 def perevir():
@@ -578,6 +597,8 @@ def perevir():
             assert sd.get("rozbizhnosti"), "stado не сходиться з selo.hudoba і не записано в stado.rozbizhnosti: " + "; ".join(rozb)
             print("yadro: увага — stado ≠ selo.hudoba (записано в stado.rozbizhnosti): " + "; ".join(rozb))
     BUDOVA.perevir(m, y)
+    if RECHI.spys(m):
+        RECHI.perevir(m, y)
     print("yadro: гаразд")
 
 
@@ -585,6 +606,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "budova":
         BUDOVA.main(a[1:]); sys.exit(0)
+    if a and a[0] == "rechi":
+        RECHI.main(a[1:]); sys.exit(0)
     if not a or a[0] not in ("stan", "pora", "perevir", "pidsumok", "znimok") or (a[0] == "pora" and len(a) < 3):
         print(__doc__); sys.exit(2)
     {"stan": lambda: stan(), "perevir": lambda: perevir(), "pora": lambda: pora(a[1:]),

@@ -476,6 +476,24 @@ def figura(odyah_imena, vik="", hto="ansila"):
 
 
 # ---------------------------------------------------------------- клітинки
+MITSNIST = {}  # назва рядка речі → (текст міцності, середній бал, поріг); заповнює rechi_page з tools/rechi.py (14.12.2026)
+
+
+def smuzhka(nazva):
+    """Мала смужка міцності під річчю (0–10); червона — на порозі чи нижче."""
+    t = MITSNIST.get(nazva)
+    if not t or t[1] is None:
+        return ""
+    b, por = t[1], t[2]
+    return (f'<span class="mb{" lo" if b <= por else ""}" title="міцність {ch(b)} з 10">'
+            f'<span style="width:{max(4, min(100, round(b * 10)))}%"></span></span>')
+
+
+def mitsnist_tekst(nazva):
+    t = MITSNIST.get(nazva)
+    return f"\n\n{t[0]}" if t else ""
+
+
 def kl(nazva, q, z="", *zayve, mala=False, cls="", dod=None):
     """Одна клітинка інвентаря; торк показує примітку знизу. 4-те поле рядка — як носить (або доля речі)."""
     i = ikona(nazva)
@@ -483,11 +501,11 @@ def kl(nazva, q, z="", *zayve, mala=False, cls="", dod=None):
     sire = " off" if nema(q) else ""
     if dod is None and zayve and zayve[0]:
         dod = ("Як носить", zayve[0])
-    zz = str(z) + (f"\n\n{dod[0]}: {dod[1]}" if dod else "")
+    zz = str(z) + (f"\n\n{dod[0]}: {dod[1]}" if dod else "") + mitsnist_tekst(nazva)
     zn = {"q": '<i class="mk">?</i>', "m": '<i class="mk">≈</i>'}.get(m, "")
     return (f'<button class="kl{sire}{" mala" if mala else ""} {cls}" data-n="{e(nazva)}" data-q="{e(str(q))}" data-z="{e(zz)}" data-i="{i}">'
             f'<svg class="ik"><use href="#i-{i}"/></svg>{zn}'
-            f'<span class="nz">{e(nazva)}</span><span class="qq">{e(koroto(q))}</span></button>')
+            f'<span class="nz">{e(nazva)}</span><span class="qq">{e(koroto(q))}</span>{smuzhka(nazva)}</button>')
 
 
 def slot(sid, pidpys, rechi, pidkazka):
@@ -498,12 +516,13 @@ def slot(sid, pidpys, rechi, pidkazka):
                 f'<span class="pusto">нема</span></button>')
     n, q, z = rechi[0][:3]
     dod = f'<i class="plus">+{len(rechi) - 1}</i>' if len(rechi) > 1 else ""
-    vse = "\n\n".join(f"• {r[0]} — {r[1]}: {r[2]}" + (f"\n  Як носить: {r[3]}" if len(r) > 3 and r[3] else "") for r in rechi)
+    vse = "\n\n".join(f"• {r[0]} — {r[1]}: {r[2]}" + (f"\n  Як носить: {r[3]}" if len(r) > 3 and r[3] else "")
+                       + mitsnist_tekst(r[0]).replace("\n\n", "\n  ") for r in rechi)
     m = mitka(" ".join(c for r in rechi for c in [r[2]]))
     zn = {"q": '<i class="mk">?</i>', "m": '<i class="mk">≈</i>'}.get(m, "")
     return (f'<button class="slot" data-n="{e(pidpys)}" data-q="{e("; ".join(a for a, *_ in rechi))}" data-z="{e(vse)}" data-i="{ikona(n)}">'
             f'<span class="sl">{e(pidpys)}</span><svg class="ik"><use href="#i-{ikona(n)}"/></svg>{zn}{dod}'
-            f'<span class="nz">{e(n)}</span></button>')
+            f'<span class="nz">{e(n)}</span>{smuzhka(n)}</button>')
 
 
 def ch(x):
@@ -669,6 +688,10 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     ans, s = d.get("ansila", {}), d.get("selo", {})
     nd = d.get("na_datu", {})
     imia = VYHLIAD.get(hid, VYHLIAD["ansila"])["imia"]
+    MITSNIST.clear()
+    if yadro and d.get("znos", {}).get("rechi"):
+        import rechi as _RECHI
+        MITSNIST.update(_RECHI.karta(yadro, d))
     o = []
     # --- герой зі слотами
     vsi = a.get("odyah", []) + a.get("znaryaddya", [])
@@ -850,6 +873,10 @@ p.tilo b{color:var(--soot)}
 button.kl{display:flex;flex-direction:column;align-items:center;min-height:6rem}
 .kl .ik{width:2.6rem;height:2.6rem;margin:.2rem 0 .15rem}
 .kl .nz{font-size:.7rem;line-height:1.15}
+.mb{display:block;width:70%;height:4px;margin:.25rem auto 0;border-radius:2px;background:color-mix(in srgb,var(--notch) 25%,transparent);overflow:hidden}
+.mb>span{display:block;height:100%;background:#6f8f4e}
+.mb.lo>span{background:#b4442f}
+.slot .mb{width:60%}
 .kl .qq{font-size:.68rem;line-height:1.15;color:var(--notch);margin-top:.15rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 button.off{opacity:.42}button.off .nz{text-decoration:line-through}
 .hud{display:flex;flex-direction:column;gap:.4rem;margin:.5rem 0 1.2rem}

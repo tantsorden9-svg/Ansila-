@@ -4,7 +4,7 @@
   python3 tools/build_book.py
 """
 import html, json, pathlib, re, sys
-from inventar import rechi_page, derevo_html, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
+from inventar import rechi_page, derevo_html, data_pory, MISN, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
 from poznachky import ochystyty, dlia_chytacha, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -268,6 +268,11 @@ def people_page(chapters):
     d = json.loads(f.read_text(encoding="utf-8"))
     yrs = [int(c["year"]) for c in chapters if c.get("year")]
     rik = max(yrs) if yrs else 365
+    # вік — на ту саму дату, що й двір і дерево (кінець останньої записаної пори), за правилом канону:
+    # рік додається в березні (14.12.2026: раніше тут рахувало «на 386 після березня» — на рік більше, ніж на дворі)
+    mf = ROOT / "state" / "mayno.json"
+    dp = data_pory(json.loads(mf.read_text(encoding="utf-8"))) if mf.exists() else None
+    rik, mis = dp if dp else (rik, 9)
     order = ["Родина Ансіли", "Родина брата", "Село над гирлом Синюхи", "Коло Ансіли при дворі",
              "Двір reiks", "Сусіди й історичні особи", "Інші"]
     # родина вже в родовому дереві — тут її не повторюємо (14.12.2026, на слово читача); хто не в дереві (кінь брата) — лишається
@@ -278,18 +283,23 @@ def people_page(chapters):
     for p in d.get("lyudy", []) + d.get("bez_viku", []):
         if p.get("grupa") in RODYNA and p["imya"] in u_derevi:
             continue
+        hto = p["hto"].replace("**", "")  # зірочки з записів — не для читача
         if p.get("nar") is None:
-            groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], "", p["hto"], False))
+            # без року народження: якщо сама людина померла («† лют. 372» на початку чи після «;»), показати † і сірим
+            m = re.search(r"(?:^|[;,]\s*)†\s*([^;,(]*)", hto)
+            rr = re.findall(r"\d{3}(?:–\d{3})?", m.group(1)) if m else []
+            vik = ("† " + rr[0]) if rr else ("†" if m else "")
+            groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, hto, bool(m)))
             continue
         if p["nar"] > rik:
             continue
         if p.get("pom") and p["pom"] <= rik:
             vik = f"† {p['pom']}"
         else:
-            v = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0)
+            v = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0) - (1 if mis < 3 else 0)
             vik = ("≈" if p.get("pryblyzno") else "") + str(max(v, 0))
-        groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, p["hto"], bool(p.get("pom") and p["pom"] <= rik)))
-    out = [f'<p class="legend">Вік — на {rik} рік (рік додається в березні). † — помер. «≈» — вік приблизний.</p>']
+        groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, hto, bool(p.get("pom") and p["pom"] <= rik)))
+    out = [f'<p class="legend">Вік — на кінець {MISN[mis]} {rik} (рік додається в березні), як на сторінці двору й у дереві. † — помер. «≈» — вік приблизний.</p>']
     if u_derevi:
         out.append('<p class="maplink"><a href="#rodovid">Родина Ансіли, родина брата й далека рідня — у родовому дереві: імена, роки, від чого померли →</a></p>')
     for g in order + [k for k in groups if k not in order]:

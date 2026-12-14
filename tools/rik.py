@@ -81,7 +81,7 @@ def main():
     print("(погода літа має узгоджуватися з урожаєм вище: якщо суперечить — править урожай і його причина)")
 
     print("\n── 3б. Сезонний ланцюг (tools/yadro.py — рахує запаси й знос, кубиків не кидає; підсумок пори — вхід наступної) ──")
-    print("Порядок: рушій → тиск → рішення персонажа (вписати в mayno.json і журнал) → будова пори: yadro.py budova zrobyty <id> … "
+    print("Порядок: кидок випадків з речами (yadro.py rechi vypadky <пора> --rik N) → рушій → тиск → рішення персонажа (вписати в mayno.json і журнал) ; речі — yadro.py rechi lahodyty / nova / vtracheno → будова пори: yadro.py budova zrobyty <id> … "
           "або yadro.py budova ne <пора> --rik N --chomu \"…\" → той самий запуск з --zapysaty → наступна пора.")
     for pora in ("осінь", "зима", "весна", "літо"):
         r_ = n if pora == "осінь" else (f"{n}/{str(rik)[-2:]}" if pora == "зима" else rik)

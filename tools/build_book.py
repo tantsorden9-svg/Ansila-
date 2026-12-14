@@ -94,7 +94,7 @@ def md_to_html(md):
             flush()
             if parts and parts[-1] == "<hr>":
                 parts[-1] = '<hr class="notes-hr">'
-            parts.append('<h4 class="notes-h">Де це сьогодні <a href="#mapa">→ карта</a></h4>')
+            parts.append('<h4 class="notes-h">Де це сьогодні <a href="#karty">→ карта</a></h4>')
         else:
             if items:
                 flush()
@@ -211,6 +211,7 @@ def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid
 
 
 def map_page():
+    """Точні карти (колись окрема сторінка «Карта» #mapa) — з 14.12.2026 у «Картах» сторінки двору."""
     if not GEO.exists():
         return ""
     geo = json.loads(GEO.read_text(encoding="utf-8"))
@@ -226,13 +227,13 @@ def map_page():
     rows = "".join(
         f'<tr><td>{html.escape(p["nazva"])}</td><td>{html.escape(p["suchasne"])}</td><td>{html.escape(p["dovir"])}</td></tr>'
         for p in geo["mistsya"])
-    return (f'<h3>Побужжя й Подністров\'я</h3>{big}'
+    return (f'<h4>Побужжя й Подністров\'я</h4>{big}'
             '<p class="legend"><span class="ls">●</span> місця симуляції · <span class="li">◆</span> історичні місця · '
             '<span class="lm">•</span> сучасні міста для орієнтиру · «≈» — розміщено нами, точного місця наука не знає</p>'
-            f'<h3>Околиці двору reiks (середній Дністер)</h3>{dvir}'
-            f'<h3>Околиці села (гирло Синюхи)</h3>{home}'
-            f'<h3>Шлях до Дунаю (360–362)</h3>{over}'
-            f'<h3>Де це сьогодні</h3><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
+            f'<h4>Околиці двору reiks (середній Дністер)</h4>{dvir}'
+            f'<h4>Околиці села (гирло Синюхи)</h4>{home}'
+            f'<h4>Шлях до Дунаю (360–362)</h4>{over}'
+            f'<h4 id="dnes">Де це сьогодні</h4><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
 
 
 def people_page(chapters):
@@ -245,8 +246,17 @@ def people_page(chapters):
     rik = max(yrs) if yrs else 365
     order = ["Родина Ансіли", "Родина брата", "Село над гирлом Синюхи", "Коло Ансіли при дворі",
              "Двір reiks", "Сусіди й історичні особи", "Інші"]
+    # родина вже в родовому дереві — тут її не повторюємо (14.12.2026, на слово читача); хто не в дереві (кінь брата) — лишається
+    RODYNA = ("Родина Ансіли", "Родина брата")
+    rf = ROOT / "state" / "rodovid.json"
+    u_derevi = {x.get("lyudy") for x in json.loads(rf.read_text(encoding="utf-8")).get("osoby", [])} if rf.exists() else set()
     groups = {g: [] for g in order}
-    for p in d.get("lyudy", []):
+    for p in d.get("lyudy", []) + d.get("bez_viku", []):
+        if p.get("grupa") in RODYNA and p["imya"] in u_derevi:
+            continue
+        if p.get("nar") is None:
+            groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], "", p["hto"], False))
+            continue
         if p["nar"] > rik:
             continue
         if p.get("pom") and p["pom"] <= rik:
@@ -255,14 +265,15 @@ def people_page(chapters):
             v = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0)
             vik = ("≈" if p.get("pryblyzno") else "") + str(max(v, 0))
         groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, p["hto"], bool(p.get("pom") and p["pom"] <= rik)))
-    for p in d.get("bez_viku", []):
-        groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], "", p["hto"], False))
     out = [f'<p class="legend">Вік — на {rik} рік (рік додається в березні). † — помер. «≈» — вік приблизний.</p>']
+    if u_derevi:
+        out.append('<p class="maplink"><a href="#rodovid">Родина Ансіли й родина брата — у родовому дереві: імена, роки, від чого померли →</a></p>')
     for g in order + [k for k in groups if k not in order]:
         rows = groups.get(g) or []
         if not rows:
             continue
-        out.append(f"<h3>{html.escape(g)}</h3><ul class=\"who\">")
+        dod = " — поза деревом" if g in RODYNA and u_derevi else ""
+        out.append(f"<h3>{html.escape(g + dod)}</h3><ul class=\"who\">")
         for imya, vik, hto, dead in rows:
             out.append(f'<li class="{"dead" if dead else ""}"><b>{html.escape(imya)}</b>'
                        f'{f" <span class=\"age\">{html.escape(vik)}</span>" if vik else ""} — {html.escape(hto)}</li>')
@@ -358,9 +369,8 @@ def hosp_page():
             o.append(selo_plan.selo_html(dv))
         except ImportError:
             pass
-        o.append(f"<details class=\"tabl\"><summary>Двори села таблицею — {e(str(dv.get('kilkist', '')))}, для звірки</summary>" + pro(dv)
-                 + (f'<p class="legend">Скільки дворів — звідки: {e(dv["kilkist_dzherelo"])}</p>' if dv.get("kilkist_dzherelo") else "")
-                 + tabd(dv.get("riadky", [])) + "</details>")
+        # таблиця «Двори села таблицею, для звірки» прибрана 14.12.2026: усе є в картках хат на плані
+        if dv.get("kilkist_dzherelo"): o.append(f'<p class="legend">Скільки дворів — звідки: {e(dv["kilkist_dzherelo"])}</p>')
         if dv.get("trisky_zarubky"): o.append(f"<p><b>Тріска:</b> {e(dv['trisky_zarubky'])}</p>")
         for k, nazva in (("movchazni", "Мовчазні двори"), ("znykly", "Зникли")):
             v = dv.get(k)
@@ -375,7 +385,9 @@ def hosp_page():
     # --- карти (13.12.2026, п. 11): місцевість, двір reiks, шлях Ансіли в масштабі
     try:
         import karty_hud
-        o.append('<h2 class="rozdil">Карти</h2>' + karty_hud.karty_html())
+        # точні карти з колишньої сторінки «Карта» — тут, поки карти не переробили на точні з художніми елементами (14.12.2026)
+        o.append('<h2 class="rozdil" id="karty">Карти</h2>' + karty_hud.karty_html()
+                 + '<h3 id="tochni">Точні карти — із сучасними назвами</h3><div class="mapwrap">' + map_page() + '</div>')
     except (ImportError, FileNotFoundError):
         pass
     # --- 3. Історія
@@ -391,22 +403,10 @@ def hosp_page():
             if sh.get(k): o.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
     if d.get("rik_za_rokom"):
         o.append("<h3>Рік за роком — двір у селі</h3>" + tab(d["rik_za_rokom"], ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося")))
-    if s.get("zerno"):
-        o.append("<h3>Зерно — давні записи (382–383)</h3><p class=\"legend\">Поточне зерно — у коморі вгорі; тут — як рахували до рушія.</p>" + tab(s["zerno"]))
-    if s.get("hudoba"):
-        o.append("<h3>Худоба — як змінювалось стадо</h3><p class=\"legend\">Поштучно за статтю й віком — у «Зараз»; тут — продажі, забій, вовки, рік за роком.</p>"
-                 + tab(s["hudoba"], ("Що", "Скільки", "Звідки й куди")))
-    if s.get("lyudy"):
-        o.append("<h3>Люди двору — давні примітки</h3><p class=\"legend\">Картки людей — у родовому дереві; тут — дрібниці з обліку двору.</p>"
-                 + tab(s["lyudy"], ("Хто", "Роль", "Примітки")))
-    if a.get("posada") or a.get("zapasy"):
-        o.append("<h3>Ансіла: посада й плата</h3>" + tab((a.get("posada") or []) + (a.get("zapasy") or [])))
-    zn = d.get("znos")
-    if zn and zn.get("poshtuchno"):
-        o.append("<h3>Знос поштучно</h3>" + tab(zn["poshtuchno"], ("Важлива річ", "Стан")))
-    dh = d.get("dvir_hayny")
-    if dh:
-        o.append(f"<h3>Двір Гайни</h3><p>{e(dh.get('de',''))}</p>" + tab(dh.get("maino", [])))
+    # прибрано 14.12.2026 (дублі нового, на слово читача): «Зерно — давні записи» (є в «Рік за роком»), «Люди двору — давні
+    # примітки» (є в родовому дереві), «Ансіла: посада й плата» (дописано в його шлях), «Знос поштучно» (картки речей і
+    # смуги зносу; віз — картка), «Двір Гайни» (картками в «Зараз»), «Худоба — як змінювалось стадо» (згорнуто під стадом).
+    # Дані лишились у state/mayno.json — з них рахують рушії.
     o.append(f"<h3>Двір reiks <span class=\"age\">{e(nd.get('dvir_reiks',''))}</span></h3>")
     for k, nazva in (("kory", "Комори"), ("lyudy", "Люди"), ("koni", "Коні")):
         if r.get(k): o.append(f"<h4>{nazva}</h4>" + tab(r[k]))
@@ -482,7 +482,7 @@ def build():
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
-                .replace("__MAP__", json.dumps(ochystyty(map_page()), ensure_ascii=False))
+                .replace("__MAP__", '""')  # окремої сторінки «Карта» нема з 14.12.2026 — карти на сторінці двору
                 .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
                 .replace("__HOSP__", json.dumps(ochystyty(hosp_page()), ensure_ascii=False))
                 .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
@@ -675,7 +675,6 @@ function toc(){
   });
   h += `</div>`;
   h += `<div class="year">Довідка</div>`;
-  if(MAP) h += `<p class="maplink"><a href="#mapa">Карта: де село, двір reiks, брід і Дунай →</a></p>`;
   if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
   if(HOSP) h += `<p class="maplink"><a href="#dvir">Двір і господарство: що є, як живе, що було →</a></p>`;
   if(ROD) h += `<p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору →</a></p>`;
@@ -756,7 +755,7 @@ function route(){
   if(location.hash === "#rodovid") return ROD ? rodovid() : dvir();
   if(["#dvir","#hosp","#rechi"].includes(location.hash)) return dvir();  // старі посилання #hosp і #rechi ведуть сюди
   if(location.hash === "#lyudy") return lyudy();
-  if(location.hash === "#mapa") return mapa();
+  if(["#mapa","#karty"].includes(location.hash)){ dvir(); const k = document.getElementById("karty"); if(k) k.scrollIntoView(); return; }  // окремої «Карти» нема — карти на сторінці двору
   const n = parseInt(location.hash.slice(1),10);
   isNaN(n) ? toc() : chapter(n);
 }

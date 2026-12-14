@@ -210,6 +210,9 @@ I = {
  "dynarii": C(16, 16, 11.5, "#C9CCCF") + C(16, 16, 8.5, "#B3B7BA") + P("M12.5 21q-1.5-6 3-8.5 4.5 1 3.5 4.5l-2 1 1 3Z", "#8E9296")
             + L("M16 4.8v1.6M16 25.6v1.6M4.8 16h1.6M25.6 16h1.6", "#8E9296", .9),
  "ralo": L("M4 25 18 17 28 4", DER, 2.4) + L("M18 17l-5-6M13 11l-2.5-2", DER2, 2) + P("m3 25.5 7-3.5-2.2 6.5Z", ZAL),
+ "viz": P("M3 13h22l2-3h2v4H3Z", DER) + L("M3 15h24", DER3, 1) + L("M27 12 31 9", DER2, 1.6)
+          + C(9, 21, 5.5, DER3) + C(9, 21, 3.6, DER2) + C(9, 21, 1.2, DER3)
+          + C(21, 21, 5.5, DER3) + C(21, 21, 3.6, DER2) + C(21, 21, 1.2, DER3),
  "yarmo": P("M3 9q13-5.5 26 0v3q-13-5.5-26 0Z", DER) + L("M7.5 11.5q0 9.5 3 9.5t3-9.5M18.5 11.5q0 9.5 3 9.5t3-9.5", DER2, 1.8)
           + C(16, 8.5, 1.2, ZAL),
  "serp": P("M13 20q-8-8 0-14 10-5 14 5-6-5-11-1-4 4-1 10Z", ZAL2) + P("m13 20-6 7.5 2 1.4 6.2-7.4Z", DER),
@@ -289,7 +292,7 @@ MATCH = [
  (r"курник", "kurnyk"), (r"кур", "kurka"), (r"гус", "huska"), (r"собак|пес", "pes"), (r"кіт|кішк", "kit"),
  (r"хата", "khata"), (r"повітк|хлів", "povitka"), (r"загород", "zahoroda"), (r"ям", "yama"), (r"лар", "lar"),
  (r"смуг|нив", "smuhy"), (r"луг", "luh"), (r"город", "horod"),
- (r"срібл|денар", "dynarii"), (r"рало", "ralo"), (r"ярм", "yarmo"), (r"серп", "serp"), (r"сокир", "sokyra"),
+ (r"срібл|денар", "dynarii"), (r"рало", "ralo"), (r"ярм", "yarmo"), (r"^віз\b", "viz"), (r"серп", "serp"), (r"сокир", "sokyra"),
  (r"жорн", "zhorna"), (r"верстат", "verstat"), (r"пряслиц|верет", "pryaslytsia"), (r"посаг", "posah"), (r"скрин", "skrynia"),
  (r"гребін", "hrebin"), (r"борт", "bort"), (r"віск", "visk"), (r"вовн", "vovna"), (r"залізо", "zalizo"),
  (r"плат|яйц", "plata"), (r"горщики|казан", "horshchyky"), (r"горщик|посуд", "horshchyk"),
@@ -728,10 +731,15 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append(hs)
     elif s.get("hudoba"):
         o.append('<h3>Худоба</h3><div class="sitka">' + "".join(kl(*r) for r in s["hudoba"]) + "</div>")
+    # як змінювалось стадо — колишня таблиця з «Історії» (14.12.2026), тепер згорнута під самим стадом
+    if hs and s.get("hudoba"):
+        o.append('<details class="tabl"><summary>Як змінювалось стадо — що пішло, що прийшло</summary><ul class="ruh">'
+                 + "".join(f'<li><b>{e(r[0])}</b> — {e(r[2])}</li>' for r in s["hudoba"]) + "</ul></details>")
+    # двір Гайни за тином — увесь, картками (раніше худоба тут, а решта — таблицею в «Історії»; злито 14.12.2026)
     dh = d.get("dvir_hayny", {})
-    hm = [r for r in dh.get("maino", []) if re.search(r"коров|тели|вівц|кур|гус|вол", r[0]) and not nema(r[1])]
-    if hm:
-        o.append('<h4>У Гайниному дворі, за тином</h4><div class="sitka">' + "".join(kl(*r) for r in hm) + "</div>")
+    if dh.get("maino"):
+        o.append('<h4>Гайнин двір, за тином</h4>' + (f'<p class="de">{e(dh["de"])}</p>' if dh.get("de") else "")
+                 + '<div class="sitka">' + "".join(kl(*r) for r in dh["maino"]) + "</div>")
     # --- двір: будівлі + яма громади + знос
     if s.get("budivli"):
         o.append(f'<h3>Двір</h3><p class="de">{e(s.get("de", ""))}</p><div class="sitka">' + "".join(kl(*r) for r in s["budivli"]))
@@ -796,6 +804,8 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
 
 
 CSS = r"""__ROD__
+details.tabl{margin:.5rem 0 1rem}details.tabl summary{cursor:pointer;color:var(--notch);font-size:.92rem}
+ul.ruh{font-size:.88rem;line-height:1.45;padding-left:1.1rem}ul.ruh li{margin:.3rem 0}
 .geroi{display:grid;grid-template-columns:4.6rem 1fr 4.6rem;gap:.5rem;align-items:start;margin:1rem 0 .6rem}
 .geroi .col{display:flex;flex-direction:column;gap:.5rem}
 .geroi .mid{text-align:center}

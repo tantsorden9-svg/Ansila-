@@ -7,6 +7,7 @@
   python3 tools/yadro.py pidsumok <пора> --rik N               — таблиця «Господарство на кінець пори» зі знімка (вставити в «Підсумок пори»)
   python3 tools/yadro.py znimok <пора> --rik N                 — зробити знімок для пори, вже записаної до 13.12.2026 (лише якщо його нема)
   python3 tools/yadro.py perevir                                — дані читаються, поля на місці
+  python3 tools/yadro.py budova plan|zrobyty|stan …            — будова й розбудова двору (tools/budova.py, doslidzhennya/budova.md)
 
 Знімок: з --zapysaty рушій кладе в state/mayno.json → pidsumky_por["«пора» рік"] таблицю на кінець пори
 (худоба по головах, зерно, сіно, сіль, дрова, солонина, знос) і тиск цього запуску. tools/check.py --lint
@@ -28,6 +29,7 @@ import json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
+import budova as BUDOVA  # noqa: E402  будова й розбудова (doslidzhennya/budova.md §7)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
@@ -421,6 +423,9 @@ def pora(args):
         tysk.append("молоко: корів у доїнні цього року нема (яловіли) — сиру не буде; молоко лише з торішніх, що не запущені")
     elif pora_ == "літо" and 0 < syr_pory < 3:
         tysk.append(f"сир: за літо лише ≈{syr_pory:.1f} головки — у доїнні {doini(m, roky[misy[-1]])} корова, питво двору забирає решту; на продаж нема")
+    # будова: руки пори, ТРЕБА/МОЖНА, наперед (doslidzhennya/budova.md §7)
+    zn_ch = {r_[0]: chyslo(r_[1]) for r_ in m.get("znos", {}).get("hrupy", [])}
+    tysk += BUDOVA.plan(m, y, pora_, misy, roky, pohoda, zn_ch, tysk, k, znak_pory(pora_, args), druha)
     print("\n── Тиск (рішення — за персонажем; рушій не вирішує) ──")
     print("\n".join("! " + t for t in tysk) if tysk else "нема")
     pz = next(p for p in y["sezonnyi_lantsiuh"]["pory"] if p["pora"] == pora_)
@@ -565,11 +570,14 @@ def perevir():
         if rozb:
             assert sd.get("rozbizhnosti"), "stado не сходиться з selo.hudoba і не записано в stado.rozbizhnosti: " + "; ".join(rozb)
             print("yadro: увага — stado ≠ selo.hudoba (записано в stado.rozbizhnosti): " + "; ".join(rozb))
+    BUDOVA.perevir(m, y)
     print("yadro: гаразд")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a and a[0] == "budova":
+        BUDOVA.main(a[1:]); sys.exit(0)
     if not a or a[0] not in ("stan", "pora", "perevir", "pidsumok", "znimok") or (a[0] == "pora" and len(a) < 3):
         print(__doc__); sys.exit(2)
     {"stan": lambda: stan(), "perevir": lambda: perevir(), "pora": lambda: pora(a[1:]),

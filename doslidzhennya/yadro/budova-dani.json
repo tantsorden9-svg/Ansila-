@@ -1,0 +1,723 @@
+{
+  "_pro": "Дані будови для рушія (tools/budova.py, викликає tools/yadro.py). Дослідження й пояснення — doslidzhennya/budova.md (руки, вік будівель, толока, матеріал) і doslidzhennya/rozbudova.md (перелік робіт, норми на одиницю). Усі числа — [МОДЕЛЬ], якщо не сказано інше. 14.12.2026.",
+  "versiia": 1,
+  "dni_na_misiats": {
+    "9": 22,
+    "10": 22,
+    "11": 18,
+    "12": 16,
+    "1": 16,
+    "2": 18,
+    "3": 20,
+    "4": 22,
+    "5": 22,
+    "6": 24,
+    "7": 24,
+    "8": 24
+  },
+  "zvychaina_robota": {
+    "_pro": "Звичайна робота двору в людино-днях за місяць (budova.md §2.2). Поле — на смугу; сіно — на копицю, розкладено по місяцях; худоба — на ВРХ-екв; дрова — на м³ річної потреби, рубають груд.–бер.; хата — частка дня господині.",
+    "pole_na_smuhu": {
+      "9": 6,
+      "10": 4,
+      "11": 3,
+      "12": 2,
+      "1": 2,
+      "2": 1,
+      "3": 2,
+      "4": 8,
+      "5": 3,
+      "6": 2,
+      "7": 10,
+      "8": 6
+    },
+    "sino_ld_na_kopytsiu": 0.6,
+    "sino_rozklad": {
+      "6": 0.6,
+      "7": 0.15,
+      "8": 0.25
+    },
+    "hudoba_stiilo_na_ekv": 0.5,
+    "hudoba_pasovyshche_na_ekv": 0.15,
+    "stiilovi_misiatsi": [
+      12,
+      1,
+      2,
+      3
+    ],
+    "drova_ld_na_m3": 1.0,
+    "drova_misiatsi": [
+      12,
+      1,
+      2,
+      3
+    ],
+    "tupa_sokyra": 1.5,
+    "khata_chastka_hospodyni": 0.6,
+    "moloko_chastka_hospodyni": 0.15,
+    "moloko_misiatsi": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "pohoda_nadvori": {
+    "_pro": "Множник вільних днів надворі (budova.md §7 п. 1). Ключ — пора і слово з назви погоди (як EFEKTY у yadro.py).",
+    "осінь|дощова": 0.8,
+    "весна|велика вода": 0.8,
+    "зима|люта": 0.6
+  },
+  "vik": {
+    "stovpy_oznaka": 20,
+    "stovpy_mezha": 30,
+    "dakh_soloma_mezha": 25,
+    "dakh_ocheret_mezha": 35,
+    "_dzherelo": "budova.md §3: стовпи 15–30 р. (Mytum & Meek 2020: 30 і 35 р. з підведенням стовпів; Butser ≈14 р.); солома 12–25 р.; очерет довше [МОДЕЛЬ]"
+  },
+  "toloka": {
+    "kharch_miry_na_ld": 0.022,
+    "imovirnist_bazova": 0.3,
+    "imovirnist_na_dovira": 0.15,
+    "imovirnist_rid": 0.95,
+    "plius_yakshcho_my_vynni": 0.1,
+    "mnozhnyk_zhnyva": {
+      "7": 0.6,
+      "8": 0.8
+    },
+    "liudei_vid_dvoru": 1,
+    "liudei_vid_rodu": 2,
+    "_dzherelo": "budova.md §5: книга (толока 356, 366) + Наддніпрянщина XX ст. [АНАЛОГІЯ]; числа — МОДЕЛЬ",
+    "rid_slova": [
+      "двір брата",
+      "Гундіс"
+    ],
+    "_rid": "Свій рід у stosunky.json → hromada: двір Дагамунда (дядько Гайни) і Гундіс (брат Гайни) [запис rodovid]; новий рід — дописати слово сюди"
+  },
+  "materialy": {
+    "_pro": "Матеріал для будови — у mayno.json → rozbudova.materialy. Заготівля — окремі проєкти typ «zahotivlia»: л-д × норма додає матеріал. Глина — без обмеження, лише праця.",
+    "очерет_м2": {
+      "nazva": "очерет (м² даху)",
+      "na_ld": 3,
+      "misiatsi": [
+        10,
+        11,
+        12,
+        1,
+        2,
+        3
+      ],
+      "de": "плавні в гирлі Синюхи: пожовклий — у жовтні [запис 257], решту зими — по льоду, саньми",
+      "dzherelo": "budova.md §4: ≈400 снопиків на дах 45 м²; жовтень — розд. 257 («очерет у плавнях пожовтів, і Гайна нарізав»)"
+    },
+    "солома_м2": {
+      "nazva": "солома на дах (м²)",
+      "na_ld": 4,
+      "misiatsi": [
+        8,
+        9
+      ],
+      "de": "своє жито після жнив; міра зерна ≈ 70–90 кг соломи, а на 1 м² нового шару ≈20–25 кг; солома — ще й корм і паливо",
+      "dzherelo": "budova.md §4"
+    },
+    "стовпи": {
+      "nazva": "дубові стовпи",
+      "na_ld": 2,
+      "misiatsi": [
+        12,
+        1,
+        2,
+        3
+      ],
+      "de": "гаї по балках; везти волами",
+      "dzherelo": "rozbudova.md §3: ≈0,5 л-д на стовп"
+    },
+    "лоза_м": {
+      "nazva": "лоза (м плетеня)",
+      "na_ld": 10,
+      "misiatsi": [
+        3,
+        4,
+        10,
+        11
+      ],
+      "de": "лозняк у заплаві (спільний)",
+      "dzherelo": "rozbudova.md §3"
+    },
+    "жердини": {
+      "nazva": "жердини",
+      "na_ld": 6,
+      "misiatsi": [
+        12,
+        1,
+        2,
+        3,
+        10,
+        11
+      ],
+      "de": "молодняк по балках",
+      "dzherelo": "МОДЕЛЬ"
+    }
+  },
+  "proekty": [
+    {
+      "id": "zah_ocheret",
+      "typ": "zahotivlia",
+      "nazva": "Нарізати очерету на дах",
+      "material": "очерет_м2",
+      "khto": "чоловік",
+      "dae": "очерет на дах; 45 м² хати ≈ 15 л-д",
+      "dzherelo": "budova.md §4"
+    },
+    {
+      "id": "zah_soloma",
+      "typ": "zahotivlia",
+      "nazva": "Нав'язати снопиків соломи на дах",
+      "material": "солома_м2",
+      "khto": "будь-хто",
+      "dae": "солома на дах; забирає корм і паливо",
+      "dzherelo": "budova.md §4"
+    },
+    {
+      "id": "zah_stovpy",
+      "typ": "zahotivlia",
+      "nazva": "Зрубати дуби на стовпи",
+      "material": "стовпи",
+      "khto": "чоловік",
+      "dae": "стовпи на хату, повітку чи підведення",
+      "dzherelo": "rozbudova.md §2"
+    },
+    {
+      "id": "zah_loza",
+      "typ": "zahotivlia",
+      "nazva": "Нарізати лози",
+      "material": "лоза_м",
+      "khto": "будь-хто",
+      "dae": "лоза на плетінь, тин, курник",
+      "dzherelo": "rozbudova.md §2"
+    },
+    {
+      "id": "zah_zherdyny",
+      "typ": "zahotivlia",
+      "nazva": "Нарубати жердин",
+      "material": "жердини",
+      "khto": "чоловік",
+      "dae": "жердини на оборіг, навіс, коптильню",
+      "dzherelo": "МОДЕЛЬ"
+    },
+    {
+      "id": "pich_i_yamy",
+      "typ": "remont",
+      "nazva": "Перемазати піч і долівку, випалити ями",
+      "ld": [
+        3,
+        5
+      ],
+      "khto": "жінка (піч, долівка) і чоловік (ями)",
+      "misiatsi": [
+        3,
+        4,
+        5,
+        8,
+        9,
+        10
+      ],
+      "material": {},
+      "drova_m3": 0.3,
+      "efekt": {
+        "znos": {
+          "pich": 8
+        }
+      },
+      "tryhery": [
+        {
+          "znos": "pich"
+        }
+      ],
+      "dae": "піч не димить і не бере зайвих дров; зерно в ямі не псується вдвічі",
+      "yakshcho_ni": "піч димить, дрова ×1,2; невипалена яма — псування зерна ×2 (yadro-dani.json → znos)",
+      "dzherelo": "yadro-dani.json → znos.pich; rozbudova.md §4"
+    },
+    {
+      "id": "obmazka_stin",
+      "typ": "remont",
+      "nazva": "Підмазати стіни хати",
+      "ld": [
+        2,
+        3
+      ],
+      "khto": "жінка",
+      "misiatsi": [
+        8,
+        9,
+        10
+      ],
+      "material": {},
+      "efekt": {
+        "znos_plius": {
+          "dakh_stiny": 0.5
+        }
+      },
+      "tryhery": [
+        {
+          "znos": "dakh_stiny"
+        }
+      ],
+      "dae": "стіни не тріскають і не продуваються (+0,5 до «дах і стіни»)",
+      "yakshcho_ni": "тріщини в обмазці, плетінь гниє",
+      "dzherelo": "yadro-dani.json → znos.dakh_stiny: «обмазка — щоосені»"
+    },
+    {
+      "id": "dakh_latka",
+      "typ": "remont",
+      "nazva": "Залатати дах смугою",
+      "ld": [
+        4,
+        6
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        3,
+        4,
+        5,
+        8,
+        9,
+        10
+      ],
+      "material": {
+        "очерет_м2|солома_м2": 12
+      },
+      "efekt": {
+        "znos_plius": {
+          "dakh_stiny": 2.0
+        },
+        "znos_max": 6
+      },
+      "tryhery": [
+        {
+          "znos": "dakh_stiny"
+        }
+      ],
+      "dae": "не тече над лежанкою й зерном (+2 до «дах і стіни», не вище 6)",
+      "yakshcho_ni": "протікає: сіно гниє, зерно в ларі мокне, у хаті вогко — кидок хвороби двору +5 %",
+      "dzherelo": "yadro-dani.json → znos.dakh_stiny: «1 смуга — 2–3 дні двох людей»",
+      "abo": "латка, перекриття очеретом, перекриття соломою"
+    },
+    {
+      "id": "dakh_khaty_ocheret",
+      "typ": "remont",
+      "nazva": "Перекрити дах хати очеретом",
+      "ld": [
+        12,
+        18
+      ],
+      "toloka": {
+        "liudei": [
+          6,
+          8
+        ],
+        "dniv": 2
+      },
+      "khto": "чоловіки; жінки — в'язи",
+      "misiatsi": [
+        3,
+        4,
+        5,
+        8,
+        9,
+        10
+      ],
+      "material": {
+        "очерет_м2": 45
+      },
+      "budivlia": "khata",
+      "efekt": {
+        "znos": {
+          "dakh_stiny": 9
+        },
+        "budivlia": {
+          "dakh": "очерет",
+          "dakh_rik": "rik"
+        }
+      },
+      "tryhery": [
+        {
+          "znos_nyzhche": [
+            "dakh_stiny",
+            2
+          ]
+        },
+        {
+          "vik_dakhu": "khata"
+        }
+      ],
+      "dae": "дах як новий на 25–40 р.; соломи й корму не забирає",
+      "yakshcho_ni": "протікає дедалі гірше; люта зима проб'є дах (yadro-tablytsi.md)",
+      "dzherelo": "budova.md §4: очерет — так перекрили 357",
+      "abo": "латка, перекриття очеретом, перекриття соломою"
+    },
+    {
+      "id": "dakh_khaty_soloma",
+      "typ": "remont",
+      "nazva": "Перекрити дах хати соломою",
+      "ld": [
+        12,
+        16
+      ],
+      "toloka": {
+        "liudei": [
+          6,
+          8
+        ],
+        "dniv": 2
+      },
+      "khto": "чоловіки; жінки — в'язи",
+      "misiatsi": [
+        8,
+        9
+      ],
+      "material": {
+        "солома_м2": 45
+      },
+      "budivlia": "khata",
+      "efekt": {
+        "znos": {
+          "dakh_stiny": 9
+        },
+        "budivlia": {
+          "dakh": "солома",
+          "dakh_rik": "rik"
+        }
+      },
+      "tryhery": [
+        {
+          "znos_nyzhche": [
+            "dakh_stiny",
+            2
+          ]
+        },
+        {
+          "vik_dakhu": "khata"
+        }
+      ],
+      "dae": "дах як новий на 12–25 р.",
+      "yakshcho_ni": "як для очерету",
+      "dzherelo": "rozbudova.md §4 п. 1; budova.md §4: уся солома середнього року",
+      "abo": "латка, перекриття очеретом, перекриття соломою"
+    },
+    {
+      "id": "stovpy_pidvesty",
+      "typ": "remont",
+      "nazva": "Підвести нові стовпи під хату (по одному)",
+      "ld": [
+        14,
+        18
+      ],
+      "khto": "чоловік + тесля",
+      "misiatsi": [
+        3,
+        4,
+        5,
+        8,
+        9,
+        10
+      ],
+      "material": {
+        "стовпи": 10
+      },
+      "budivlia": "khata",
+      "efekt": {
+        "budivlia": {
+          "stovpy_rik": "rik"
+        }
+      },
+      "tryhery": [
+        {
+          "vik_stovpiv": "khata"
+        }
+      ],
+      "dae": "хата стоїть ще 15–30 р.",
+      "yakshcho_ni": "стовпи гниють біля землі: двері заїдають, стіна відходить, далі — хата сідає (кидок, лише після ознак)",
+      "dzherelo": "budova.md §3: Mytum & Meek 2020 — стовпи підводили, хата стояла 30–35 р.",
+      "abo": "підвести стовпи або нова хата"
+    },
+    {
+      "id": "nova_khata",
+      "typ": "rozvytok",
+      "nazva": "Поставити нову хату",
+      "ld": [
+        90,
+        120
+      ],
+      "toloka": {
+        "liudei": [
+          10,
+          15
+        ],
+        "dniv": 3
+      },
+      "khto": "чоловіки (стовпи, плетінь, дах), жінки (обмазка, піч), тесля",
+      "misiatsi": [
+        4,
+        5,
+        6,
+        8,
+        9
+      ],
+      "material": {
+        "стовпи": 12,
+        "лоза_м": 60,
+        "очерет_м2|солома_м2": 45
+      },
+      "drova_m3": 0.5,
+      "efekt": {
+        "nova_budivlia": {
+          "id": "khata_nova",
+          "nazva": "нова хата",
+          "dakh": "з матеріалу",
+          "ploshcha_dakhu_m2": 45,
+          "stovpiv": 12
+        }
+      },
+      "tryhery": [
+        {
+          "vik_stovpiv": "khata"
+        }
+      ],
+      "dae": "нова хата на покоління; стара — під повітку чи на дрова",
+      "yakshcho_ni": "—",
+      "dzherelo": "rozbudova.md §3 (Торунь, Horsterwold, ADS); budova.md §6",
+      "abo": "підвести стовпи або нова хата"
+    },
+    {
+      "id": "povitka_dokryty",
+      "typ": "remont",
+      "nazva": "Докрити смугу на повітці над сіном",
+      "ld": [
+        2,
+        3
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        3,
+        4,
+        5,
+        8,
+        9,
+        10
+      ],
+      "material": {
+        "очерет_м2|солома_м2": 6
+      },
+      "budivlia": "povitka",
+      "efekt": {
+        "budivlia": {
+          "nedokryto": null
+        }
+      },
+      "tryhery": [
+        {
+          "nedokryto": "povitka"
+        }
+      ],
+      "dae": "сіно під дахом не мокне",
+      "yakshcho_ni": "сіно гниє зверху (+0,05 на місяць, yadro-dani.json → zapasy.sino)",
+      "dzherelo": "stan.md: «дах повітки — одна смуга очерету не перекрита»"
+    },
+    {
+      "id": "oborih",
+      "typ": "rozvytok",
+      "nazva": "Оборіг над стіжком",
+      "ld": [
+        3,
+        4
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        3,
+        4,
+        5
+      ],
+      "material": {
+        "жердини": 4,
+        "очерет_м2|солома_м2": 16
+      },
+      "efekt": {
+        "nova_budivlia": {
+          "id": "oborih",
+          "nazva": "оборіг над стіжком"
+        }
+      },
+      "tryhery": [
+        {
+          "tysk": "сіно"
+        }
+      ],
+      "dae": "сіно не гниє зверху: псування сіна вдвічі менше",
+      "yakshcho_ni": "—",
+      "dzherelo": "rozbudova.md §4 п. 2 [ПРИПУЩЕННЯ: оборіг — пізніша практика]"
+    },
+    {
+      "id": "yama_okrema",
+      "typ": "rozvytok",
+      "nazva": "Велика яма громади (≈15–20 мір)",
+      "ld": [
+        3,
+        4
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        6,
+        7,
+        8
+      ],
+      "material": {},
+      "drova_m3": 0.1,
+      "efekt": {
+        "nova_budivlia": {
+          "id": "yama_hromady_velyka",
+          "nazva": "велика яма громади (≈15–20 мір)"
+        }
+      },
+      "tryhery": [
+        {
+          "tsil": "яма громади"
+        }
+      ],
+      "dae": "вміщає по мірі від кожного з ≈20 дворів; теперішня яма за повіткою — одна, скільки вміщає, [?]",
+      "yakshcho_ni": "коли понесуть по мірі, у теперішню яму може не вміститися — перекладати в свої ями, змішувати громадське зі своїм",
+      "dzherelo": "rozbudova.md §4 п. 3"
+    },
+    {
+      "id": "pohrib",
+      "typ": "rozvytok",
+      "nazva": "Погріб під долівкою",
+      "ld": [
+        3,
+        3
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        9,
+        10,
+        11
+      ],
+      "material": {
+        "жердини": 6
+      },
+      "budivlia": "khata",
+      "efekt": {
+        "nova_budivlia": {
+          "id": "pohrib",
+          "nazva": "погріб під долівкою"
+        }
+      },
+      "tryhery": [
+        {
+          "psuvannia": "ripa"
+        }
+      ],
+      "dae": "ріпа й квашене не мерзнуть і гниють удвічі менше",
+      "yakshcho_ni": "з січня ріпа гниє (−10 % на місяць)",
+      "dzherelo": "rozbudova.md §4 п. 4: Бакота № 57"
+    },
+    {
+      "id": "kurnyk_novyi",
+      "typ": "rozvytok",
+      "nazva": "Новий курник, наземний",
+      "ld": [
+        4,
+        5
+      ],
+      "khto": "будь-хто",
+      "misiatsi": [
+        3,
+        4,
+        5
+      ],
+      "material": {
+        "лоза_м": 12,
+        "очерет_м2|солома_м2": 5,
+        "жердини": 8
+      },
+      "efekt": {
+        "nova_budivlia": {
+          "id": "kurnyk_novyi",
+          "nazva": "курник наземний"
+        }
+      },
+      "tryhery": [
+        {
+          "vik_budivli": [
+            "kurnyk",
+            25
+          ]
+        }
+      ],
+      "dae": "птиці сухо; стара землянка — під погріб",
+      "yakshcho_ni": "—",
+      "dzherelo": "rozbudova.md §4 п. 5"
+    },
+    {
+      "id": "rivchak",
+      "typ": "rozvytok",
+      "nazva": "Рівчак довкола хати",
+      "ld": [
+        1,
+        2
+      ],
+      "khto": "чоловік",
+      "misiatsi": [
+        9,
+        10,
+        3,
+        4
+      ],
+      "material": {},
+      "efekt": {
+        "nova_budivlia": {
+          "id": "rivchak",
+          "nazva": "рівчак довкола хати"
+        }
+      },
+      "tryhery": [
+        {
+          "znos": "pich"
+        }
+      ],
+      "dae": "долівка суха, піч не мокне",
+      "yakshcho_ni": "—",
+      "dzherelo": "rozbudova.md §4 п. 8"
+    },
+    {
+      "id": "smuha_pereloh",
+      "typ": "rozvytok",
+      "nazva": "Нова смуга з перелогу",
+      "ld": [
+        16,
+        24
+      ],
+      "khto": "чоловік і воли",
+      "misiatsi": [
+        9,
+        10,
+        3,
+        4
+      ],
+      "material": {},
+      "hromada": true,
+      "efekt": {
+        "tekst": "нова смуга — у selo.dilianky рішенням зборів"
+      },
+      "tryhery": [
+        {
+          "tysk": "зерно"
+        }
+      ],
+      "dae": "+4 міри в середній рік (перший рік менше)",
+      "yakshcho_ni": "—",
+      "dzherelo": "rozbudova.md §4 п. 9; hospodarstvo-torhivlya.md §5.8"
+    }
+  ]
+}

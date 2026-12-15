@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""ОБГОРТКА ПОРИ — одна пора симуляції в три фази з зупинками (Ден, 15.12.2026: «спершу малий крок»;
+розбір плану — /dali, рушій пори).
+
+  python3 tools/pora.py kydky   <осінь|зима|весна|літо> --rik N   — ФАЗА А: усі кидки пори, по разу
+  python3 tools/pora.py zapys   <пора> --rik N                     — ФАЗА Б: рішення з файлу → запис пори
+  python3 tools/pora.py perevir <пора> --rik N [--lint-pereviryv "чому"]  — ФАЗА В: перевірки по черзі
+  python3 tools/pora.py stan    <пора> --rik N                     — що з пори вже зроблено (нічого не кидає й не пише)
+
+--rik N — ОДИН рік на всі кроки: рік, у якому пора ПОЧИНАЄТЬСЯ (осінь 386, зима 386 = груд. 386 — лют. 387,
+весна 387, літо 387; «386/87» для зими теж можна). Обгортка сама дає кожному інструменту його запис року
+(yadro: зима «386/87»; zdorovya: 386; аркуш року: 387) і бере погоду пори з аркуша року (journal/kydky.md).
+
+ФАЗА А — kydky (кубики кидають лише наявні інструменти, кожен раз на пору; повторний запуск показує готове):
+  1. є аркуш року (tools/rik.py) і попередню пору записано;
+  2. випадки з речами — `yadro.py rechi vypadky`;
+  3. огляд рушія — `yadro.py pora` БЕЗ --zapysaty (кубиків нема): тиск, ТРЕБА/МОЖНА будови;
+  4. здоров'я — `zdorovya.py pora` ПІСЛЯ огляду рушія, з --holod, коли рушій показав, що зерно скінчиться
+     цієї пори (голод множить шанс смерті ×1,2 — тому здоров'я не кидають до рушія);
+  5. смерть пори — `zdorovya.py smert` для кожного «ПОМИРАЄ ЦІЄЇ ПОРИ» (причина й місяць).
+  Зупинка: далі персонаж вирішує, а модель пише journal/rishennia/<N>-<пора>.json (каркас обгортка кладе сама).
+
+ФАЗА Б — zapys: перевіряє файл рішень (місяць у порі, річ і проєкт існують, причина не порожня; нічого не
+  вирішує й не підставляє «за замовчуванням») → проводить рішення наявними командами (rechi lahodyty / nova /
+  vtracheno, budova toloka / zrobyty / ne), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
+  → таблиця «Підсумку пори», «до → після» і каркас журналу (кидки з рядками kydky.md, рішення, здоров'я).
+  Комору (звіз, город, забій, торг) поки правлять руками в mayno.json ДО фази Б і пишуть у «inshe» файлу рішень.
+  Зупинка: модель пише пору розділу й журнал.
+
+ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / imena perevir → check.py --lint (останній розділ)
+  → pislya_hlavy.py → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
+  нічого не відкочується й не перекидається: виправ і запусти perevir знову. Агенти auditor і lohika — не Python:
+  обгортка лише нагадує про них, про build_book і коміт.
+"""
+import json, pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import yadro as Y  # noqa: E402
+import rechi as RECHI  # noqa: E402
+import zdorovya as ZD  # noqa: E402
+
+FH = ROOT / "state" / "pora-hid.json"
+DR = ROOT / "journal" / "rishennia"
+FK = ROOT / "journal" / "kydky.md"
+FB = ROOT / "doslidzhennya" / "yadro" / "budova-dani.json"
+PORY = Y.PORY
+PID = Y.PORA_ID
+MIS = Y.MIS
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+
+# ── роки й імена пори ──
+class Pora:
+    def __init__(self, pora, rik_arg):
+        if pora not in PORY:
+            sys.exit(f"Пора — одна з: {', '.join(PORY)}")
+        z = re.fullmatch(r"\s*(\d{3,4})(?:\s*/\s*\d{1,4})?\s*", str(rik_arg))
+        if not z:
+            sys.exit(f"--rik {rik_arg}: потрібен рік, у якому пора починається (осінь 386, зима 386 або 386/87, весна 387)")
+        self.p, self.n = pora, int(z.group(1))
+        self.rik_y = f"{self.n}/{(self.n + 1) % 100:02d}" if pora == "зима" else str(self.n)
+        self.znak = Y.znak_pory(pora, ["--rik", self.rik_y])
+        self.kod = ZD.kod_pory(pora, self.n)
+        self.rik_ark = ZD.rik_tsyklu(pora, self.n)
+        self.misy = PORY[pora]
+        self.fail_rishen = DR / f"{self.n}-{PID[pora]}.json"
+
+    def rik_misiatsia(self, mi):
+        return self.n + 1 if self.p == "зима" and mi in (1, 2) else self.n
+
+    def poperednia(self):
+        i = list(PORY).index(self.p)
+        pp = list(PORY)[i - 1]
+        nn = self.n - 1 if self.p == "весна" else self.n  # весна N ← зима N−1; решта — той самий рік початку
+        return Pora(pp, nn)
+
+    def pohoda(self):
+        return ZD.pohoda_arkusha(self.rik_ark).get(self.p)
+
+
+def run(cmd, tykho=False):
+    """Наявна команда репозиторію як окремий процес (журнал кидків пише сама команда, як при ручному запуску)."""
+    print(f"\n$ python3 {' '.join(_lap(c) for c in cmd)}")
+    r = subprocess.run([sys.executable] + cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"})
+    if not tykho:
+        print(r.stdout.rstrip())
+    if r.stderr.strip():
+        print(r.stderr.rstrip())
+    return r
+
+
+def _lap(c):
+    return f'"{c}"' if (" " in c or not c) else c
+
+
+def mayno():
+    return json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8"))
+
+
+def hid_vse():
+    return json.loads(FH.read_text(encoding="utf-8")) if FH.exists() else {}
+
+
+def hid(p):
+    return hid_vse().get(p.znak, {})
+
+
+def hid_zberehty(p, **kv):
+    v = hid_vse()
+    e = v.setdefault(p.znak, {})
+    e.update(kv)
+    FH.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def stop(t):
+    print(f"\n■ СТОП: {t}")
+    sys.exit(1)
+
+
+# ── де в журналі кидків ──
+def kydky_ryadky():
+    return FK.read_text(encoding="utf-8").splitlines() if FK.exists() else []
+
+
+def blok_kydka(ryadky, i):
+    """(перший, останній) рядок блоку журналу кидків (від «## …» до наступного «## »), що містить рядок i (1-based)."""
+    a = i
+    while a > 1 and not ryadky[a - 1].startswith("## "):
+        a -= 1
+    b = i
+    while b < len(ryadky) and not ryadky[b].startswith("## "):
+        b += 1
+    return a, b
+
+
+def ryadok_zdorovya(p, ryadky):
+    for i, l in enumerate(ryadky, 1):
+        if l.startswith(f"=== Здоров'я, {p.kod}") and "ПРОБА" not in l:
+            return i
+    return None
+
+
+def ryadky_toloky(p, ryadky):
+    return [i for i, l in enumerate(ryadky, 1) if l.startswith("Толока на «") and f"({p.znak})" in l]
+
+
+def kydky_pory(p):
+    """[(що, рядок kydky.md)] — кидки цієї пори, які знає обгортка."""
+    ry = kydky_ryadky()
+    o = []
+    rv = RECHI.ryadok_kydkiv(p.znak)
+    if rv:
+        o.append((f"випадки з речами {p.znak}", rv))
+    rz = ryadok_zdorovya(p, ry)
+    if rz:
+        o.append((f"здоров'я {p.kod}", rz))
+    for i, l in enumerate(ry, 1):
+        if l.startswith("=== Смерть:") and f"(пора {p.kod})" in l:
+            o.append((l[4:l.index(" —")] if " —" in l else l[:60], i))
+    o += [(ry[i - 1][:70], i) for i in ryadky_toloky(p, ry)]
+    return o
+
+
+# ── ФАЗА А ──
+def holod_nazvy():
+    y = json.loads(Y.FY.read_text(encoding="utf-8"))
+    return [z["nazva"] for z in y["zapasy"] if z["id"] in HOLOD_ZAPASY]
+
+
+# Голод для кидка здоров'я (--holod, ×1,2 до смерті): рушій показав, що ЗЕРНО скінчиться цієї пори.
+# Ден, 15.12.2026: «Лише зерно» — інша їжа (ріпа, м'ясо, риба) кінчається щозими й заміняється.
+HOLOD_ZAPASY = ("zerno",)
+
+
+def tysk_z_vyvodu(t):
+    if "── Тиск" not in t:
+        return []
+    return [l[2:] for l in t.split("── Тиск", 1)[1].splitlines() if l.startswith("! ")]
+
+
+def kydky(p):
+    m = mayno()
+    zn = m.get("znos", {})
+    ph = p.pohoda()
+    print(f"═══ ФАЗА А — кидки пори {p.znak} (рушій --rik {p.rik_y}; здоров'я --rik {p.n}; аркуш року {p.rik_ark}) ═══")
+    if not ph:
+        stop(f"аркуша року {p.rik_ark} нема (або в ньому нема погоди пори «{p.p}»). Спершу кидок року, один раз:\n"
+             f"    python3 tools/rik.py {p.rik_ark} <урожай {p.rik_ark - 1}: провал|поганий|середній|добрий>")
+    print(f"Погода пори з аркуша року: «{ph}»")
+    if p.znak in zn.get("zapysani_pory", []):
+        print(f"Пору {p.znak} уже ЗАПИСАНО — кидки давно готові. Далі — фаза В: python3 tools/pora.py perevir {p.p} --rik {p.n}")
+        for shcho, i in kydky_pory(p):
+            print(f"- {shcho}: journal/kydky.md:{i}")
+        return
+    pp = p.poperednia()
+    if zn.get("zapysani_pory") and pp.znak not in zn["zapysani_pory"]:
+        stop(f"попередню пору {pp.znak} ще не записано (остання — {zn['zapysani_pory'][-1]}). Пори — по черзі.")
+    # 2. випадки з речами
+    if p.znak in zn.get("rechi_vypadky", []):
+        print(f"\n1) Випадки з речами {p.znak} — уже кинуто:")
+        print("\n".join(RECHI.pokazaty_vypadky(m, p.znak)))
+    else:
+        print("\n1) Випадки з речами — кидок:")
+        r = run(["tools/yadro.py", "rechi", "vypadky", p.p, "--rik", p.rik_y])
+        if r.returncode:
+            stop("кидок випадків не пройшов — нічого далі не кидаю")
+    # 3. огляд рушія (без кубиків)
+    print("\n2) Огляд рушія (кубиків нема, нічого не пише):")
+    r = run(["tools/yadro.py", "pora", p.p, ph, "--rik", p.rik_y])
+    if r.returncode:
+        stop("рушій не порахував пору — виправ дані й запусти kydky знову (кинуте вже не перекидається)")
+    tysk = tysk_z_vyvodu(r.stdout)
+    holod_tysk = [t for t in tysk if any(t.startswith(f"{n}: СКІНЧИТЬСЯ") for n in holod_nazvy())]
+    # 4. здоров'я — після огляду рушія
+    z = ZD.load()
+    e = hid(p)
+    if p.kod in z.get("pory", {}):
+        holod = e.get("holod")
+        print(f"\n3) Здоров'я {p.kod} — уже кинуто" + ("" if holod is None else f" ({'з голодом' if holod else 'без голоду'})")
+              + (f": journal/kydky.md:{ryadok_zdorovya(p, kydky_ryadky())}" if ryadok_zdorovya(p, kydky_ryadky()) else ""))
+    else:
+        holod = bool(holod_tysk)
+        chomu = holod_tysk[0] if holod else "зерна за оглядом рушія вистачає до кінця пори"
+        print(f"\n3) Здоров'я {p.kod} — кидок; голод: {'ТАК' if holod else 'ні'} ({chomu})")
+        cmd = ["tools/zdorovya.py", "pora", p.p, "--rik", str(p.n), "--pohoda", ph] + (["--holod"] if holod else [])
+        r = run(cmd)
+        if r.returncode:
+            stop("кидок здоров'я не пройшов — нічого далі не кидаю")
+        hid_zberehty(p, holod=holod, holod_chomu=chomu)
+    # 5. смерть пори: причина й місяць
+    z = ZD.load()
+    k = ZD.indeks(p.p, p.n)
+    pomre = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]
+    for imya in pomre:
+        print(f"\n4) ПОМИРАЄ цієї пори — {imya}: причина й місяць (кидок)")
+        r = run(["tools/zdorovya.py", "smert", imya, "--pora", p.p, "--rik", str(p.n)])
+        if r.returncode:
+            stop(f"кидок смерті «{imya}» не пройшов")
+    # підсумок фази
+    print("\n══ Кидки пори (журнал кидків) ══")
+    for shcho, i in kydky_pory(p):
+        print(f"- {shcho}: journal/kydky.md:{i}")
+    print("\n══ Тиск рушія на початок пори (рішення — персонажа) ══")
+    print("\n".join("! " + t for t in tysk) if tysk else "нема")
+    z = ZD.load()
+    nemovlia = [i for i, h in z["lyudy"].items() if h.get("k_nar") == k and i.startswith("Немовля")]
+    if nemovlia:
+        print("Немовля без імені: " + ", ".join(nemovlia) + " — ім'я: python3 tools/zdorovya.py imya … (коли й чи дають — за звичаєм і рішенням родини)")
+    karkas_rishen(p)
+    print(f"\n■ СТОП фази А. Далі: персонаж вирішує з тиску й кидків; модель пише {p.fail_rishen.relative_to(ROOT)} "
+          f"(«hotovo»: true), ручні правки комори — у mayno.json; тоді: python3 tools/pora.py zapys {p.p} --rik {p.n}")
+
+
+# ── файл рішень ──
+KARKAS = {
+    "_yak": ("Рішення персонажа пори — пише модель ПІСЛЯ кидків і тиску (фаза А). У кожного рішення — місяць (число), "
+             "хто, чому (з характеру й тиску). Обгортка лише перевіряє й проводить наявними командами; нічого не вирішує сама. "
+             "rechi: dija lahodyty|nova|vtracheno, rich — точна назва з `yadro.py rechi stan`, shtuka K (для кількох штук; "
+             "vtracheno без shtuka — штука з випадку пори; іншу — \"inshu\": true), mis, khto (lahodyty), zvidky (nova), chomu. "
+             "budova: dija zrobyty (id з budova-dani.json, ld, mis, chomu; toloka {\"klyche\": \"…\"|\"громада\", \"dniv\": D}; na; ponad) "
+             "або dija ne (chomu). inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
+             "Коли все вписано — \"hotovo\": true."),
+    "hotovo": False,
+    "rechi": [],
+    "budova": [],
+    "inshe": [],
+}
+
+
+def karkas_rishen(p):
+    if not p.fail_rishen.exists():
+        DR.mkdir(parents=True, exist_ok=True)
+        k = {"pora": p.p, "rik": p.n, **KARKAS}
+        p.fail_rishen.write_text(json.dumps(k, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"\nКаркас рішень: {p.fail_rishen.relative_to(ROOT)} (порожній; «hotovo»: false)")
+
+
+def chytaty_rishennia(p):
+    if not p.fail_rishen.exists():
+        karkas_rishen(p)
+        stop(f"рішень пори ще нема — заповни {p.fail_rishen.relative_to(ROOT)}")
+    try:
+        d = json.loads(p.fail_rishen.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        stop(f"{p.fail_rishen.relative_to(ROOT)} — не JSON: {e}")
+    if d.get("pora") != p.p or d.get("rik") != p.n:
+        stop(f"{p.fail_rishen.relative_to(ROOT)}: pora/rik ({d.get('pora')} {d.get('rik')}) не ця пора ({p.p} {p.n})")
+    if d.get("hotovo") is not True:
+        stop(f"{p.fail_rishen.relative_to(ROOT)}: «hotovo» не true — рішення ще не дописано")
+    return d
+
+
+def pomylky_rishen(p, d, m):
+    pom = []
+    imena = {r["rich"]: r for r in RECHI.spys(m)}
+    bd = json.loads(FB.read_text(encoding="utf-8"))
+    proekty = {x["id"]: x for x in bd["proekty"]}
+    zahotovleno = set()  # матеріали, що заготовлять раніше в цьому ж файлі
+
+    def mis_ok(x, de):
+        if not isinstance(x.get("mis"), int) or x["mis"] not in p.misy:
+            pom.append(f"{de}: mis {x.get('mis')!r} — має бути число з місяців пори {p.misy}")
+
+    def chomu_ok(x, de):
+        if not str(x.get("chomu", "")).strip():
+            pom.append(f"{de}: chomu порожнє — причина з характеру чи тиску")
+
+    for i, x in enumerate(d.get("rechi", [])):
+        de = f"rechi[{i}]"
+        if x.get("dija") not in ("lahodyty", "nova", "vtracheno"):
+            pom.append(f"{de}: dija {x.get('dija')!r} — lahodyty|nova|vtracheno")
+        r = imena.get(x.get("rich"))
+        if not r:
+            pom.append(f"{de}: речі «{x.get('rich')}» нема — точна назва з `yadro.py rechi stan`")
+        mis_ok(x, de)
+        chomu_ok(x, de)
+        if x.get("dija") == "lahodyty" and not str(x.get("khto", "")).strip():
+            pom.append(f"{de}: lahodyty без khto")
+        if x.get("dija") == "nova" and not str(x.get("zvidky", "")).strip():
+            pom.append(f"{de}: nova без zvidky (хто зробив, за що виміняли)")
+        if r:
+            n = len(RECHI.baly(r))
+            sh = x.get("shtuka")
+            if sh is not None and not (isinstance(sh, int) and 1 <= sh <= n):
+                pom.append(f"{de}: shtuka {sh!r} — є 1…{n}")
+            if sh is None and n > 1 and x.get("dija") != "vtracheno":
+                pom.append(f"{de}: «{r['rich']}» — {n} штук; shtuka котра")
+    ne = 0
+    for i, x in enumerate(d.get("budova", [])):
+        de = f"budova[{i}]"
+        if x.get("dija") == "ne":
+            ne += 1
+            chomu_ok(x, de)
+            continue
+        if x.get("dija") != "zrobyty":
+            pom.append(f"{de}: dija {x.get('dija')!r} — zrobyty|ne")
+            continue
+        if x.get("id") not in proekty:
+            pom.append(f"{de}: проєкту «{x.get('id')}» нема в budova-dani.json")
+        if not isinstance(x.get("ld"), (int, float)) or x["ld"] <= 0:
+            pom.append(f"{de}: ld {x.get('ld')!r} — людино-днів, число > 0")
+        mis_ok(x, de)
+        chomu_ok(x, de)
+        t = x.get("toloka")
+        pr = proekty.get(x.get("id"), {})
+        if t is not None and not (isinstance(t, dict) and str(t.get("klyche", "")).strip()):
+            pom.append(f"{de}: toloka — {{\"klyche\": \"двори через кому\" або \"громада\", \"dniv\": D}}")
+        elif t is not None and pr and not pr.get("toloka"):
+            pom.append(f"{de}: на «{pr['nazva']}» толоки не кличуть")
+        elif t is not None and pr and pr["typ"] != "zahotivlia" and not (mat_kliuchi(pr.get("material")) & zahotovleno):
+            # толока — кидок; не кидати його, коли саму роботу рушій не запише через брак матеріалу
+            import budova as B
+            brak = [(k_, b_) for k_, _, _, b_, _ in B.material_stan(m, bd, pr.get("material"), p.misy, None, pr["id"]) if b_]
+            if brak:
+                pom.append(f"{de}: толока на «{pr['nazva']}», а матеріалу бракує: "
+                           + "; ".join(f"{bd['materialy'][k_]['nazva']} {b_:g}" for k_, b_ in brak) + " — спершу заготівля")
+        if pr.get("typ") == "zahotivlia":
+            zahotovleno |= mat_kliuchi(pr.get("material"))
+    if ne > 1:
+        pom.append("budova: «ne» — одне на пору")
+    for i, x in enumerate(d.get("inshe", [])):
+        de = f"inshe[{i}]"
+        if not str(x.get("shcho", "")).strip():
+            pom.append(f"{de}: shcho порожнє")
+        mis_ok(x, de)
+        chomu_ok(x, de)
+    return pom
+
+
+def mat_kliuchi(mt):
+    """Ключі матеріалів проєкту (рядок, «a|b» чи словник потреби) — множиною."""
+    ks = mt.keys() if isinstance(mt, dict) else ([mt] if mt else [])
+    return {x for k in ks for x in str(k).split("|")}
+
+
+def komandy_rishen(p, d):
+    """[(ключ, опис, команда)] у порядку проведення: речі, толока перед своїм проєктом, будова."""
+    ph = p.pohoda()
+    o = []
+    for i, x in enumerate(d.get("rechi", [])):
+        koly = f"{MIS[x['mis']]} {p.rik_misiatsia(x['mis'])}"
+        c = ["tools/yadro.py", "rechi", x["dija"], x["rich"], "--koly", koly, "--mis", str(x["mis"])]
+        if x.get("shtuka") is not None:
+            c += ["--shtuka", str(x["shtuka"])]
+        if x["dija"] == "lahodyty":
+            c += ["--khto", x["khto"], "--chomu", x["chomu"]]
+        elif x["dija"] == "nova":
+            c += ["--zvidky", x["zvidky"]]
+        else:
+            c += ["--chomu", x["chomu"]] + (["--inshu"] if x.get("inshu") else [])
+        o.append((kliuch("rechi", x["dija"], x["rich"], x.get("shtuka"), x["mis"]), f"{koly}: {x['rich']} — {x['dija']}", c))
+    for i, x in enumerate(d.get("budova", [])):
+        if x["dija"] == "ne":
+            o.append((kliuch("budova", "ne"), f"будову відкладено — {x['chomu']}", ["tools/yadro.py", "budova", "ne", p.p, "--rik", p.rik_y, "--chomu", x["chomu"]]))
+            continue
+        t = x.get("toloka")
+        if t:
+            o.append((kliuch("toloka", x["id"]), f"толока на {x['id']} — кличе {t['klyche']}",
+                      ["tools/budova.py", "toloka", x["id"], "--pora", p.p, "--rik", p.rik_y, "--klyche", t["klyche"], "--mis", str(x["mis"])]))
+        c = ["tools/yadro.py", "budova", "zrobyty", x["id"], "--pora", p.p, "--rik", p.rik_y, "--ld", f"{x['ld']:g}", "--pohoda", ph]
+        if t:
+            c += ["--dniv", str(t.get("dniv", 1))]
+        if x.get("na"):
+            c += ["--na", x["na"]]
+        if x.get("ponad"):
+            c += ["--ponad", x["ponad"]]
+        o.append((kliuch("budova", x["id"], x["mis"], x["ld"]), f"{MIS[x['mis']]}: {x['id']} {x['ld']:g} л-д — {x['chomu']}", c))
+    # однакові рішення (дві однакові латки) — #1, #2: ключ за змістом, не за місцем у файлі, тож перестановка не повторює й не губить
+    bulo = {}
+    for j, (kl, op, c) in enumerate(o):
+        bulo[kl] = bulo.get(kl, 0) + 1
+        o[j] = (f"{kl}#{bulo[kl]}", op, c)
+    return o
+
+
+def kliuch(*ch):
+    return json.dumps(ch, ensure_ascii=False)
+
+
+# ── ФАЗА Б ──
+def zapys(p):
+    m = mayno()
+    zn = m.get("znos", {})
+    print(f"═══ ФАЗА Б — рішення й запис пори {p.znak} ═══")
+    if p.znak in zn.get("zapysani_pory", []):
+        print(f"Пору {p.znak} уже записано — нічого не проводжу. Підсумок і каркас журналу:")
+        pidsumok_i_karkas(p)
+        return
+    if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}):
+        stop(f"кидки пори ще не всі (випадки з речами, здоров'я) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+    z = ZD.load()
+    k = ZD.indeks(p.p, p.n)
+    bez = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]
+    if bez:
+        stop(f"кидок пори дав «ПОМИРАЄ», а причини й місяця нема: {', '.join(bez)} — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+    d = chytaty_rishennia(p)
+    pom = pomylky_rishen(p, d, m)
+    if pom:
+        stop("файл рішень не пройшов перевірку — нічого не проведено:\n  " + "\n  ".join(pom))
+    zrobleno = set(hid(p).get("provedeno", []))
+    for kl, opys, cmd in komandy_rishen(p, d):
+        if kl in zrobleno:
+            print(f"✓ уже проведено: {opys}")
+            continue
+        if kl.startswith('["toloka"'):
+            nz = next(x["nazva"] for x in json.loads(FB.read_text(encoding="utf-8"))["proekty"] if x["id"] == cmd[2])
+            ry = kydky_ryadky()
+            bula = [i for i in ryadky_toloky(p, ry) if ry[i - 1].startswith(f"Толока на «{nz}»")]
+            if bula:
+                print(f"✓ толоку на «{nz}» цієї пори вже кинуто (journal/kydky.md:{bula[-1]}) — не перекидаю")
+                hid_zberehty(p, provedeno=sorted(zrobleno | {kl}))
+                zrobleno.add(kl)
+                continue
+        print(f"\n→ {opys}")
+        r = run(cmd)
+        if r.returncode:
+            stop(f"рішення не пройшло: {opys}. Проведене раніше лишається (state/pora-hid.json); виправ і запусти zapys знову")
+        zrobleno.add(kl)
+        hid_zberehty(p, provedeno=sorted(zrobleno))
+    r = run(["tools/yadro.py", "pora", p.p, p.pohoda(), "--rik", p.rik_y, "--zapysaty"], tykho=True)
+    print("\n".join(l for l in r.stdout.splitlines() if l.startswith(("!!!", "Записано"))))
+    if r.returncode:
+        print(r.stdout[-3000:])
+        stop("рушій не записав пору (див. вище) — допиши рішення в файл і запусти zapys знову")
+    hid_zberehty(p, zapysano=True)
+    pidsumok_i_karkas(p)
+    print(f"\n■ СТОП фази Б. Далі: модель пише пору розділу (таблицю вище — у «Підсумок пори») і журнал (каркас вище); "
+          f"тоді: python3 tools/pora.py perevir {p.p} --rik {p.n}")
+
+
+def pidsumok_i_karkas(p):
+    r = run(["tools/yadro.py", "pidsumok", p.p, "--rik", p.rik_y], tykho=True)
+    print("\n══ Таблиця «Підсумку пори» і «до → після» (yadro.py pidsumok) ══\n" + r.stdout.rstrip())
+    print("\n══ Каркас журналу (вставити; прозові розділи журналу — модель) ══")
+    print("## Кидки пори (tools/pora.py)")
+    for shcho, i in kydky_pory(p):
+        print(f"- {shcho} — `journal/kydky.md:{i}`")
+    e = hid(p)
+    if "holod" in e:
+        print(f"- голод для кидка здоров'я: {'так' if e['holod'] else 'ні'} — {e.get('holod_chomu', '')}")
+    print("\n## Рішення пори (" + str(p.fail_rishen.relative_to(ROOT)) + ")")
+    d = json.loads(p.fail_rishen.read_text(encoding="utf-8")) if p.fail_rishen.exists() else {}
+    for x in d.get("rechi", []):
+        print(f"- {MIS[x['mis']]} {x['rich']}" + (f" #{x['shtuka']}" if x.get("shtuka") else "") + f": {x['dija']} — {x.get('chomu', '')}"
+              + (f" ({x['khto']})" if x.get("khto") else "") + (f" ({x['zvidky']})" if x.get("zvidky") else ""))
+    for x in d.get("budova", []):
+        print(f"- будова: " + (f"відкладено — {x['chomu']}" if x["dija"] == "ne" else f"{MIS[x['mis']]} {x['id']} {x['ld']:g} л-д — {x['chomu']}"))
+    for x in d.get("inshe", []):
+        print(f"- {MIS[x['mis']]} {x['shcho']} — {x['chomu']}")
+    print(f"\n## Здоров'я пори {p.kod} (state/zdorovya.json — дані кидка)")
+    z = ZD.load()
+    k = ZD.indeks(p.p, p.n)
+    bulo = False
+    for imya, h in z["lyudy"].items():
+        rr = [f"{o['shcho']} [{o['liniia']}, {o.get('vazhkist')}]" for o in h.get("oznaky", []) if o.get("k") == k]
+        rr += [f"пологи: мати — {x.get('maty')}; дитина — {x.get('dytyna')}, {x.get('stat')}" for x in h.get("pology", []) if x.get("k") == k]
+        if h.get("k_nar") == k:
+            rr.append(f"народилось — {h.get('mitsnist')}")
+        if h.get("smert") and h.get("pomre_pory", {}).get("k") == k:
+            rr.append(f"† {h['smert']['koly']} — {h['smert']['prychyna']}")
+        if rr:
+            bulo = True
+            print(f"- {imya}: " + "; ".join(rr))
+    if not bulo:
+        print("- нічого не випало")
+
+
+# ── ФАЗА В ──
+def ostannii_rozdil():
+    n = [int(x.name[:3]) for x in (ROOT / "chapters").glob("[0-9][0-9][0-9]-*.md")]
+    return max(n) if n else None
+
+
+def perevir(p, args):
+    m = mayno()
+    print(f"═══ ФАЗА В — перевірки пори {p.znak} (по черзі; перше падіння — стоп, нічого не відкочується) ═══")
+    if p.znak not in m.get("znos", {}).get("zapysani_pory", []):
+        stop(f"пору {p.znak} ще не записано — спершу: python3 tools/pora.py zapys {p.p} --rik {p.n}")
+    n = ostannii_rozdil()
+    rozd = sorted((ROOT / "chapters").glob(f"{n:03d}-*.md"))
+    jf = ROOT / "journal" / f"{n:03d}.md"
+    if not jf.exists():
+        stop(f"журналу journal/{n:03d}.md нема — спершу журнал циклу")
+    kroky = [
+        ("рушій", ["tools/yadro.py", "perevir"]),
+        ("речі", ["tools/yadro.py", "rechi", "perevir"]),
+        ("господарство", ["tools/hospodarstvo.py", "perevir"]),
+        ("здоров'я", ["tools/zdorovya.py", "perevir"]),
+        ("імена", ["-I", "tools/imena.py", "perevir"]),
+        ("лінт розділу", ["tools/check.py", "--lint"] + [str(x.relative_to(ROOT)) for x in rozd]),
+        ("глава → стан", ["-I", "tools/pislya_hlavy.py"]),
+    ]
+    for nazva, cmd in kroky:
+        print(f"\n── {nazva} ──")
+        r = run(cmd)
+        if r.returncode:
+            zauv = [l for l in r.stdout.splitlines() if l.strip() and not l.startswith("Лінт:")]
+            lyshe_mertvi = bool(zauv) and all(re.search(r":\d+: згадано .+ \(помер", l) for l in zauv)
+            if nazva == "лінт розділу" and r.returncode == 1 and "--lint-pereviryv" in args and not lyshe_mertvi:
+                stop("--lint-pereviryv — лише для згадок померлих («згадано … (помер …)»); решту зауважень лінту треба виправити")
+            if nazva == "лінт розділу" and r.returncode == 1 and "--lint-pereviryv" in args:
+                chomu = args[args.index("--lint-pereviryv") + 1] if args.index("--lint-pereviryv") + 1 < len(args) else ""
+                if not chomu.strip():
+                    stop("--lint-pereviryv без причини")
+                print(f"(зауваження лінту переглянуто: {chomu} — записано в state/pora-hid.json)")
+                hid_zberehty(p, lint_pereviryv=chomu)
+                continue
+            stop(f"перевірка «{nazva}» не пройшла. Виправ і запусти perevir знову — кидки не чіпаю."
+                 + (" (Згадку померлого, що справді як мертвого, можна лишити: --lint-pereviryv \"чому\"; решту — виправити.)" if nazva == "лінт розділу" else ""))
+    print("\n── кожен кидок пори — у журналі циклу ──")
+    ry = kydky_ryadky()
+    j = jf.read_text(encoding="utf-8")
+    posylannia = {int(x) for x in re.findall(r"kydky\.md:(\d+)", j)}
+    bez = []
+    for shcho, i in kydky_pory(p):
+        a, b = blok_kydka(ry, i)
+        if not any(a <= x <= b for x in posylannia):
+            bez.append(f"{shcho} (journal/kydky.md:{i}, блок {a}–{b})")
+    if bez:
+        stop(f"у journal/{n:03d}.md нема посилання «kydky.md:рядок» на кидки:\n  " + "\n  ".join(bez))
+    print("гаразд")
+    hid_zberehty(p, perevireno=True)
+    print("\n✓ Перевірки Python пройдено. Лишилось (не Python):")
+    print("  1. агенти auditor (числа, віки) і lohika (причина → наслідок) на цю пору й журнал — підтверджене виправити, потім perevir ще раз;")
+    print("  2. python3 tools/build_book.py;  3. коміт.")
+    if p.p == "літо":
+        print("  Кінець року: «Наслідки року», «Науковий коментар», річне оновлення стану (stan.md — «Кінець року»).")
+
+
+def stan_(p):
+    m = mayno()
+    zn = m.get("znos", {})
+    e = hid(p)
+    print(f"Пора {p.znak}: рушій --rik {p.rik_y}; здоров'я --rik {p.n} ({p.kod}); аркуш року {p.rik_ark}; погода — «{p.pohoda() or 'НЕМА аркуша'}»")
+    print(f"- випадки з речами: {'кинуто' if p.znak in zn.get('rechi_vypadky', []) else 'ні'}")
+    print(f"- здоров'я: {'кинуто' if p.kod in ZD.load().get('pory', {}) else 'ні'}" + (f" (голод: {'так' if e['holod'] else 'ні'})" if 'holod' in e else ""))
+    print(f"- рішення: {p.fail_rishen.relative_to(ROOT)} — " + ("є" if p.fail_rishen.exists() else "нема") + f"; проведено: {', '.join(e.get('provedeno', [])) or '—'}")
+    print(f"- записано: {'так' if p.znak in zn.get('zapysani_pory', []) else 'ні'}; перевірено: {'так' if e.get('perevireno') else 'ні'}")
+    for shcho, i in kydky_pory(p):
+        print(f"- кидок: {shcho} — journal/kydky.md:{i}")
+
+
+def main(a):
+    if len(a) < 2 or a[0] not in ("kydky", "zapys", "perevir", "stan") or "--rik" not in a or a.index("--rik") + 1 >= len(a):
+        print(__doc__)
+        sys.exit(2)
+    p = Pora(a[1], a[a.index("--rik") + 1])
+    {"kydky": lambda: kydky(p), "zapys": lambda: zapys(p), "perevir": lambda: perevir(p, a), "stan": lambda: stan_(p)}[a[0]]()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -130,6 +130,12 @@ def main():
                                       else R.choice(PRYCHYNA_MISTSEVA) + " (погода пір недороду не пояснює — лихо не від погоди)"))
 
     print("\n── 3б. Сезонний ланцюг (tools/yadro.py — рахує запаси й знос, кубиків не кидає; підсумок пори — вхід наступної) ──")
+    print("Кожна пора — обгортка tools/pora.py (з 15.12.2026; --rik — рік, у якому пора починається): "
+          "pora.py kydky (випадки з речами → огляд рушія → здоров'я, кожен кидок раз) → рішення персонажа в journal/rishennia/<рік>-<пора>.json → "
+          "pora.py zapys (рішення → --zapysaty → підсумок і каркас журналу) → пора розділу й журнал → pora.py perevir.")
+    for pora in ("осінь", "зима", "весна", "літо"):
+        print(f"  python3 tools/pora.py kydky {pora} --rik {n if pora in ('осінь', 'зима') else rik}")
+    print("Що обгортка кличе сама (вручну — лише коли треба):")
     print("Порядок: кидок випадків з речами (yadro.py rechi vypadky <пора> --rik N) → рушій → тиск → рішення персонажа (вписати в mayno.json і журнал) ; речі — yadro.py rechi lahodyty / nova / vtracheno → будова пори: yadro.py budova zrobyty <id> … "
           "або yadro.py budova ne <пора> --rik N --chomu \"…\" → той самий запуск з --zapysaty → наступна пора.")
     for pora in ("осінь", "зима", "весна", "літо"):
@@ -229,7 +235,8 @@ def main():
     dush_bez = len(viky_selo)  # rik_ прибирає з viky_selo померлих від пошесті
     zdorovya.rik_(R, rik, kat, PROBA, viky_selo)
     print("Кидок здоров'я кожної пори (ознаки, вагітність, пологи наперед" + (", смерть" if po_porakh else "")
-          + "; --holod, коли рушій показав нестачу їжі):")
+          + "; кличе pora.py kydky ПІСЛЯ огляду рушія, з --holod, коли рушій показав, що зерно скінчиться цієї пори):")
+    print("  (вручну не кидати — це для довідки; кидок — pora.py kydky <пора>)")
     for pora_, r_ in (("осінь", n), ("зима", n), ("весна", rik), ("літо", rik)):
         print(f"  python3 tools/zdorovya.py pora {pora_} --rik {r_} --pohoda \"{pohoda[pora_]}\"")
     if po_porakh:

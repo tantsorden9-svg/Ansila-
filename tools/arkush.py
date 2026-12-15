@@ -101,7 +101,7 @@ def main():
                 print(f"  {kod}: до рушія здоров'я (розд. ≤259) — не кидається")
                 continue
             if kod not in z.get("pory", {}):
-                print(f"  {kod}: кидка ще нема — {zd_.komanda_pory(p_, r_)}")
+                print(f"  {kod}: кидка ще нема — python3 tools/pora.py kydky {p_} --rik {r_} (кличе {zd_.komanda_pory(p_, r_)} після огляду рушія)")
                 continue
             print(f"  {kod}:")
             for imya, h in z["lyudy"].items():

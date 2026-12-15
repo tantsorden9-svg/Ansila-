@@ -12,7 +12,9 @@
       ПОРЯДОК ПОРИ: rechi vypadky <пора> --rik N (кидок випадків) → pora … → рішення (лагодити, міняти) → pora … --zapysaty
 
 Знімок: з --zapysaty рушій кладе в state/mayno.json → pidsumky_por["«пора» рік"] таблицю на кінець пори
-(худоба по головах, зерно, сіно, сіль, дрова, солонина, знос) і тиск цього запуску. tools/check.py --lint
+(худоба по головах, зерно, сіно, сіль, дрова, солонина, знос), таблицю й рядки комори на ПОЧАТОК пори
+(tablytsia_do, do_pislia — з 15.12.2026) і тиск цього запуску. «До → після» для журналу — лише з `pidsumok`:
+повторний запуск `pora` після запису показує вже кінець пори як «на початок» (урок циклу 260). tools/check.py --lint
 звіряє таблицю в «Підсумку пори» розділу з цим знімком — числа беруться з рушія, не з голови.
 
 Дані: doslidzhennya/yadro/yadro-dani.json (норми, псування, знос — переважно [МОДЕЛЬ]);
@@ -297,6 +299,9 @@ def pora(args):
     roky = roky_misiaciv(pora_, args, misy)
     e, h = vrkh_ekv(m, roky[misy[0]], misy[0])
     print(f"═══ Рушій ядра: {pora_} — погода «{pohoda}» (з аркуша року; рушій не кидає) ═══")
+    if znak_pory(pora_, args) in m.get("znos", {}).get("zapysani_pory", []) and "--zapysaty" not in args:
+        print(f"!!! Пору {znak_pory(pora_, args)} УЖЕ ЗАПИСАНО: «на початок» нижче — це вже КІНЕЦЬ пори, а не початок.\n"
+              f"    «До → після» для журналу брати лише з `python3 tools/yadro.py pidsumok {pora_} --rik …` (урок циклу 260: лій 1,94 → 0,94).\n")
     print(f"Душ: {dushi(m)}; поголів'я ≈{e:.1f} ВРХ-екв (корови {h.get('корови', 0):g}, воли {h.get('воли', 0):g}, молодняк {h.get('молодняк ВРХ', 0):g}, вівці {h.get('вівці', 0):g})"
           + ("; ДРУГА ПІЧ (хата Гайни)" if druha else ""))
     if ef.get("tekst"):
@@ -394,7 +399,7 @@ def pora(args):
     nove_zn = {}
     nove_rechi, hrupy_rechei = {}, {}
     if RECHI.spys(m):
-        nove_rechi, hrupy_rechei, druk_r, tysk_r = RECHI.pora_rechi(y, m, pora_, ef.get("znos", {}), len(misy))
+        nove_rechi, hrupy_rechei, druk_r, tysk_r = RECHI.pora_rechi(y, m, pora_, ef.get("znos", {}), misy, znak_pory(pora_, args))
         print("Речі по одній (tools/rechi.py; групи нижче — середнє речей в ужитку):")
         print("\n".join(druk_r))
         tysk += tysk_r
@@ -501,6 +506,11 @@ def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
         if pora_ != ochikuvana:
             print(f"!!! Увага: остання записана пора — {zapysani[-1]}, наступною мала б бути «{ochikuvana}», а пишеш {znak}. Перевір, чи не пропущено пору.")
 
+    tabl_do = znimok(m)  # знімок ПОЧАТКУ пори — до того, як рушій спише пору (15.12.2026, урок циклу 260)
+    do_ = {r[0]: r[1] for r in s.get("komora", [])}
+    do_["сіль"] = next((r[1] for r in s.get("rechi", []) if r[0] == "сіль"), do_.get("сіль"))
+    do_zn = {r[0]: r[1] for r in m.get("znos", {}).get("hrupy", [])}
+
     def napysaty(r, x, odyn):
         if MITKA.match(r[2]):
             stare = MITKA.sub("", r[2])
@@ -526,10 +536,26 @@ def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
         RECHI.zapysaty_pory(m, nove_rechi, znak)
     zn["ostannia_pora"] = znak
     zapysani.append(znak)
-    m.setdefault("pidsumky_por", {})[znak] = {"tablytsia": znimok(m), "tysk_zapysu": list(tysk)}
+    pislia = {r[0]: r[1] for r in s.get("komora", [])}
+    pislia["сіль"] = next((r[1] for r in s.get("rechi", []) if r[0] == "сіль"), pislia.get("сіль"))
+    dp = [[n, do_[n], pislia[n]] for n in pislia if n in do_ and not n.startswith("_") and do_[n] != pislia[n]]
+    dp += [[f"знос: {ZNOS_KOROTKO.get(r[0], r[0])}", do_zn[r[0]], r[1]] for r in m.get("znos", {}).get("hrupy", [])
+           if r[0] in do_zn and do_zn[r[0]] != r[1]]
+    m.setdefault("pidsumky_por", {})[znak] = {"tablytsia": znimok(m), "tablytsia_do": tabl_do, "do_pislia": dp, "tysk_zapysu": list(tysk)}
     FM.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"\nЗаписано в state/mayno.json: залишки комори й бали зносу на кінець пори {znak} (позначено [МОДЕЛЬ] — рахунок рушія).")
     print("Таблиця для «Підсумку пори» (python3 tools/yadro.py pidsumok …):\n" + tablytsia(m["pidsumky_por"][znak]["tablytsia"]))
+    print("\n" + do_pislia_tekst(m["pidsumky_por"][znak]))
+
+
+def do_pislia_tekst(zn):
+    """Блок «до → після» для журналу (розділ «Господарство») — зі знімка запису, не з повторного запуску."""
+    dp = zn.get("do_pislia")
+    if dp is None:
+        return ("До → після: знімка початку нема (пору записано до 15.12.2026) — «до» брати з підсумку попередньої пори, "
+                "не з повторного запуску рушія.")
+    return "\n".join(["До → після за пору (рушій, знімок запису; рішення до запису вже в «до») [МОДЕЛЬ]:"]
+                     + [f"- {a}: {b} → {c}" for a, b, c in dp] + ([] if dp else ["- нічого не змінилось"]))
 
 
 def pidsumok(args, stvoryty=False):
@@ -549,6 +575,7 @@ def pidsumok(args, stvoryty=False):
     if znak not in ps:
         sys.exit(f"Знімка {znak} нема: спершу `pora … --zapysaty`.")
     print(tablytsia(ps[znak]["tablytsia"]))
+    print("\n" + do_pislia_tekst(ps[znak]))
 
 
 def stan():

@@ -10,6 +10,10 @@ import html
 import json
 import re
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kalendar  # noqa: E402
 
 KOR = Path(__file__).resolve().parent.parent
 e = html.escape
@@ -32,15 +36,8 @@ def lyudy_mapa(ly):
 
 
 def vik(nar, mis_nar, rik, mis):
-    """Вік за правилом канону: рік додається в березні; хто народився після березня — мінус 1."""
-    if not isinstance(nar, int):
-        return None
-    v = rik - nar
-    if (mis_nar or 1) > 3:
-        v -= 1
-    if mis < 3:          # до березня ще не додали
-        v -= 1
-    return max(v, 0)
+    """Вік за правилом канону (tools/kalendar.vik): рік додається в березні; до березня ще не додали."""
+    return kalendar.vik(nar, mis_nar, rik, mis)
 
 
 def roky(o, L, rik, mis):

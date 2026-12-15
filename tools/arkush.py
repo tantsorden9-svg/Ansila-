@@ -68,7 +68,9 @@ def main():
 
     hdr(f"2. Віки на {rik} (tools/check.py; рік додається в березні)")
     ly = json.loads(tekst("lyudy.json"))
-    def vik(p, r): return max(r - p["nar"] - (1 if p.get("mis", 1) > 3 else 0), 0)
+    sys.path.insert(0, str(ROOT / "tools"))
+    import kalendar
+    def vik(p, r): return kalendar.vik(p["nar"], p.get("mis", 1), r)
     for p in ly["lyudy"]:
         if (p.get("pom") and p["pom"] < rik - 1) or p["nar"] > rik:
             continue

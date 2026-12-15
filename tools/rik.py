@@ -19,7 +19,7 @@ ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
-import hospodarstvo, shlyakh, svit, kydky_log, zdorovya  # noqa: E402
+import hospodarstvo, shlyakh, svit, kydky_log, zdorovya, kalendar  # noqa: E402
 
 PROBA = False
 
@@ -89,7 +89,7 @@ def vybir(tabl):
 
 
 def vik(p, rik):
-    return max(rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0), 0)
+    return kalendar.vik(p["nar"], p.get("mis", 1), rik)
 
 
 def main():

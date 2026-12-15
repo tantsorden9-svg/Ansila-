@@ -43,6 +43,7 @@ import json, pathlib, random, re, sys
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
+import kalendar  # noqa: E402
 FZ = ROOT / "state" / "zdorovya.json"
 FL = ROOT / "state" / "lyudy.json"
 if hasattr(sys.stdout, "reconfigure"):
@@ -218,9 +219,7 @@ def nar_mis(imya, z, ly):
 
 def vik(imya, z, ly, rik):
     nar, mis, _ = nar_mis(imya, z, ly)
-    if nar is None:
-        return None
-    return max(rik - nar - (1 if mis > 3 else 0), 0)
+    return kalendar.vik(nar, mis, rik)
 
 
 def rik_pory(pora, rik):

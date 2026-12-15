@@ -763,6 +763,21 @@ def zagalne(Z, L, R, ZD, M):
                     Z.dodaj("Речі", f"«{r[0]}» (річ: {vlasnyk['imya']}) → {kh['imya']}: ні в lyudy.json → hto, ні в mayno.json цього не видно",
                             "lyudy.json → hto (коротко) або mayno.json")
 
+    # дублі, прибрані 16.12.2026: не повертати другу копію (вона розходиться з першою)
+    for kl, kudy in (("zerno", "зерно — selo.komora (історія 382–383 — selo.zerno_382_383)"),
+                     ("zemlya", "смуги, луки, город — selo.dilianky")):
+        if kl in M.get("selo", {}):
+            Z.dodaj("Дублі", f"mayno.json → selo.{kl} знову є", kudy)
+    for kl, v in M.items():
+        if isinstance(v, dict) and "vik" in v and ("odyah" in v or "znaryaddya" in v):
+            Z.dodaj("Дублі", f"mayno.json → {kl}.vik: вік записано текстом — він застаріє",
+                    "прибрати: вік на сторінці рахує check.vik (inventar.vik_na_datu)")
+    try:
+        import check
+        for r in check.kanon():
+            Z.dodaj("Віки", r, "state/kanon.md: таблиця віків — числа лише з `python3 tools/check.py <рік>`")
+    except Exception as e:  # noqa: BLE001
+        Z.dodaj("Віки", f"не звірив kanon.md з check.vik: {e}", "—", porada=True)
     # будівлі: одне місце — rozbudova.budivli (рушій і сторінка двору читають звідти, budova.budivli_riadky)
     rb = M.get("rozbudova", {})
     if "budivli" in M.get("selo", {}):

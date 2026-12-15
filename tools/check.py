@@ -4,6 +4,7 @@
   python3 tools/check.py 365              — віки всіх живих на 365 рік
   python3 tools/check.py 365 Мерила       — вік однієї людини
   python3 tools/check.py --lint chapters/218-*.md   — шукає заборонені слова й живих, яких уже поховано
+  python3 tools/check.py --kanon          — таблиця віків state/kanon.md збігається з vik() (дубль не розійшовся)
 
 Код виходу --lint: 0 — чисто, 1 — є зауваження, 2 — помилка виклику (нема файлів / файл не знайдено).
 Маску файлів (218-*.md) скрипт розгортає сам — для PowerShell, де shell її не розгортає.
@@ -24,6 +25,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує ≈ і →
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import kalendar  # noqa: E402
 try:
     DATA = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
 except (OSError, ValueError) as e:
@@ -32,10 +35,7 @@ except (OSError, ValueError) as e:
 
 
 def vik(p, rik):
-    v = rik - p["nar"]
-    if p.get("mis", 1) > 3:
-        v -= 1
-    return max(v, 0)  # народжений після березня — у рік народження 0, не −1 (kanon.md: Сваніла, 359 → 0)
+    return kalendar.vik(p["nar"], p.get("mis", 1), rik)  # народжений після березня — у рік народження 0 (kanon.md: Сваніла, 359 → 0)
 
 
 def viky(rik, imya=None):
@@ -376,10 +376,43 @@ def lint(paths):
     return 1 if bad else 0
 
 
+def kanon():
+    """Таблиця віків у state/kanon.md — дубль правила vik(): кожна клітинка-число мусить збігатися з check.vik.
+    → список розбіжностей (порожній — гаразд)."""
+    rows = (ROOT / "state" / "kanon.md").read_text(encoding="utf-8").splitlines()
+    shapka = next((i for i, r in enumerate(rows) if r.startswith("| Хто | Народження |")), None)
+    if shapka is None:
+        return ["kanon.md: нема таблиці віків («| Хто | Народження |»)"]
+    roky = [int(x) for x in rows[shapka].strip("|").split("|")[2:]]
+    lyudy = {}
+    for p in DATA["lyudy"]:  # «Гайна» раніше за тезку «Гайна (старий обрядовець)»
+        lyudy.setdefault(p["imya"], p)
+    for p in DATA["lyudy"]:
+        lyudy.setdefault(osnova(p["imya"]), p)
+    zle = []
+    for r in rows[shapka + 2:]:
+        if not r.startswith("|"):
+            break
+        kl = [x.strip() for x in r.strip().strip("|").split("|")]
+        p = lyudy.get(osnova(kl[0]))
+        if not p:
+            zle.append(f"kanon.md: «{kl[0]}» нема в lyudy.json")
+            continue
+        for rik, x in zip(roky, kl[2:]):
+            m = re.match(r"\d+", x)
+            if m and int(m.group()) != vik(p, rik):
+                zle.append(f"kanon.md: {kl[0]}, {rik} — у таблиці {m.group()}, check.vik дає {vik(p, rik)}")
+    return zle
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
         print(__doc__)
+    elif a[0] == "--kanon":
+        z = kanon()
+        print("\n".join(z) if z else "kanon.md: таблиця віків збігається з check.vik")
+        sys.exit(1 if z else 0)
     elif a[0] == "--lint":
         sys.exit(lint(a[1:]))
     else:

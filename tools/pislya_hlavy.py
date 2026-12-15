@@ -772,6 +772,15 @@ def zagalne(Z, L, R, ZD, M):
         if isinstance(v, dict) and "vik" in v and ("odyah" in v or "znaryaddya" in v):
             Z.dodaj("Дублі", f"mayno.json → {kl}.vik: вік записано текстом — він застаріє",
                     "прибрати: вік на сторінці рахує check.vik (inventar.vik_na_datu)")
+    # давні разові скрипти кидків у journal/ — записи, звідки кидок (на них посилається стан); нових не писати:
+    # додатковий кидок — лише tools/dod.py (CLAUDE.md, цикл, п. 9)
+    davni = {"dod_ditia6", "dod_dvir14_prychyna", "dod_dvory_imena", "dod_dvory_imena2", "dod_dvory_imena3",
+             "dod_dvory_imena4", "dod_imena", "dod_imena2", "dod_imena_roli", "dod_kartky", "dod_piven", "dod_ridnia",
+             "dod_skrynia", "rechi_start", "zdorovya_inshi", "zdorovya_mynule", "zdorovya_pochatok"}
+    for f in sorted((KOR / "journal").glob("*.py")):
+        if f.stem not in davni:
+            Z.dodaj("Дублі", f"journal/{f.name}: новий разовий скрипт кидка — він дублює tools/dod.py",
+                    "кинути через `python3 tools/dod.py \"<питання>\" \"варіант=вага\" … --chomu \"…\"` і прибрати скрипт")
     if "poshtuchno" in M.get("znos", {}):
         Z.dodaj("Дублі", "mayno.json → znos.poshtuchno знову є: кожна річ окремо живе лише в znos.rechi (друга копія застаріє)",
                 "перенести в znos.rechi (`yadro.py rechi nova …`) і прибрати znos.poshtuchno")

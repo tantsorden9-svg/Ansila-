@@ -29,8 +29,8 @@
 
 ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / imena perevir → check.py --lint (останній розділ)
   → pislya_hlavy.py → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
-  нічого не відкочується й не перекидається: виправ і запусти perevir знову. Агенти auditor і lohika — не Python:
-  обгортка лише нагадує про них, про build_book і коміт.
+  нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
+  модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
 """
 import json, pathlib, re, subprocess, sys
 
@@ -564,7 +564,8 @@ def perevir(p, args):
     print("гаразд")
     hid_zberehty(p, perevireno=True)
     print("\n✓ Перевірки Python пройдено. Лишилось (не Python):")
-    print("  1. агенти auditor (числа, віки) і lohika (причина → наслідок) на цю пору й журнал — підтверджене виправити, потім perevir ще раз;")
+    print("  1. перевірки auditor (числа, віки) і lohika (причина → наслідок) — сам, без агента: списки .claude/agents/auditor.md і lohika.md "
+          "пункт за пунктом на цю пору й журнал; підтверджене виправити, потім perevir ще раз;")
     print("  2. python3 tools/build_book.py;  3. коміт.")
     if p.p == "літо":
         print("  Кінець року: «Наслідки року», «Науковий коментар», річне оновлення стану (stan.md — «Кінець року»).")

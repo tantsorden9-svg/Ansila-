@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """НАГОДА ПОРИ — мала удача двору раз на пору (Ден, 15.12.2026: «Але вдача теж повинна бути ж» → «Так, удачу»;
-розбір — /mnt/project-files/ansila/analohy-mekhaniky.md §2.9; дані — doslidzhennya/yadro/nahody-dani.json).
+розбір — doslidzhennya/analohy-mekhaniky.md §2.9; дані — doslidzhennya/yadro/nahody-dani.json).
 
   python3 tools/nahoda.py kydok <пора> --rik N --pohoda "<погода пори>" [--seed S]
                                         — кидок нагоди пори, ОДИН раз (його кличе tools/pora.py kydky)

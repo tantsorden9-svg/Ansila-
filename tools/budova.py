@@ -297,7 +297,7 @@ def tsil_tekst():
     return t[i:i + 1500].lower() if i >= 0 else ""
 
 
-TRYHERY = ("znos", "znos_nyzhche", "vik_stovpiv", "vik_dakhu", "nedokryto", "tysk", "psuvannia", "tsil", "vik_budivli", "holodna", "nema")
+TRYHERY = ("znos", "znos_nyzhche", "vik_stovpiv", "vik_dakhu", "nedokryto", "tysk", "psuvannia", "tsil", "vik_budivli", "holodna", "nema", "pohana")
 
 
 def tryher(p, m, d, y, zn, rik, pora_, tysk, kom_):
@@ -338,6 +338,8 @@ def tryher(p, m, d, y, zn, rik, pora_, tysk, kom_):
             if kin > ym(b["holodna_z"]) and (pm is None or (kin[0] - pm[0]) * 12 + kin[1] - pm[1] >= 12):
                 a, mi = ym(b["holodna_z"])
                 return f"{b['nazva']}: нетоплена з {MIS[mi]} {a}"
+        if kl == "pohana" and bud.get(v, {}).get("stan") == "погана":  # після лиха (tools/lykho.py)
+            return f"{bud[v]['nazva']}: {bud[v].get('stan_pro') or 'погана'}"
         if kl == "nema" and v not in bud:
             return p.get("prychyna") or f"{p['nazva']} — нема"
         if kl == "vik_budivli":

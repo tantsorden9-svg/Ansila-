@@ -2,7 +2,7 @@
 """Господарство: річний кидок і баланс двору в селі (state/mayno.json).
 
   python3 tools/hospodarstvo.py pokaz            — що є зараз (коротко)
-  python3 tools/hospodarstvo.py rik <рік> [категорія] — кидок року: урожай по смугах, худоба, лихо, ринок року, птиця,
+  python3 tools/hospodarstvo.py rik <рік> [категорія] — кидок року: урожай по смугах, худоба, ринок року, птиця,
                                                 лінії доходу, слава виробів, меню вкладень (hospodarstvo-torhivlya.md §5);
                                                 категорія (провал|поганий|середній|добрий) — якщо врожай року вже кинуто в попередньому циклі: тоді кидається лише кількість
   python3 tools/hospodarstvo.py doroha <днів> <режим> — кидок дороги/походу/бродяжництва по днях
@@ -280,13 +280,7 @@ def rik(d, rik_, kat=None):
         yag = sum(1 + (r.random() < 0.2) for _ in range(ovtsi) if r.random() < 0.85)
         yag_pom = sum(r.random() < 0.2 for _ in range(yag))
         print(f"Отел: {tel} телят, з них загинуло {tel_pom}; окіт: {yag} ягнят, загинуло {yag_pom}")
-    lykho = []
-    if r.random() < 0.25: lykho.append(f"вовки — {r.randint(1, 3)} вівці")
-    if r.random() < 0.10: lykho.append("падіж — 1 голова ВРХ")
-    if r.random() < 0.08: lykho.append("злодій/потрава — втрата зерна чи птиці")
-    if r.random() < 0.05: lykho.append("пожежа — дах/повітка")
-    if r.random() < 0.15: lykho.append("миші/волога в ямі — −0,5–1 міра")
-    print("Лихо: " + ("; ".join(lykho) if lykho else "нема"))
+    print("Лихо двору (вовки, яма, злодій, падіж, пожежа) — кожну пору окремо: tools/lykho.py через tools/pora.py kydky")
     rn = rynok_roku(d, ur[0], r) if d.get("tsiny_roku") else None
     if sd:
         ptytsia_rik(s, r)

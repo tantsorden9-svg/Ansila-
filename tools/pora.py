@@ -18,12 +18,14 @@
   4. здоров'я — `zdorovya.py pora` ПІСЛЯ огляду рушія, з --holod, коли рушій показав, що зерно скінчиться
      цієї пори (голод множить шанс смерті ×1,2 — тому здоров'я не кидають до рушія);
   5. смерть пори — `zdorovya.py smert` для кожного «ПОМИРАЄ ЦІЄЇ ПОРИ» (причина й місяць);
-  6. нагода пори — `nahoda.py kydok` (удача, §2.9 doslidzhennya/analohy-mekhaniky.md): шанс росте від того, що двір робить цієї пори.
+  6. лихо двору — `lykho.py kydok` (вовки, яма, злодій чи потрава, падіж, пожежа; doslidzhennya/lykho-dvoru.md): шанс пори
+     × захисти двору (пес, загорода, доглянуті ями, сіно) × погода; що робити з лихом — вирішує персонаж (ключ «lykho»);
+  7. нагода пори — `nahoda.py kydok` (удача, §2.9 doslidzhennya/analohy-mekhaniky.md): шанс росте від того, що двір робить цієї пори.
   Зупинка: далі персонаж вирішує, а модель пише journal/rishennia/<N>-<пора>.json (каркас обгортка кладе сама).
 
 ФАЗА Б — zapys: перевіряє файл рішень (місяць у порі, річ і проєкт існують, причина не порожня; нічого не
   вирішує й не підставляє «за замовчуванням») → проводить рішення наявними командами (rechi lahodyty / nova /
-  vtracheno, budova toloka / zrobyty / ne, nestachi vybir з добрим хвостом, nahoda rishennia), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
+  vtracheno, budova toloka / zrobyty / ne, nestachi vybir з добрим хвостом, lykho rishennia, nahoda rishennia), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
   → таблиця «Підсумку пори», «до → після» і каркас журналу (кидки з рядками kydky.md, рішення, здоров'я).
   Комору (город, забій, торг) поки правлять руками в mayno.json ДО фази Б і пишуть у «inshe» файлу рішень.
   ЗВІЗ — ДО фази А осені (у рядку «зерно» — «звіз N — …»): без нього осінь не кидається, бо голод був би хибний.
@@ -31,9 +33,11 @@
   і selo.stado, сіно в коморі) — обгортка звіряє з числами початку фази А й не запише пору без правки.
   Голод у кидку здоров'я — лише тим, хто їсть із комори (selo.yidtsi); улітку, коли зерно кінчається в липні–серпні,
   голоду нема — нові снопи (нестачу відняти при звозі).
+  Втрату від лиха (вівці, зерно, курка, сіно) правлять у mayno.json руками й пишуть в «inshe» з "lykho": id — обгортка
+  звіряє голови виду й зерно з числами початку фази А.
   Зупинка: модель пише пору розділу й журнал.
 
-ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / nahoda / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
+ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / lykho / nahoda / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
   → pislya_hlavy.py → domysly.py (що домислила модель, з розд. 265) → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
   нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
   модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
@@ -46,6 +50,7 @@ import yadro as Y  # noqa: E402
 import rechi as RECHI  # noqa: E402
 import zdorovya as ZD  # noqa: E402
 import nahoda as NAH  # noqa: E402
+import lykho as LYKHO  # noqa: E402
 
 FH = ROOT / "state" / "pora-hid.json"
 DR = ROOT / "journal" / "rishennia"
@@ -168,6 +173,10 @@ def kydky_pory(p):
         if l.startswith("=== Смерть:") and f"(пора {p.kod})" in l:
             o.append((l[4:l.index(" —")] if " —" in l else l[:60], i))
     o += [(ry[i - 1][:70], i) for i in ryadky_toloky(p, ry)]
+    rl = LYKHO.ryadok_kydka(p.znak)
+    if rl:
+        o.append((f"лихо пори {p.znak}", rl))
+    o += [(f"відповідь на лихо {shcho}", i) for shcho, i in LYKHO.ryadky_vidpovidei(p.znak)]
     rn = NAH.ryadok_kydka(p.znak)
     if rn:
         o.append((f"нагода пори {p.znak}", rn))
@@ -232,10 +241,50 @@ HOLOVY = ("корови", "воли", "молодняк ВРХ", "вівці", "
 
 
 def chysla_dvoru(m):
-    """Голови худоби (selo.hudoba) і сіно в коморі — те, що мусить змінитись після вибору на нестачу."""
+    """Голови худоби (selo.hudoba), сіно й зерно в коморі — те, що мусить змінитись після вибору на нестачу чи лиха."""
     hol = sum(Y.chyslo(r[1]) or 0 for r in m["selo"]["hudoba"] if r[0] in HOLOVY)
-    sino = next((Y.chyslo(r[1]) or 0 for r in m["selo"].get("komora", []) if r[0] == "сіно"), 0)
-    return {"hudoba": hol, "stado": round(Y.vrkh_ekv(m)[0], 2), "sino": round(sino, 2)}
+    kom = {r[0]: Y.chyslo(r[1]) or 0 for r in m["selo"].get("komora", [])}
+    return {"hudoba": hol, "stado": round(Y.vrkh_ekv(m)[0], 2), "sino": round(kom.get("сіно", 0), 2),
+            "zerno": round(kom.get("зерно", 0), 2), "vydy": {r[0]: Y.chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}}
+
+
+def pravky_lykha(p, d, m):
+    """Втрати лиха пори, яких нема в mayno.json (голови виду, зерно, сіно — проти початку фази А) чи в «inshe»."""
+    e = LYKHO.lykho_pory(m, p.znak)
+    if not e:
+        return []
+    poch = hid(p).get("pochatok") or {}
+    zaraz = chysla_dvoru(m)
+    o = []
+    for q in e.get("vypalo", []):
+        pr = dict(q.get("pravka") or {})
+        if not pr:
+            continue
+        rr = q.get("rishennia") or {}
+        mn = next((v.get("vtrata_pry_uspikhu") for v in LYKHO.lykha()[q["id"]]["vybory"] if v["id"] == rr.get("vybir")), None)
+        if mn is not None and rr.get("vyjshlo"):
+            for k_ in ("zerno", "sino_chastka"):
+                if k_ in pr:
+                    pr[k_] = round(pr[k_] * mn, 2)
+        zap = [x for x in d.get("inshe", []) if x.get("lykho") == q["id"]]
+        if not zap:
+            o.append(f"лихо «{q['nazva']}» ({q['vtrata']}): нема запису в «inshe» з \"lykho\": \"{q['id']}\" — що правили руками")
+            continue
+        if any(str(x.get("bez_zminy", "")).strip() for x in zap):
+            continue  # чому числа не змінились — сказано (напр., нагода цієї ж пори додала голову)
+        if "vydy" not in poch:
+            print(f"(лихо «{q['nazva']}»: чисел початку пори нема — перевір руками: {q['vtrata']})")
+            continue
+        if pr.get("holovy") and zaraz["vydy"].get(pr["holovy"], 0) > poch["vydy"].get(pr["holovy"], 0) - pr.get("skilky", 1):
+            o.append(f"лихо «{q['nazva']}»: {pr['holovy']} на початку пори {poch['vydy'].get(pr['holovy'], 0):g}, зараз "
+                     f"{zaraz['vydy'].get(pr['holovy'], 0):g} — треба −{pr.get('skilky', 1)} у selo.hudoba (і голову в selo.stado, коли вона там є)")
+        if pr.get("zerno") and zaraz["zerno"] > poch.get("zerno", 0) - pr["zerno"] + 0.01:
+            o.append(f"лихо «{q['nazva']}»: зерно на початку пори {poch.get('zerno', 0):g}, зараз {zaraz['zerno']:g} — треба −{pr['zerno']:g} міри")
+        if pr.get("sino_chastka") and zaraz["sino"] > poch.get("sino", 0) * (1 - pr["sino_chastka"]) + 0.01:
+            o.append(f"лихо «{q['nazva']}»: сіна на початку пори {poch.get('sino', 0):g}, зараз {zaraz['sino']:g} — згоріло ≈{pr['sino_chastka']:.0%}")
+    if o:
+        o.append("(коли число не мусить змінитись — у тому записі «inshe» \"bez_zminy\": \"чому\")")
+    return o
 
 
 def pravky_nestach(p, d, m):
@@ -321,12 +370,22 @@ def kydky(p):
         r = run(["tools/zdorovya.py", "smert", imya, "--pora", p.p, "--rik", str(p.n)])
         if r.returncode:
             stop(f"кидок смерті «{imya}» не пройшов")
-    # 6. нагода пори — після всього, що могло змінити двір цієї пори
+    # 6. лихо двору — після огляду рушія (тиск сіна), до нагоди
+    ly = LYKHO.lykho_pory(mayno(), p.znak)
+    if ly:
+        print(f"\n5) Лихо двору {p.znak} — уже кинуто:\n" + LYKHO.opys(ly))
+    else:
+        print("\n5) Лихо двору — кидок (шанс пори × захисти двору × погода):")
+        sino_brak = any(t.lower().startswith("сіно") and ("бракує" in t or "СКІНЧИТЬСЯ" in t) for t in tysk)
+        r = run(["tools/lykho.py", "kydok", p.p, "--rik", str(p.n), "--pohoda", ph] + (["--sino-brak"] if sino_brak else []))
+        if r.returncode:
+            stop("кидок лиха не пройшов — нічого далі не кидаю")
+    # 7. нагода пори — після всього, що могло змінити двір цієї пори
     nah = NAH.nahoda_pory(mayno(), p.znak)
     if nah:
-        print(f"\n5) Нагода пори {p.znak} — уже кинуто:\n" + NAH.opys(nah))
+        print(f"\n6) Нагода пори {p.znak} — уже кинуто:\n" + NAH.opys(nah))
     else:
-        print("\n5) Нагода пори — кидок (шанс від того, що двір робить цієї пори):")
+        print("\n6) Нагода пори — кидок (шанс від того, що двір робить цієї пори):")
         r = run(["tools/nahoda.py", "kydok", p.p, "--rik", str(p.n), "--pohoda", ph])
         if r.returncode:
             stop("кидок нагоди не пройшов — нічого далі не кидаю")
@@ -354,6 +413,9 @@ KARKAS = {
              "budova: dija zrobyty (id з budova-dani.json, ld, mis, chomu; toloka {\"klyche\": \"…\"|\"громада\", \"dniv\": D}; na; ponad) "
              "або dija ne (chomu). nestachi: вибір на нестачу з «Нестача → дія» рушія — {resurs: \"sino\", vybir: id з "
              "nestachi-dani.json або \"ne\" (тоді perehlyad — місяць, коли повернутися), mis, chomu; nazva — для нової луки}. "
+             "lykho: на кожне лихо, що випало у фазі А, — що персонаж робить: {id: id лиха, vybir: id з переліку лиха, mis "
+             "(не раніше, ніж сталося), chomu}; вибір із шансом кидається раз; «lahodyty_zahorodu» чи «vypalyty_yamy» — ще й "
+             "робота в «budova». Втрату (вівці, зерно, курка, сіно) — руками в mayno.json і в «inshe» з \"lykho\": id. "
              "nahoda: коли фаза А дала нагоду пори — що персонаж з нею робить: {vybir: id з переліку нагоди, mis (не раніше, "
              "ніж випала), chomu}; числа комори від нагоди — руками в mayno.json і в «inshe». "
              "inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
@@ -362,6 +424,7 @@ KARKAS = {
     "rechi": [],
     "budova": [],
     "nestachi": [],
+    "lykho": [],
     "nahoda": [],
     "inshe": [],
 }
@@ -475,6 +538,30 @@ def pomylky_rishen(p, d, m):
             pom.append(f"{de}: «ne» без perehlyad — місяць, коли персонаж повернеться до цього")
         mis_ok(x, de)
         chomu_ok(x, de)
+    ly = LYKHO.lykho_pory(m, p.znak)
+    vyp = {q["id"]: q for q in (ly or {}).get("vypalo", [])}
+    lyd = LYKHO.lykha()
+    bachyly = set()
+    for i, x in enumerate(d.get("lykho", [])):
+        de = f"lykho[{i}]"
+        q = vyp.get(x.get("id"))
+        if not q:
+            pom.append(f"{de}: id {x.get('id')!r} — цієї пори випало: {', '.join(vyp) or 'нічого'}")
+            continue
+        if x["id"] in bachyly:
+            pom.append(f"{de}: одне рішення на лихо")
+        bachyly.add(x["id"])
+        ids = [v["id"] for v in lyd[x["id"]]["vybory"]]
+        if x.get("vybir") not in ids:
+            pom.append(f"{de}: vybir {x.get('vybir')!r} — один з: {', '.join(ids)}")
+        if isinstance(x.get("mis"), int) and x["mis"] in p.misy and p.misy.index(x["mis"]) < p.misy.index(q["mis"]):
+            pom.append(f"{de}: mis {x['mis']} — лихо сталося в {MIS[q['mis']]}, рішення не раніше")
+        mis_ok(x, de)
+        chomu_ok(x, de)
+    for lid, q in vyp.items():
+        if lid not in bachyly and not q.get("rishennia"):
+            pom.append(f"lykho: цієї пори — «{q['nazva']}» ({MIS[q['mis']]}, {q['vtrata']}): що персонаж робить "
+                       f"(vybir: {', '.join(v['id'] for v in lyd[lid]['vybory'])})")
     nah = NAH.nahoda_pory(m, p.znak)
     nd_ = d.get("nahoda", [])
     if nah and nah.get("vypalo") and not nah.get("rishennia") and not nd_:
@@ -548,6 +635,9 @@ def komandy_rishen(p, d):
         if x.get("nazva"):
             c += ["--nazva", x["nazva"]]
         o.append((kliuch("nestachi", x["resurs"]), f"{MIS[x['mis']]}: нестача «{x['resurs']}» → {x['vybir']} — {x['chomu']}", c))
+    for x in d.get("lykho", []):
+        o.append((kliuch("lykho", x["id"]), f"{MIS[x['mis']]}: лихо «{x['id']}» → {x['vybir']} — {x['chomu']}",
+                  ["tools/lykho.py", "rishennia", p.p, "--rik", str(p.n), x["id"], x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
     for x in d.get("nahoda", [])[:1]:
         o.append((kliuch("nahoda"), f"{MIS[x['mis']]}: нагода пори → {x['vybir']} — {x['chomu']}",
                   ["tools/nahoda.py", "rishennia", p.p, "--rik", str(p.n), x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
@@ -572,8 +662,8 @@ def zapys(p):
         print(f"Пору {p.znak} уже записано — нічого не проводжу. Підсумок і каркас журналу:")
         pidsumok_i_karkas(p)
         return
-    if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}):
-        stop(f"кидки пори ще не всі (випадки з речами, здоров'я) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+    if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak):
+        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)
     bez = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]
@@ -607,6 +697,11 @@ def zapys(p):
             stop(f"рішення не пройшло: {opys}. Проведене раніше лишається (state/pora-hid.json); виправ і запусти zapys знову")
         zrobleno.add(kl)
         hid_zberehty(p, provedeno=sorted(zrobleno))
+    # втрати лиха — після відповідей на нього (вибір із шансом уже кинуто: «пересипали» — половина втрати)
+    nema = pravky_lykha(p, d, mayno())
+    if nema:
+        stop("лихо пори забрало своє, а в mayno.json чи «inshe» цього нема — поправ (проведене лишається, кидки не перекидаються); "
+             "тоді zapys знову:\n  " + "\n  ".join(nema))
     r = run(["tools/yadro.py", "pora", p.p, p.pohoda(), "--rik", p.rik_y, "--zapysaty"], tykho=True)
     print("\n".join(l for l in r.stdout.splitlines() if l.startswith(("!!!", "Записано"))))
     if r.returncode:
@@ -637,6 +732,9 @@ def pidsumok_i_karkas(p):
         print(f"- будова: " + (f"відкладено — {x['chomu']}" if x["dija"] == "ne" else f"{MIS[x['mis']]} {x['id']} {x['ld']:g} л-д — {x['chomu']}"))
     for x in d.get("inshe", []):
         print(f"- {MIS[x['mis']]} {x['shcho']} — {x['chomu']}")
+    ly = LYKHO.lykho_pory(mayno(), p.znak)
+    if ly:
+        print("\n## Лихо двору (state/mayno.json → selo.lykho)\n" + LYKHO.opys(ly))
     nah = NAH.nahoda_pory(mayno(), p.znak)
     if nah:
         print("\n## Нагода пори (state/mayno.json → selo.nahody)\n" + NAH.opys(nah))
@@ -703,6 +801,7 @@ def perevir(p, args):
         ("речі", ["tools/yadro.py", "rechi", "perevir"]),
         ("господарство", ["tools/hospodarstvo.py", "perevir"]),
         ("здоров'я", ["tools/zdorovya.py", "perevir"]),
+        ("лихо двору", ["tools/lykho.py", "perevir"]),
         ("нагоди", ["tools/nahoda.py", "perevir"]),
         ("імена", ["-I", "tools/imena.py", "perevir"]),
         ("лінт розділу", ["tools/check.py", "--lint"] + [str(x.relative_to(ROOT)) for x in rozd]),
@@ -754,6 +853,8 @@ def stan_(p):
     print(f"Пора {p.znak}: рушій --rik {p.rik_y}; здоров'я --rik {p.n} ({p.kod}); аркуш року {p.rik_ark}; погода — «{p.pohoda() or 'НЕМА аркуша'}»")
     print(f"- випадки з речами: {'кинуто' if p.znak in zn.get('rechi_vypadky', []) else 'ні'}")
     print(f"- здоров'я: {'кинуто' if p.kod in ZD.load().get('pory', {}) else 'ні'}" + (f" (голод: {'так' if e['holod'] else 'ні'})" if 'holod' in e else ""))
+    ly = LYKHO.lykho_pory(m, p.znak)
+    print("- лихо двору: " + ("не кинуто" if not ly else LYKHO.opys(ly)[2:]))
     nah = NAH.nahoda_pory(m, p.znak)
     print("- нагода пори: " + ("ні" if not nah else NAH.opys(nah)[2:]))
     print(f"- рішення: {p.fail_rishen.relative_to(ROOT)} — " + ("є" if p.fail_rishen.exists() else "нема") + f"; проведено: {', '.join(e.get('provedeno', [])) or '—'}")

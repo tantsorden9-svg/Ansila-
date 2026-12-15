@@ -163,7 +163,7 @@ def build():
         "tabl": {
             "urozhai": [[n, k, w] for n, k, w in hospodarstvo.UROZHAI], "baza": hospodarstvo.BAZA_ZERNA, "norma": hospodarstvo.NORMA,
             "pohoda": rik.POHODA, "prychyna": rik.PRYCHYNA_POHANOHO, "pryroda": rik.PRYRODA, "znaky": rik.ZNAKY,
-            "obriady": rik.OBRIADY, "dvir": DVIR, "selo": rik.SELO + [("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45)], "svit": svit.PODII,
+            "obriady": rik.OBRIADY, "dvir": DVIR, "selo": rik.SELO + [("народилась дитина в сусідів", 0.7), ("померла дитина в селі", 0.5), ("помер дорослий у селі", 0.45)], "svit": svit.PODII,
         },
         "tsiny": m.get("tsiny", []), "odynytsi": m.get("odynytsi", []),
         "khronika": j("khronika.json"), "shlyakhy": j("shlyakhy.json")["epokhy"],

@@ -32,6 +32,8 @@ def rozibraty(args):
     if not rest:
         return None, None, None, "нема питання"
     pytannia, var = rest[0].strip(), []
+    if not pytannia or "=" in pytannia:
+        return None, None, None, "перше — питання (непорожнє, без «=»), далі «варіант=вага»"
     for a in rest[1:]:
         if a.count("=") != 1:
             return None, None, None, f"«{a}»: треба рівно одне «=» — «варіант=вага»"
@@ -48,6 +50,13 @@ def rozibraty(args):
     if len({n for n, _ in var}) < len(var):
         return None, None, None, "два варіанти з однаковою назвою"
     return pytannia, var, chomu, None
+
+
+def povtor(pytannia, chomu):
+    """Те саме питання вже кидали, а це не виправлення хибного кидка — відмова (до журналу кидків)."""
+    zhurnal = pathlib.Path(__file__).resolve().parent.parent / "journal" / "kydky.md"
+    bulo = zhurnal.exists() and f"Питання: {pytannia}\n" in zhurnal.read_text(encoding="utf-8")
+    return bulo and not chomu.startswith("виправлення кидка від")
 
 
 def main(args):
@@ -81,6 +90,11 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if "--proba" in a or rozibraty([x for x in a if x != "--proba"])[3]:
         sys.exit(main(a))  # проба чи помилка — у журнал кидків не пишеться
+    _p, _v, _ch, _ = rozibraty(a)
+    if povtor(_p, _ch):
+        print(f"Питання «{_p}» уже кидали (journal/kydky.md). Не перекидати; виправлення хибного кидка — "
+              "--chomu \"виправлення кидка від <дата>: що було хибне\".")
+        sys.exit(1)
     _t = kydky_log.start()
     try:
         kod = main(a)

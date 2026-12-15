@@ -143,7 +143,7 @@ function pochatyRik(S) {
   const nov = vybVagy(S, T.urozhai.map(u => [u[0], u[2]]));
   K.kat_novyi = nov;
   K.prychyna = (nov === "поганий" || nov === "провал") ? vyb(S, T.prychyna) : null;
-  // 3. Погода (узгоджена з причиною поганого врожаю, як вимагає rik.py)
+  // 3. Погода (у грі — підігнана під причину поганого врожаю; у книзі навпаки: урожай з погоди, tools/rik.py)
   K.pohoda = {};
   for (const pora of ["осінь", "зима", "весна", "літо"]) K.pohoda[pora] = vybVagy(S, T.pohoda[pora]);
   if (K.prychyna) {

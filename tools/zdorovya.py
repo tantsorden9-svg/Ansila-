@@ -125,7 +125,7 @@ def mertvyi(p, h=None, rik=None):
     (на початку тексту чи після «; » / «, »). «Дочка † серп. 368» — це про дочку, не про саму людину."""
     if p.get("pom") and (rik is None or p["pom"] <= rik):
         return True
-    if (h or {}).get("smert") or p.get("mertvyi"):
+    if (h or {}).get("smert") or (h or {}).get("pomre_pory") or p.get("mertvyi"):  # «ПОМИРАЄ» з кидка пори — уже мертвий
         return True
     return bool(re.search(r"(^|[;,]\s*)\**†", p.get("hto", "")))
 
@@ -233,7 +233,7 @@ def pohoda_arkusha(rik_ark):
     if len(blok) < 2:
         return {}
     pohoda, tut = {}, False
-    for ryadok in blok[-1].splitlines():
+    for ryadok in blok[1].splitlines():  # чинний — ПЕРШИЙ аркуш року (повтор — порушення, tools/arkush.py)
         if ryadok.startswith("── "):
             if tut:
                 break
@@ -314,6 +314,7 @@ def mnozhnyk_h(h, k0, holod=False):
 # Смерть — кидком пори, ПІСЛЯ ознак цієї пори (з циклу 387, тобто з осені 386; до того — аркуш року rik.py §8–9).
 # Річний шанс за віком (svit.shans_smerti) × множник людини → шанс пори q_п = 1 − (1 − q)^¼ × вага пори [МОДЕЛЬ, zdorovya.md §2, §5, §11].
 SMERT_PO_PORAKH_Z = 387
+PERSHA_PORA = 4 * 385 + 2  # весна 386 — перша пора з кидком `pora`; далі жодну не пропускати (indeks("весна", 386))
 VAHA_PORY = {  # середнє 1,0: річна смертність та сама, лише розкладена по порах
     "діти": {"осінь": 0.94, "зима": 1.0, "весна": 0.94, "літо": 1.12},   # до 15: літо — кишкові (губернії України: ≈28 % смертей немовлят улітку, ≈25 % узимку — Natkhov & Vasilenok 2022)
     "дорослі": {"осінь": 0.95, "зима": 1.05, "весна": 1.1, "літо": 0.9},  # 15–49: м'якше, ніж у старших [МОДЕЛЬ]
@@ -350,6 +351,16 @@ def norma_smerti(v):
     if v is None:
         return 1.0
     return next(n for do, n in NORMA_SMERTI if v < do)
+
+
+def vik_pory(h, v, k, mis_vik=None):
+    """Вік, яким рахує кидок пори: з пір від народження (рушій), для малої дитини — з місяців, інакше березневий v.
+    Той самий вік і для шансу смерті, і для ознак, і для того, чи пошесть б'є цю групу."""
+    if h.get("k_nar") is not None:
+        return 0 if k - h["k_nar"] <= 4 else (k - h["k_nar"]) // 4  # перші 4 пори — немовля, як у shans_smerti_pory
+    if mis_vik is not None and 0 <= mis_vik < 60:
+        return mis_vik // 12
+    return v
 
 
 def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False, posh=(), v_seli=True):
@@ -588,24 +599,26 @@ def pora(args):
             dali = True
             print("\nСело, коло при дворі, двір reiks — у розділ, коли оповідач бачить сам або дійде вість; ознака лишається в стані й рахується далі:")
         v = vik(imya, z, ly, rv)
+        nar_, mis_, _ = nar_mis(imya, z, ly)
+        mis_vik = mis_vid_narodzhennia(nar_, mis_, p_, rik)
+        vk = vik_pory(h, v, k, mis_vik)  # березневе правило тримає «0» до 20 місяців — кидок рахує справжнім віком
         posh_l = posh if imya in v_seli else []  # пошесть — у селі; хто далеко, того не б'є
-        ryadky = oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh_l, pohoda)
-        ryadky += oznaka_udaru(h, v, p_, k, mis_kod, kod)
+        ryadky = oznaky_pory(h, vk, p_, k, mis_kod, kod, holod, posh_l, pohoda)
+        ryadky += oznaka_udaru(h, vk, p_, k, mis_kod, kod)
         # 3. вагітність і пологи
         ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z)
         # 4. смерть пори — після ознак і пологів, щоб хвороба цієї пори вже рахувалась (вказівка Дена 14.12.2026)
         if smert_tut and not h.get("smert"):
-            nar_, mis_, _ = nar_mis(imya, z, ly)
             hm = z["lyudy"].get(h.get("maty") or "", {})
-            q, chomu = shans_smerti_pory(h, v, p_, k, holod, mis_vid_narodzhennia(nar_, mis_, p_, rik),
+            q, chomu = shans_smerti_pory(h, v, p_, k, holod, mis_vik,
                                          bool(hm.get("smert") or hm.get("pomre_pory")), posh_l, imya in v_seli)
             if R.random() < q:
                 h["pomre_pory"] = {"k": k, "pora": kod, "shans": round(q, 4)}
                 ryadky.append(f"ПОМИРАЄ ЦІЄЇ ПОРИ (шанс {q:.2%}: {chomu}) — причину й місяць дає "
                               f"`zdorovya.py smert \"{imya}\" --pora {p_} --rik {rik}`")
-                pz = [x for x in posh_l if v_hrupi(v, x.get("hrupa", []))]
+                pz = [x for x in posh_l if v_hrupi(vk, x.get("hrupa", []))]
                 if pz:  # чи вбила пошесть: кидок за її часткою в шансі пори
-                    q_bez = shans_smerti_pory(h, v, p_, k, holod, mis_vid_narodzhennia(nar_, mis_, p_, rik),
+                    q_bez = shans_smerti_pory(h, v, p_, k, holod, mis_vik,
                                               bool(hm.get("smert") or hm.get("pomre_pory")), [], True)[0]
                     if R.random() < (q - q_bez) / q:
                         h["pomre_pory"]["poshest"] = {"shcho": pz[0]["shcho"], "liniia": pz[0]["liniia"]}
@@ -614,6 +627,12 @@ def pora(args):
                     ryadky.append(f"вагітна (пологи ≈{h['vahitnist']['pology']}) — дитина гине з нею; у kanon.md")
                     zakripyty(h, f"померла вагітною ({kod}), дитина не народилась")
                     del h["vahitnist"]
+        if imya in v_seli:  # названі села входять у рядки дворів — без правки безіменних стало б більше чи менше
+            if h.get("pomre_pory", {}).get("k") == k or any(r_.startswith("МАТИ ПОМИРАЄ") for r_ in ryadky):
+                ryadky.append("→ рядок її/його двору в mayno.json selo.dvory — мінус одна душа")
+            zhyvi_dity = sum(r_.startswith("НЕМОВЛЯ живе") for r_ in ryadky)
+            if zhyvi_dity:
+                ryadky.append(f"→ рядок двору матері в mayno.json selo.dvory — плюс {zhyvi_dity} дит.")
         if ryadky:
             print(f"- {imya}{'' if v is None else ', ' + str(v)} [{h.get('mitsnist', '?')}]:")
             for r_ in ryadky:
@@ -840,7 +859,7 @@ def rik_(R_, rik, urozhai, proba=False, viky_selo=None):
         print(f"Річний кидок здоров'я «{kod}» уже є — не перекидаю."); return
     for imya, h in z["lyudy"].items():
         nar, mis, pom = nar_mis(imya, z, ly)
-        if (pom and pom < rik) or h.get("smert"):
+        if (pom and pom < rik) or h.get("smert") or h.get("pomre_pory"):
             continue
         v = vik(imya, z, ly, rik)
         for r_ in rik_liudyna(R_, h, v, k0, rik):
@@ -1072,6 +1091,7 @@ def perevir():
     ne = z.get("ne_vidstezhuiutsia", {})
     bez_zd = [i for i, p in vsi.items() if i not in z["lyudy"] and i not in ne and not mertvyi(p)]
     bez_smerti = [f"{i} ({h['pomre_pory']['pora']})" for i, h in z["lyudy"].items() if h.get("pomre_pory") and not h.get("smert")]
+    bez_pom = [i for i, h in z["lyudy"].items() if h.get("smert") and i in vsi and not vsi[i].get("pom")]
     import svit
     selo_nema = [i for i in svit.SELO_MESHKANTSI if i not in vsi]  # перейменували — людина тихо випала б із села
     print("zdorovya.json: людей", len(z["lyudy"]), "; без запису в lyudy.json і без nar:", bad or "нема")
@@ -1091,7 +1111,9 @@ def perevir():
           + " — `zdorovya.py zavesty` (міцність кидком, ознаки з книги) або в ne_vidstezhuiutsia з причиною")
     print("мешканці села (svit.SELO_MESHKANTSI) — у lyudy.json:", "усі" if not selo_nema else "НЕМА: " + ", ".join(selo_nema)
           + " — виправити ім'я в tools/svit.py (пошесті й смерті села їх не бачать)")
-    if bad or zgub or bezp or bez_ly or bez_zd or bez_smerti or selo_nema:
+    print("смерть з кидка — pom у lyudy.json:", "усюди" if not bez_pom else "НЕМА: " + ", ".join(bez_pom)
+          + " — дописати pom (рік), інакше check.py вважає людину живою")
+    if bad or zgub or bezp or bez_ly or bez_zd or bez_smerti or selo_nema or bez_pom:
         sys.exit(1)
 
 
@@ -1101,11 +1123,33 @@ def peredperevirka(c, rest):
     if "--proba" in rest:
         return
     z = load()
+    rik = rik_arg(rest)
     if c == "pora":
-        kod = kod_pory(rest[0], rik_arg(rest))
+        p_ = rest[0]
+        kod, k = kod_pory(p_, rik), indeks(p_, rik)
         if kod in z["pory"]:
             print(f"Пора «{kod}» уже кинута ({z['pory'][kod]}). Не перекидати."); sys.exit(1)
+        if "--pohoda" in rest and (rest.index("--pohoda") + 1 >= len(rest) or rest[rest.index("--pohoda") + 1].startswith("--")):
+            print("--pohoda без тексту: --pohoda \"<погода пори з аркуша року>\""); sys.exit(2)
+        z_ark = pohoda_arkusha(rik_tsyklu(p_, rik)).get(p_)
+        if "--pohoda" in rest and z_ark and rest[rest.index("--pohoda") + 1].strip() != z_ark.strip():
+            print(f"Погода «{rest[rest.index('--pohoda') + 1]}» не та, що в аркуші року ({p_}: «{z_ark}»). Погоду не перекидати — взяти з аркуша."); sys.exit(1)
+        if k >= PERSHA_PORA and not z_ark:  # без аркуша року нема ні погоди, ні пошесті цього циклу
+            print(f"Аркуша року {rik_tsyklu(p_, rik)} ще нема — спершу `python3 tools/rik.py {rik_tsyklu(p_, rik)} <урожай>`."); sys.exit(1)
+        if k > PERSHA_PORA and kod_pory(*pora_z_indeksu(k - 1)) not in z["pory"]:  # пропущена пора = пропущений кидок смерті
+            print(f"Попередню пору «{kod_pory(*pora_z_indeksu(k - 1))}» ще не кинуто — пори йдуть по черзі."); sys.exit(1)
     else:
+        if "--pora" in rest:
+            i = rest.index("--pora")
+            p_ = rest[i + 1] if i + 1 < len(rest) else None
+            if p_ not in PORY:
+                print(f"пора — {PORY}"); sys.exit(2)
+            pp = (z["lyudy"].get(rest[0]) or {}).get("pomre_pory")
+            if not pp or pp.get("k") != indeks(p_, rik):
+                print(f"Кидок пори {kod_pory(p_, rik)} не давав «{rest[0]}: ПОМИРАЄ» (pomre_pory: {pp}). Смерть — лише з кидка."); sys.exit(1)
+        elif rik >= SMERT_PO_PORAKH_Z:
+            print(f"З осені {SMERT_PO_PORAKH_Z - 1} смерть дає лише кидок пори: `zdorovya.py smert \"{rest[0]}\" --pora P --rik N` "
+                  "після «ПОМИРАЄ ЦІЄЇ ПОРИ». Без кидка — не пишу."); sys.exit(1)
         h = z["lyudy"].get(rest[0])
         if h and h.get("smert"):
             print(f"Смерть «{rest[0]}» уже кинута ({h['smert']['koly']}: {h['smert']['prychyna']}). Не перекидати."); sys.exit(1)

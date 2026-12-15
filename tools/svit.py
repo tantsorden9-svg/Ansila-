@@ -132,14 +132,33 @@ def viky_bezimennykh(r, lyudy_json=None, mayno=None, rik=None):
 def smerti_bezimennykh(r, viky, holod=False):
     """["дитина 2 р.", "жінка 47 р.", …] — хто з безіменних помер цього року (без пошесті: пошесть кидає
     tools/zdorovya.py rik_ окремо, тож шанс за віком — без її частки). holod — поганий урожай торік: ×1,2 на зиму й весну
-    (≈ ×1,1 на рік), як у названих (zdorovya.mnozhnyk_h)."""
+    (≈ ×1,1 на рік) — сам, з урожаю; названим голод дає лише --holod пори (×1,2), коли рушій показав нестачу їжі."""
     from zdorovya import shans_bez_poshestei
-    smerti = []
-    for v in viky:
+    smerti, pomerli = [], []
+    for i, v in enumerate(viky):
         if r.random() < shans_bez_poshestei(v) * (1.1 if holod else 1.0):
             hto = "немовля" if v < 1 else "дитина" if v < 15 else r.choice(("чоловік", "жінка"))
             smerti.append(f"{hto} {v} р." if v >= 1 else hto)
+            pomerli.append(i)
+    for i in reversed(pomerli):
+        del viky[i]  # померлі цього року не народжують (narodzhennia_bezimennykh — після)
     return smerti
+
+
+def shans_narodzhennia_15_44():
+    """Шанс на рік, що в безіменної душі 15–44 р. (подружжя двору) народиться дитина [МОДЕЛЬ]: у стаціонарному селі
+    народжень стільки, скільки смертей (з пошестями) — смертність таблиці (≈3,3 %) ділимо на частку людей 15–44 (≈46 %)
+    → ≈7,2 % на душу, ≈14 % на жінку. Без цього село безіменних тільки вимирало б (рецензія 14.12.2026)."""
+    b = vikova_budova()
+    smertnist = sum(b[v] * shans_smerti(v) for v in range(len(b))) / sum(b)
+    return smertnist / (sum(b[15:45]) / sum(b))
+
+
+def narodzhennia_bezimennykh(r, viky):
+    """["дитина в дворі душі 27 р.", …] — де в безіменних дворах цього року народилась дитина. Кидок на кожну душу 15–44
+    (стать душ не кидається: шанс на душу ≈ половина шансу на жінку), тож вік — душі двору, не обов'язково матері."""
+    p = shans_narodzhennia_15_44()
+    return [f"дитина в дворі душі {v} р." for v in viky if 15 <= v < 45 and r.random() < p]
 
 
 def podii_dlia(ma_zapys_zdorovya):

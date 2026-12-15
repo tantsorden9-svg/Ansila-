@@ -32,6 +32,7 @@
 import json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  спільний календар (пори, місяці, вік)
 import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
 import budova as BUDOVA  # noqa: E402  будова й розбудова (doslidzhennya/budova.md §7)
 import rechi as RECHI  # noqa: E402  міцність кожної речі (doslidzhennya/rechi-sluzhba.md; Ден 14.12.2026)
@@ -43,7 +44,7 @@ FM = ROOT / "state" / "mayno.json"
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
+PORY = kalendar.PORY
 PORA_ID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "літо": "lito"}
 PYTTIA_NA_DUSHU = 0.08      # відра свіжого молока на душу на день — п'ють; решта — у сир і кисле [МОДЕЛЬ, hospodarstvo-torhivlya.md §5.2; поправка 13.12.2026, рішення Д. «Підправити»]
 VIDRA_NA_HOLOVKU = 4        # відра надлишку на головку (≈2–3 кг сиру ≈ 20–30 л молока) [МОДЕЛЬ, там само]
@@ -52,7 +53,7 @@ MEZHA_POMICHNYTSI = 10      # +головок за літо з помічниц�
 SIL_NA_HOLOVKU = 0.005      # міри солі на головку (yadro-dani.json → syr)
 KORM_PTYTSI_NA_ZYMU = 0.05  # міри зерна на птицю на зиму [МОДЕЛЬ, §5.4]
 KORM_MISIATSI = (11, 12, 1, 2, 3)
-MIS = {1: "січ.", 2: "лют.", 3: "бер.", 4: "квіт.", 5: "трав.", 6: "черв.", 7: "лип.", 8: "серп.", 9: "вер.", 10: "жовт.", 11: "лист.", 12: "груд."}
+MIS = kalendar.MIS
 
 # рядок selo.komora (назва) → id запасу в yadro-dani.json
 KOMORA_ID = {"зерно": "zerno", "насіння на сівбу": "nasinnia", "горох і боби": "horokh_boby", "ріпа": "ripa",

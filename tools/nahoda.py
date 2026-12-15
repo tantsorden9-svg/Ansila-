@@ -17,15 +17,18 @@
 """
 import json, pathlib, random, re, secrets, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  спільний календар (пори, місяці, вік)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 FD = ROOT / "doslidzhennya" / "yadro" / "nahody-dani.json"
 FM = ROOT / "state" / "mayno.json"
 DR = ROOT / "journal" / "rishennia"
 FK = ROOT / "journal" / "kydky.md"
-PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
+PORY = kalendar.PORY
 PID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "літо": "lito"}
-MIS = {1: "січ.", 2: "лют.", 3: "бер.", 4: "квіт.", 5: "трав.", 6: "черв.", 7: "лип.", 8: "серп.", 9: "вер.", 10: "жовт.", 11: "лист.", 12: "груд."}
+MIS = kalendar.MIS
 TORH = re.compile(r"торг|Кінецьпол|прода|вимін|купи|купец|перекуп", re.I)
 TORH_NESTACHI = ("kupyty", "prodaty_zarano", "zymivlia")
 if hasattr(sys.stdout, "reconfigure"):

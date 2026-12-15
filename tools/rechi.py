@@ -29,6 +29,9 @@
 """
 import json, pathlib, random, re, secrets, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  спільний календар (пори, місяці, вік)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
 FM = ROOT / "state" / "mayno.json"
@@ -36,9 +39,9 @@ PORA_ID = {"осінь": "osin", "зима": "zyma", "весна": "vesna", "л�
 HRUPY_RECHEI = ("instrument", "odyah", "posud", "snasti")
 PORIH = 3          # нижче — «треба лагодити або міняти» [МОДЕЛЬ; дослідження: непридатне ≤2]
 LEZHYT_SLOVA = re.compile(r"міль|миш", re.I)  # що може статися з річчю, яка лежить
-PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
+PORY = kalendar.PORY
 MIS_SLOVA = re.compile(r"(?<!\w)(січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)[а-яіїєґ']*\.?\s*\d{3}", re.I)
-MIS_N = {"січ": 1, "лют": 2, "бер": 3, "квіт": 4, "трав": 5, "черв": 6, "лип": 7, "серп": 8, "вер": 9, "жовт": 10, "лист": 11, "груд": 12}
+MIS_N = kalendar.MIS_N
 
 
 def load():

@@ -21,13 +21,16 @@
 """
 import json, pathlib, random, re, sys, time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  спільний календар (пори, місяці, вік)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FD = ROOT / "doslidzhennya" / "yadro" / "budova-dani.json"
 FM = ROOT / "state" / "mayno.json"
 FST = ROOT / "state" / "stosunky.json"
 FTS = ROOT / "state" / "tsili.md"
-PORY = {"осінь": [9, 10, 11], "зима": [12, 1, 2], "весна": [3, 4, 5], "літо": [6, 7, 8]}
-MIS = {1: "січ.", 2: "лют.", 3: "бер.", 4: "квіт.", 5: "трав.", 6: "черв.", 7: "лип.", 8: "серп.", 9: "вер.", 10: "жовт.", 11: "лист.", 12: "груд."}
+PORY = kalendar.PORY
+MIS = kalendar.MIS
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 

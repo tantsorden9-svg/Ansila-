@@ -35,6 +35,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
 import budova as BUDOVA  # noqa: E402  будова й розбудова (doslidzhennya/budova.md §7)
 import rechi as RECHI  # noqa: E402  міцність кожної речі (doslidzhennya/rechi-sluzhba.md; Ден 14.12.2026)
+import nestachi as NEST  # noqa: E402  нестача → варіанти дії (Ден, 15.12.2026; nestachi-dani.json)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
@@ -260,7 +261,7 @@ def dodatky(zid, y, m, rik, mis):
     return 0.0, 0.0
 
 
-def psuvannia(z, mis, ef, dakh_teche):
+def psuvannia(z, mis, ef, dakh_teche, oborih=False):
     p = z.get("psuvannia", {})
     x = p.get("na_misiats", 0.0)
     if isinstance(x, dict):  # {"10–12": 0.03, "1–3": 0.1}
@@ -268,9 +269,21 @@ def psuvannia(z, mis, ef, dakh_teche):
     if "z_berezniu" in p and mis in (3, 4, 5, 6, 7, 8):
         x = p["z_berezniu"]
     x *= ef.get("psuv", {}).get(z["id"], 1.0)
+    if z["id"] == "sino" and oborih:  # оборіг над стіжком: «сіно не гниє зверху — псування вдвічі менше» (budova-dani.json)
+        x *= 0.5
     if z["id"] == "sino" and dakh_teche:
         x += 0.05
     return x
+
+
+def potreba_sina(m, zap, ef, rik_o):
+    """Сіно на стійлову зиму нинішнього стада: (потреба, місяці стійла, копиць на ВРХ-екв, ВРХ-екв квітня).
+    rik_o — рік, у якому зима починається (грудень); січ.–квіт. — наступного року."""
+    sz = zap["sino"]
+    stiil = list(sz["vytrata"]["misiatsi_stiilovi"]["bazovo"]) + ([11] if ef.get("sino_lystopad") else [])
+    kp = sz["vytrata"]["kopytsi_na_vrkh_ekv_na_misiats"]
+    ekv = {mi: vrkh_ekv(m, rik_o + (1 if mi < 9 else 0), mi)[0] for mi in stiil + [4]}
+    return kp * sum(ekv[mi] for mi in stiil), stiil, kp, ekv[4]
 
 
 def znos_hrupy(m):
@@ -297,6 +310,7 @@ def pora(args):
     dakh = zn.get("dakh_stiny")
     dakh_teche = bool(dakh and chyslo(dakh[1]) is not None and chyslo(dakh[1]) <= next(g["porih"] for g in y["znos"]["hrupy"] if g["id"] == "dakh_stiny"))
     roky = roky_misiaciv(pora_, args, misy)
+    oborih = "oborih" in m.get("rozbudova", {}).get("budivli", {})
     e, h = vrkh_ekv(m, roky[misy[0]], misy[0])
     print(f"═══ Рушій ядра: {pora_} — погода «{pohoda}» (з аркуша року; рушій не кидає) ═══")
     if znak_pory(pora_, args) in m.get("znos", {}).get("zapysani_pory", []) and "--zapysaty" not in args:
@@ -337,7 +351,7 @@ def pora(args):
             if x is None:
                 rjad.append(f"{MIS[mis]} {plus}−{v:.2f}")
                 continue
-            ps = x * psuvannia(z, mis, ef, dakh_teche) if x > 0 else 0
+            ps = x * psuvannia(z, mis, ef, dakh_teche, oborih) if x > 0 else 0
             x2 = x - v - ps + pr
             rjad.append(f"{MIS[mis]} {plus}−{v:.2f}" + (f" псув. −{ps:.2f}" if ps >= 0.005 else "") + f" → {x2:.2f}")
             if x2 < 0 <= x:
@@ -347,21 +361,33 @@ def pora(args):
         poch = "[?] — назвати в циклі" if ye is None else f"{ye:g}"
         print(f"- {z['nazva']} ({z['odynytsia']}): на початок {poch}; " + "; ".join(rjad))
     # сіно: скільки голів зайві (осінь)
+    if pora_ == "літо":  # сінокіс: чи дадуть луки зиму + запас на поганий рік (nestachi-dani.json → tsil) — рішення ДО сінокосу
+        potreba, stiil, kp, _ = potreba_sina(m, zap, {}, roky[misy[0]])
+        ts = NEST.tsil(potreba)
+        sk = NEST.sinokis(m)
+        mn = 0.7 if "суховій" in pohoda else 0.6 if ("дощ" in pohoda or "мокр" in pohoda) else 1.0
+        print(f"\nСінокіс: свої луки дають ≈{sk * mn:.0f} копиць цього літа (звичайно ≈{sk:g}" + (f", погода ×{mn:g}" if mn != 1 else "")
+              + f"); зима для нинішнього стада ≈{potreba:.0f}; ціль із запасом на поганий рік ≈{ts:.0f}"
+              + ("; оборіг є — гниє вдвічі менше" if oborih else ""))
+        for lid, nz, kk, zak, z in NEST.luky(m):
+            if zak:
+                print(f"  лука «{nz}»: чи косять — не записано (≈{kk} копиць, якщо косити)")
+        if sk * mn < ts:
+            tysk.append(f"сіно: свої луки дадуть ≈{sk * mn:.0f} копиць, а на зиму з запасом на поганий рік треба ≈{ts:.0f} — вирішити до сінокосу (нова лука, найм, оборіг, листя чи менше голів)")
     if pora_ == "осінь":
-        sz = zap["sino"]
-        stiil = list(sz["vytrata"]["misiatsi_stiilovi"]["bazovo"]) + ([11] if ef.get("sino_lystopad") else [])
-        kp = sz["vytrata"]["kopytsi_na_vrkh_ekv_na_misiats"]
         rik_o = roky[misy[0]]  # рік осені; стійло з грудня — січ.–квіт. наступного року
-        ekv = {mi: vrkh_ekv(m, rik_o + (1 if mi < 9 else 0), mi)[0] for mi in stiil + [4]}
-        potreba = kp * sum(ekv[mi] for mi in stiil)
+        potreba, stiil, kp, ekv4 = potreba_sina(m, zap, ef, rik_o)
         e_ser = potreba / (kp * len(stiil))
         ye = k.get("sino", [None])[0]
-        print(f"\nСіно на зиму: потреба ≈{potreba:.0f} копиць ({len(stiil)} міс. стійла × ≈{e_ser:.1f} ВРХ-екв за віком × {kp:g}); +квітень за пізньої весни ≈{ekv[4] * kp:.0f}")
+        ts = NEST.tsil(potreba)
+        print(f"\nСіно на зиму: потреба ≈{potreba:.0f} копиць ({len(stiil)} міс. стійла × ≈{e_ser:.1f} ВРХ-екв за віком × {kp:g}); +квітень за пізньої весни ≈{ekv4 * kp:.0f}; ціль із запасом на поганий рік ≈{ts:.0f}")
         if ye is None:
             tysk.append("сіно: числа нема [?] — назвати, скільки накошено (ZADACHI 0, цикл 255), тоді рушій скаже, скільки голів зайві")
         elif ye < potreba:
             zaivi = (potreba - ye) / (kp * len(stiil))
-            tysk.append(f"сіно: бракує ≈{potreba - ye:.0f} копиць → ≈{zaivi:.1f} ВРХ-екв зайві (кого різати чи міняти — рішення Ансіли)")
+            tysk.append(f"сіно: бракує ≈{potreba - ye:.0f} копиць → ≈{zaivi:.1f} ВРХ-екв зайві (різати — лише один з варіантів нижче; вибір персонажа)")
+        elif ye < ts:
+            tysk.append(f"сіно: на зиму стане (≈{ye:.0f} з ≈{potreba:.0f}), а на поганий рік запасу нема (ціль ≈{ts:.0f}) — вкласти чи свідомо ризикнути")
         # сіль: стіл до кінця серпня + засолювання
         sil = k.get("sil", [None])[0]
         do_serpnia = (12 - misy[0] + 8) % 12 + 1  # місяців від першого місяця пори до кінця серпня включно
@@ -444,6 +470,8 @@ def pora(args):
     tysk += BUDOVA.plan(m, y, pora_, misy, roky, pohoda, zn_ch, tysk, k, znak_pory(pora_, args), druha)
     print("\n── Тиск (рішення — за персонажем; рушій не вирішує) ──")
     print("\n".join("! " + t for t in tysk) if tysk else "нема")
+    bud_ = m.get("rozbudova", {}).get("budivli", {})
+    print("\n".join(NEST.menu(m, pora_, tysk, bud_, roky[misy[-1]])))
     pz = next(p for p in y["sezonnyi_lantsiuh"]["pory"] if p["pora"] == pora_)
     print("Рішення пори: " + "; ".join(pz["rishennia_personazha"]))
     print("Вихід пори (вхід наступної): " + "; ".join(pz["vykhid"]))
@@ -457,6 +485,11 @@ def pora(args):
                      "    python3 tools/yadro.py budova zrobyty <id> --pora … --rik … --ld …   (зроблене)\n"
                      "    python3 tools/yadro.py budova ne <пора> --rik … --chomu \"…\"          (вирішили не будувати)\n"
                      "  тоді вже --zapysaty (doslidzhennya/budova.md §7, /dali крок 3).")
+        bez = [r for r in NEST.resursy_tysku(tysk) if not NEST.zapysano(m, znak_pory(pora_, args), r)]
+        if bez:
+            sys.exit(f"\n!!! Нічого не записано: на нестачу ({', '.join(bez)}) вибору персонажа нема. Спершу:\n"
+                     f"    python3 tools/nestachi.py vybir <ресурс> <id|ne> --pora {pora_} --rik … --mis M --chomu \"…\" [--perehlyad \"<місяць>\"]\n"
+                     "  (або ключ «nestachi» у файлі рішень пори); варіанти — вище, «Нестача → дія». Тоді вже --zapysaty.")
         zapys(m, kinec, nove_zn, pora_, args, tysk, nove_rechi)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")

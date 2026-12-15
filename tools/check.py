@@ -285,6 +285,40 @@ def stado_lint(roky):
     return len(zle)
 
 
+DUMKY_VID = 265         # з якого розділу міряти думки (Ден, 15.12.2026: «більше думок персонажа»)
+DUMKY_CHASTKA = 0.25    # частка слів у курсивних думках на весь розділ; 356–359 — 43–46 %, 383–387 — 6–13 %
+DUMKY_NA_MISIATS = 3    # курсивних абзаців думок щонайменше в кожному місяці («## … — місяць» чи пора)
+
+
+def dumky(path, t):
+    """state/format.md §2 «Думки»: частка думок і абзаци думок по місяцях. Зауваження, не блок."""
+    m = re.match(r"(\d+)", pathlib.Path(path).name)
+    if not m or int(m.group(1)) < DUMKY_VID:
+        return 0
+    bad, vsi, dum = 0, 0, 0
+    for chast in re.split(r"(?m)^## ", t)[1:]:
+        nazva = chast.splitlines()[0].strip()
+        if nazva.startswith(("Наслідки", "Науковий")):
+            continue
+        abz = [a.strip() for a in re.split(r"\n\s*\n", chast) if a.strip()]
+        n = 0
+        for a in abz:
+            if a.startswith(("#", "|", "**")):
+                continue
+            slova = len(re.findall(r"\w+", a))
+            vsi += slova
+            if re.fullmatch(r"\*(?!\*)[\s\S]+(?<!\*)\*", a):
+                dum += slova
+                n += 1
+        if n < DUMKY_NA_MISIATS:
+            print(f"{path}: думки: «{nazva}» — {n} курсивних абзаців думок (треба ≥{DUMKY_NA_MISIATS}: рахунок, зважування, кому бути винним, чужі мотиви, наперед)")
+            bad += 1
+    if vsi and dum / vsi < DUMKY_CHASTKA:
+        print(f"{path}: думки: {dum / vsi:.0%} слів у думках (мета ≥{DUMKY_CHASTKA:.0%}; 356–359 — 43–46 %)")
+        bad += 1
+    return bad
+
+
 def lint(paths):
     if not paths:
         print("Лінт: не вказано файлів.")
@@ -304,6 +338,7 @@ def lint(paths):
                 print(f"{path}:{line}: заборонене слово «{m.group(0)}»")
                 bad += 1
         bad += obsiah_i_budova(path, t)
+        bad += dumky(path, t)
         r = rik_rozdilu(t)
         roky.append(r)
         if r is None:

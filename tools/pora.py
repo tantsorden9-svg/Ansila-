@@ -261,11 +261,14 @@ KARKAS = {
              "rechi: dija lahodyty|nova|vtracheno, rich — точна назва з `yadro.py rechi stan`, shtuka K (для кількох штук; "
              "vtracheno без shtuka — штука з випадку пори; іншу — \"inshu\": true), mis, khto (lahodyty), zvidky (nova), chomu. "
              "budova: dija zrobyty (id з budova-dani.json, ld, mis, chomu; toloka {\"klyche\": \"…\"|\"громада\", \"dniv\": D}; na; ponad) "
-             "або dija ne (chomu). inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
+             "або dija ne (chomu). nestachi: вибір на нестачу з «Нестача → дія» рушія — {resurs: \"sino\", vybir: id з "
+             "nestachi-dani.json або \"ne\" (тоді perehlyad — місяць, коли повернутися), mis, chomu; nazva — для нової луки}. "
+             "inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
              "Коли все вписано — \"hotovo\": true."),
     "hotovo": False,
     "rechi": [],
     "budova": [],
+    "nestachi": [],
     "inshe": [],
 }
 
@@ -361,6 +364,23 @@ def pomylky_rishen(p, d, m):
             zahotovleno |= mat_kliuchi(pr.get("material"))
     if ne > 1:
         pom.append("budova: «ne» — одне на пору")
+    import nestachi as NEST
+    nd = NEST.dani()["resursy"]
+    for i, x in enumerate(d.get("nestachi", [])):
+        de = f"nestachi[{i}]"
+        r = nd.get(x.get("resurs"))
+        if not r:
+            pom.append(f"{de}: resurs {x.get('resurs')!r} — один з: {', '.join(nd)}")
+            continue
+        ids = {v["id"]: v for v in r["vybory"]}
+        if x.get("vybir") != "ne" and x.get("vybir") not in ids:
+            pom.append(f"{de}: vybir {x.get('vybir')!r} — один з: {', '.join(ids)}, ne")
+        elif x.get("vybir") != "ne" and p.p not in ids[x["vybir"]]["pory"]:
+            pom.append(f"{de}: «{x['vybir']}» не в цю пору (лише {', '.join(ids[x['vybir']]['pory'])})")
+        if x.get("vybir") == "ne" and not str(x.get("perehlyad", "")).strip():
+            pom.append(f"{de}: «ne» без perehlyad — місяць, коли персонаж повернеться до цього")
+        mis_ok(x, de)
+        chomu_ok(x, de)
     for i, x in enumerate(d.get("inshe", [])):
         de = f"inshe[{i}]"
         if not str(x.get("shcho", "")).strip():
@@ -408,6 +428,13 @@ def komandy_rishen(p, d):
         if x.get("ponad"):
             c += ["--ponad", x["ponad"]]
         o.append((kliuch("budova", x["id"], x["mis"], x["ld"]), f"{MIS[x['mis']]}: {x['id']} {x['ld']:g} л-д — {x['chomu']}", c))
+    for x in d.get("nestachi", []):
+        c = ["tools/nestachi.py", "vybir", x["resurs"], x["vybir"], "--pora", p.p, "--rik", p.rik_y, "--mis", str(x["mis"]), "--chomu", x["chomu"]]
+        if x.get("perehlyad"):
+            c += ["--perehlyad", x["perehlyad"]]
+        if x.get("nazva"):
+            c += ["--nazva", x["nazva"]]
+        o.append((kliuch("nestachi", x["resurs"]), f"{MIS[x['mis']]}: нестача «{x['resurs']}» → {x['vybir']} — {x['chomu']}", c))
     # однакові рішення (дві однакові латки) — #1, #2: ключ за змістом, не за місцем у файлі, тож перестановка не повторює й не губить
     bulo = {}
     for j, (kl, op, c) in enumerate(o):

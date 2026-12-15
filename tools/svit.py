@@ -37,15 +37,13 @@ PODII_BEZ_HVOROB = [x for x in PODII if not x[0].startswith(HVOROBY)]
 # кидком пори; решта — безіменні, кожна душа — окремий кидок за віком (вікова будова — стаціонарна з shans_smerti).
 # На 56 душ дає ≈2 смерті на рік (з пошестями), ≈40 % — діти до 5 (istoriya.md:162: ≈2–3, половина — малі діти) [kydky-shansy.md §5.3].
 SELO_DUSH = 56  # запасне число, коли нема рядків дворів (syly.md:105 — запис 358 р.); живе число — mayno.json selo.dvory
-# Названі люди, що живуть у селі над гирлом Синюхи (імена — як у lyudy.json). Хто переїхав, пішов чи народився в селі —
-# дописати чи викреслити тут; мертвих рушій відкидає сам (zdorovya.mertvyi). Немовля «Немовля (…)» рахується, коли його
-# мати з цього списку. Перевірено з рядками дворів 14.12.2026: Ансіла † груд. 385, Райдіс із гунами, Гізо й утікачі
-# 382 пішли на захід, Уніла, Ратіла, Ода † — їх тут нема.
-SELO_MESHKANTSI = (
-    "Свануільда", "Гайна", "Дагамунд", "Гайдила", "Гундіс", "Аудофледа (Гундісова жінка)", "Суїмбал (Гундісів син)",
-    "Дайзус (Гундісів син)", "Мерила", "Сіґільда (Мерилина жінка)", "Сінгіка (Ратілин учень)",
-    "Ґудаберґа (невістка Райли-повитухи, повитуха села)",
-)
+
+
+def meshkantsi(mayno=None):
+    """Названі люди, що живуть у селі (mayno.json → selo.meshkantsi; правило — selo._meshkantsi_pro)."""
+    if mayno is None:
+        mayno = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8"))
+    return tuple((mayno.get("selo") or {}).get("meshkantsi") or ())
 
 
 def vikova_budova(do=95):
@@ -80,8 +78,9 @@ def selo_dushi(mayno=None):
 
 
 def zhyvi_v_seli(lyudy_json=None, rik=None):
-    """Імена живих названих людей села (SELO_MESHKANTSI + немовлята їхніх матерів)."""
+    """Імена живих названих людей села (selo.meshkantsi + немовлята їхніх матерів)."""
     from zdorovya import mertvyi
+    selo = meshkantsi()
     if lyudy_json is None:
         lyudy_json = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
     try:
@@ -94,7 +93,7 @@ def zhyvi_v_seli(lyudy_json=None, rik=None):
         im = p.get("imya", "")
         m_ = re.search(r"мати ([^;)]+)", im) if im.startswith("Немовля") else None
         mama = zd.get(im, {}).get("maty") or (m_.group(1).strip() if m_ else "")
-        if im in SELO_MESHKANTSI or mama in SELO_MESHKANTSI:  # дитина матері з села — і з іменем (поле maty лишається)
+        if im in selo or mama in selo:  # дитина матері з села — і з іменем (поле maty лишається)
             if not mertvyi(p, zd.get(im), rik):
                 tut.append(im)
     return tut

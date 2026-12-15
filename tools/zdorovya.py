@@ -1109,7 +1109,7 @@ def perevir():
     bez_smerti = [f"{i} ({h['pomre_pory']['pora']})" for i, h in z["lyudy"].items() if h.get("pomre_pory") and not h.get("smert")]
     bez_pom = [i for i, h in z["lyudy"].items() if h.get("smert") and i in vsi and not vsi[i].get("pom")]
     import svit
-    selo_nema = [i for i in svit.SELO_MESHKANTSI if i not in vsi]  # перейменували — людина тихо випала б із села
+    selo_nema = [i for i in svit.meshkantsi() if i not in vsi]  # перейменували — людина тихо випала б із села
     print("zdorovya.json: людей", len(z["lyudy"]), "; без запису в lyudy.json і без nar:", bad or "нема")
     print("кидок пори дав «ПОМИРАЄ», а причини й місяця нема:", ", ".join(bez_smerti) + " — `zdorovya.py smert … --pora`" if bez_smerti else "нема")
     print("назавжди (заборони, хронічне, пологи, смерть) — у hto lyudy.json:", "усе на місці" if not zgub else "ЗГУБЛЕНО:")
@@ -1125,8 +1125,8 @@ def perevir():
         zgub = []
     print("живі учасники без запису здоров'я:", "нема" if not bez_zd else ", ".join(bez_zd)
           + " — `zdorovya.py zavesty` (міцність кидком, ознаки з книги) або в ne_vidstezhuiutsia з причиною")
-    print("мешканці села (svit.SELO_MESHKANTSI) — у lyudy.json:", "усі" if not selo_nema else "НЕМА: " + ", ".join(selo_nema)
-          + " — виправити ім'я в tools/svit.py (пошесті й смерті села їх не бачать)")
+    print("мешканці села (mayno.json → selo.meshkantsi) — у lyudy.json:", "усі" if not selo_nema else "НЕМА: " + ", ".join(selo_nema)
+          + " — виправити ім'я в mayno.json → selo.meshkantsi (пошесті й смерті села їх не бачать)")
     print("смерть з кидка — pom у lyudy.json:", "усюди" if not bez_pom else "НЕМА: " + ", ".join(bez_pom)
           + " — дописати pom (рік), інакше check.py вважає людину живою")
     if bad or zgub or bezp or bez_ly or bez_zd or bez_smerti or selo_nema or bez_pom:

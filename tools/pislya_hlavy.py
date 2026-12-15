@@ -772,6 +772,10 @@ def zagalne(Z, L, R, ZD, M):
         if isinstance(v, dict) and "vik" in v and ("odyah" in v or "znaryaddya" in v):
             Z.dodaj("Дублі", f"mayno.json → {kl}.vik: вік записано текстом — він застаріє",
                     "прибрати: вік на сторінці рахує check.vik (inventar.vik_na_datu)")
+    s_ = M.get("selo", {})
+    if "yidtsi" in s_ and s_.get("dushi") != len(s_["yidtsi"]):
+        Z.dodaj("Дублі", f"selo.dushi = {s_.get('dushi')}, а в selo.yidtsi {len(s_['yidtsi'])} людей — рушій їсть за dushi, голод кидає за yidtsi",
+                "mayno.json → selo: звести dushi з yidtsi (хто їсть із комори)")
     try:
         import check
         for r in check.kanon():

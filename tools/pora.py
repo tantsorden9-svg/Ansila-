@@ -34,7 +34,7 @@
   Зупинка: модель пише пору розділу й журнал.
 
 ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / nahoda / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
-  → pislya_hlavy.py → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
+  → pislya_hlavy.py → domysly.py (що домислила модель, з розд. 265) → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
   нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
   модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
 """
@@ -660,6 +660,7 @@ def pidsumok_i_karkas(p):
             print(f"- {imya}: " + "; ".join(rr))
     if not bulo:
         print("- нічого не випало")
+    print("\n## Домисли (state/format.md §4а; рядок: «- що — тип — джерело», типи: сцена, побут, хто, місце, річ, минуле, чутка; нема — «- нема»)")
 
 
 # ── ФАЗА В ──
@@ -706,6 +707,7 @@ def perevir(p, args):
         ("імена", ["-I", "tools/imena.py", "perevir"]),
         ("лінт розділу", ["tools/check.py", "--lint"] + [str(x.relative_to(ROOT)) for x in rozd]),
         ("глава → стан", ["-I", "tools/pislya_hlavy.py"]),
+        ("домисли", ["-I", "tools/domysly.py", "perevir", str(n)]),
     ]
     for nazva, cmd in kroky:
         print(f"\n── {nazva} ──")

@@ -15,6 +15,8 @@
 Захисти читаються зі стану: пес — selo.stado (жива голова vyd «собака», вік ≥ 1); загорода — rozbudova.budivli.zahoroda.stan
 («справна» — до 3 років після лагодження, «погана» — після підкопу); ями — бал зносу «піч» проти порогу yadro-dani.json;
 тимчасові захисти з рішень (облава, сторож) — selo.lykho.zakhysty. Захист знижує шанс, але не прибирає лихо.
+Ознаки наперед (zhyvi-mekhaniky.md §2): природа пори з аркуша року («вовчі сліди», «вовки ближче») чи вовки в сусідньому
+дворі (аркуш §10; пору кидає раз на цикл) — вовки ×1,3 цієї й наступної пори; на ознаку персонаж відповідає (id «oznaka_vovky»).
 Кубик чесний: не підкручується, не перекидається. Що робити з лихом — вирішує персонаж (ключ «lykho» у файлі рішень).
 Втрату (вівці, зерно, курка, сіно) правлять у mayno.json руками між фазами А і Б і пишуть в «inshe» файлу рішень.
 """
@@ -40,6 +42,18 @@ def dani():
 
 def lykha():
     return {x["id"]: x for x in dani()["lykha"]}
+
+
+def oznaky_dani():
+    return {k: v for k, v in dani().get("oznaky", {}).items() if not k.startswith("_")}
+
+
+def vsi():
+    """Лиха й ознаки — усе, на що персонаж відповідає рішенням (ключ «lykho» у файлі рішень)."""
+    o = lykha()
+    for oz in oznaky_dani().values():
+        o[oz["id"]] = oz
+    return o
 
 
 def load():
@@ -81,10 +95,84 @@ def rik_misiatsia(pora_, n, mis):
     return n + 1 if pora_ == "зима" and mis in (1, 2) else n
 
 
+def rik_tsyklu(pora_, n):
+    """Рік аркуша (вересень N — серпень N+1 → N+1), до якого належить пора."""
+    return n + 1 if pora_ in ("осінь", "зима") else n
+
+
+def rozdil_arkusha(rik_ark, slovo):
+    """Рядки розділу аркуша року rik_ark (journal/kydky.md), у назві якого є slovo; чинний — ПЕРШИЙ аркуш року."""
+    if not FK.exists():
+        return []
+    t = FK.read_text(encoding="utf-8")
+    blok = t.split(f"серпень {rik_ark} ════")
+    if len(blok) < 2:
+        return []
+    o, tut = [], False
+    for l in blok[1].splitlines():
+        if l.startswith("════ АРКУШ РОКУ"):
+            break
+        if l.startswith("── "):
+            if tut:
+                break
+            tut = slovo in l
+        elif tut and l.strip():
+            o.append(l.strip())
+    return o
+
+
+def susidy_vovky(m, pora_, n, seed=None):
+    """Вовки в сусідньому дворі цього циклу (аркуш §10 «ТАК»): у яку пору — кидок раз на цикл, у selo.lykho.susidy."""
+    oz = oznaky_dani().get("vovky")
+    if not oz:
+        return None
+    tsykl = rik_tsyklu(pora_, n)
+    selo = rozdil_arkusha(tsykl, "Село")
+    if not any(any(w in l for w in oz["selo_slova"]) and l.endswith("ТАК") for l in selo):
+        return None
+    zap = zapys(m).setdefault("susidy", [])
+    e = next((x for x in zap if x["tsykl"] == tsykl and x["lykho"] == "vovky"), None)
+    if e:
+        return e
+    seed = seed if seed is not None else secrets.randbits(32)
+    rng = random.Random(seed)
+    vahy = lykha()["vovky"]["vahy"]
+    pp, k, pid_ = list(PORY), rng.random() * sum(vahy.values()), 0.0
+    pora_s = pp[-1]
+    for q in pp:
+        pid_ += vahy[q]
+        if k < pid_:
+            pora_s = q
+            break
+    n_s = tsykl - 1 if pora_s in ("осінь", "зима") else tsykl
+    mis = PORY[pora_s][int(rng.random() * 3)]
+    e = {"tsykl": tsykl, "lykho": "vovky", "pora": znak(pora_s, n_s), "por": poriadok(pora_s, n_s), "mis": mis, "seed": seed,
+         "zvidky": f"аркуш {tsykl} §10 «вовки взяли худобу в сусідньому дворі: ТАК»"}
+    zap.append(e)
+    print(f"Вовки в сусідньому дворі (аркуш {tsykl} §10) — коли: {e['pora']}, {MIS[mis]} (кидок пори за вагами вовків; seed {seed})")
+    return e
+
+
+def oznaky_pory(m, pora_, n, rng, seed=None):
+    """[(текст, місяць)] — ознаки вовків цієї пори з аркуша (природа) і з двору сусіда."""
+    oz = oznaky_dani().get("vovky")
+    if not oz:
+        return []
+    o = []
+    for l in rozdil_arkusha(rik_tsyklu(pora_, n), "Природа"):
+        if l.startswith(f"{pora_}: ") and any(w in l for w in oz["pryroda_slova"]):
+            o.append((f"природа пори: «{l[len(pora_) + 2:]}» (аркуш §4)", PORY[pora_][int(rng.random() * 3)]))
+    s = susidy_vovky(m, pora_, n, seed)
+    if s and s["por"] == poriadok(pora_, n):
+        o.append((f"вовки взяли худобу в сусідньому дворі ({MIS[s['mis']]}; {s['zvidky']})", s["mis"]))
+    return o
+
+
 def zapys(m):
     return m["selo"].setdefault("lykho", {
         "_pro": "Лихо двору по порах (tools/lykho.py; дані — doslidzhennya/yadro/lykho-dani.json): кидок раз на пору, "
-                "що випало, і що вирішив персонаж; zakhysty — тимчасові захисти з рішень (облава, сторож).",
+                "що випало, і що вирішив персонаж; zakhysty — тимчасові множники: захисти з рішень (облава, сторож) "
+                "і ознаки (×1,3 цієї й наступної пори); susidy — коли вовки взяли худобу в сусіда (кидок пори раз на цикл).",
         "pory": [], "zakhysty": []})
 
 
@@ -255,6 +343,21 @@ def kydok(a):
     t = kydky_log.start()
     try:
         print(f"Лихо пори — {zn}; seed {seed} (tools/lykho.py; шанси — lykho-dani.json, позначки ДЖЕРЕЛО/МОДЕЛЬ там)")
+        rng_oz = random.Random(seed ^ 0x5A17)  # ознаки — окремий потік, щоб не зсувати кидки лиха
+        oznaky = oznaky_pory(m, pora_, n, rng_oz, seed ^ 0xB0)
+        oz = oznaky_dani().get("vovky")
+        if oznaky:
+            por = poriadok(pora_, n)
+            mis_oz = min((q for _, q in oznaky), key=PORY[pora_].index)
+            tx = "; ".join(t for t, _ in oznaky)
+            zapys(m)["zakhysty"].append({"lykho": oz["lykho"], "mnozhnyk": oz["mnozhnyk"], "vid": por, "por": oz["por"],
+                                         "vid_znak": zn, "chomu": "ознака: " + tx})
+            print(f"Ознака вовків ({MIS[mis_oz]}): {tx} → вовки ×{oz['mnozhnyk']:g} цієї й наступної пори")
+            print("    Що робити наперед — вирішує персонаж (ключ «lykho», id «oznaka_vovky»):")
+            for v in oz["vybory"]:
+                print(f"      · {v['id']}: {v['nazva']} — {v['naslidok']}")
+            zap["vypalo"].append({"id": oz["id"], "nazva": oz["nazva"], "oznaka": True, "mis": mis_oz,
+                                  "vtrata": "ознака: " + tx, "pravka": {}})
         for lid, x in lykha().items():
             baza, sh, mn = shans(m, lid, pora_, n, pohoda, sino_brak)
             k = rng.random()
@@ -269,6 +372,11 @@ def kydok(a):
             mis = PORY[pora_][int(rng.random() * 3)]
             tx, pr = vtrata(m, x, pora_, rng)
             print(f"    {MIS[mis]}: {tx}")
+            if lid == "vovky" and oz and not oznaky:
+                k2 = rng_oz.random()
+                if k2 < oz["pered_napadom"]:
+                    print(f"    Перед нападом (для глави, рішення не треба; кидок {k2:.3f} < {oz['pered_napadom']}): "
+                          + oz["pered_napadom_teksty"][int(rng_oz.random() * len(oz["pered_napadom_teksty"]))])
             print("    Що робити — вирішує персонаж (ключ «lykho» у файлі рішень):")
             for v in x["vybory"]:
                 dod = f" [шанс {v['shans']:.0%}: так — {v['uspikh']}; ні — {v['nevdacha']}]" if v.get("shans") else f" — {v['naslidok']}"
@@ -327,10 +435,12 @@ def rishennia(a):
     if ly.get("rishennia"):
         print(f"✓ рішення про «{ly['nazva']}» {zn} уже записано — не повторюю: {ly['rishennia']['vybir']}")
         return 0
-    x = lykha()[lid]
+    x = vsi()[lid]
     v = next((q for q in x["vybory"] if q["id"] == vid), None)
     if not v:
         sys.exit(f"вибору «{vid}» нема (є: {', '.join(q['id'] for q in x['vybory'])})")
+    if v.get("treba_psa") and not psy(m, rik_kalendarnyi(pora_, n)):
+        sys.exit(f"«{vid}»: пса від року в дворі нема (selo.stado) — вибери інше")
     if not (mis and mis.isdigit() and int(mis) in PORY[pora_]):
         sys.exit(f"--mis — місяць пори числом ({PORY[pora_]})")
     if PORY[pora_].index(int(mis)) < PORY[pora_].index(ly["mis"]):
@@ -375,7 +485,8 @@ def opys(e):
         return f"- {e['pora']}: лиха нема"
     o = []
     for q in e["vypalo"]:
-        s = f"- {e['pora']}: {q['nazva']} ({MIS[q['mis']]}; кидок {q['kydok']} < {q['shans']}) — {q['vtrata']}"
+        s = (f"- {e['pora']}: {q['nazva']} ({MIS[q['mis']]}) — {q['vtrata']}" if q.get("oznaka") else
+             f"- {e['pora']}: {q['nazva']} ({MIS[q['mis']]}; кидок {q['kydok']} < {q['shans']}) — {q['vtrata']}")
         r = q.get("rishennia")
         s += (f"\n    рішення: {r['nazva']} ({MIS[r['mis']]}) — {r['chomu']}; " + r["naslidok"]) if r else "\n    рішення: ще нема"
         o.append(s)
@@ -401,9 +512,11 @@ def stan():
     print("Лихо двору:" if pp else "Лиха ще не кидали.")
     for e in pp:
         print(opys(e))
+    for x in m["selo"].get("lykho", {}).get("susidy", []):
+        print(f"- вовки в сусідньому дворі, цикл {x['tsykl']}: {x['pora']}, {MIS[x['mis']]} ({x['zvidky']})")
     zz = m["selo"].get("lykho", {}).get("zakhysty", [])
     if zz:
-        print("Тимчасові захисти:")
+        print("Тимчасові захисти й ознаки:")
         for z in zz:
             print(f"- {z['lykho']} ×{z['mnozhnyk']:g}, пор {z['vid']}…{z['vid'] + z['por'] - 1}: {z['chomu']} ({z['vid_znak']})")
     return 0
@@ -429,7 +542,7 @@ def perevir(m=None):
     """Помилки в selo.lykho (для tools/pora.py)."""
     m = m or load()
     pom = []
-    ids = lykha()
+    ids = vsi()
     zapysani = m.get("znos", {}).get("zapysani_pory", [])
     for e in m["selo"].get("lykho", {}).get("pory", []):
         for q in e.get("vypalo", []):
@@ -438,7 +551,7 @@ def perevir(m=None):
                 continue
             r = q.get("rishennia")
             if not r and e["pora"] in zapysani:
-                pom.append(f"{e['pora']}: пору записано, а що зробили з лихом «{q['nazva']}» — ні (ключ «lykho» у файлі рішень)")
+                pom.append(f"{e['pora']}: пору записано, а що зробили з {'ознакою' if q.get('oznaka') else 'лихом'} «{q['nazva']}» — ні (ключ «lykho» у файлі рішень)")
             if r and (r.get("vybir") not in {v["id"] for v in ids[q["id"]]["vybory"]} or not str(r.get("chomu", "")).strip()):
                 pom.append(f"{e['pora']}: рішення про «{q['nazva']}» без відомого вибору чи причини")
     z = m.get("rozbudova", {}).get("budivli", {}).get("zahoroda", {})

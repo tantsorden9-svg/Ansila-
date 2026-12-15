@@ -1677,6 +1677,38 @@
       ],
       "kilkist_dzherelo": "кидок svit.dvory_rik, аркуш 386 §10б (journal/kydky.md:1002…); «двоє з-під кручі» — 1 двір",
       "trisky_zarubky": "лист. 385 — Ансіла переписав тріску: 20 дворів, 6 зарубок біля бідних (статок ≤ 2): Гайни, Мерили, з-під кручі, Аудагіса, Аудагісового свата, Руї [журнал 257]"
+    },
+    "maistry": {
+      "_pro": "Майстри за межею села (tools/maistry.py; дані — doslidzhennya/yadro/maistry-dani.json; doslidzhennya/zhyvi-mekhaniky.md §3). Свого коваля в селі нема. Майстер — людина в lyudy.json зі здоров'ям: ім'я й рік — кидком при першому поході (або `maistry.py zavesty`). Похід — `maistry.py zamovyty` між фазами А і Б пори; zamovlennia — що вийшло.",
+      "maistry": [
+        {
+          "id": "koval_kinetspil",
+          "remeslo": "коваль",
+          "selo": "Кінецьпіль",
+          "mistse": "kinetspil",
+          "vidstan_km": 7.5,
+          "osoba": null,
+          "nar_nevidomo": [
+            325,
+            360
+          ],
+          "vidomo": "коваль на торгу в Кінецьполі; серп за бичка (лют. 384), наральник і сокира за стару вівцю (квіт. 386), новий наральник з батькового заліза (бер. 387) [журнали 255, 260, 264]; дорога — 7 верст уздовж Бугу (heohrafiya.json)"
+        },
+        {
+          "id": "koval_kammist",
+          "remeslo": "коваль",
+          "selo": "Кам'яний Міст",
+          "mistse": "kammist",
+          "vidstan_km": 6.4,
+          "osoba": null,
+          "nar_nevidomo": [
+            325,
+            350
+          ],
+          "vidomo": "Ґайса віддана за середнього сина коваля (362); наральник перекований за 2 гуси (373); дорога закрита (selo.dvory.susidni_sela); хто кує тепер — старий коваль чи син — невідомо, кидок при першому поході"
+        }
+      ],
+      "zamovlennia": []
     }
   },
   "dvir_reiks": {

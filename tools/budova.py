@@ -555,7 +555,11 @@ def zrobyty(a):
     y, m = Y().load()
     if "rozbudova" not in m:
         sys.exit("нема state/mayno.json → rozbudova")
+    import novynky
     znak = Y().znak_pory(pora_, a)
+    zk = novynky.potribna_sproba(m, p, znak)
+    if zk:
+        sys.exit(f"«{p['nazva']}»: {zk}")
     rik = int(re.match(r"\d+", arg(a, "--rik")).group())
     r = m["rozbudova"]
     misy_p = PORY.get(pora_, [])

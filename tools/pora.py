@@ -20,8 +20,16 @@
   5. смерть пори — `zdorovya.py smert` для кожного «ПОМИРАЄ ЦІЄЇ ПОРИ» (причина й місяць);
   6. лихо двору — `lykho.py kydok` (вовки, яма, злодій чи потрава, падіж, пожежа; doslidzhennya/lykho-dvoru.md): шанс пори
      × захисти двору (пес, загорода, доглянуті ями, сіно) × погода; що робити з лихом — вирішує персонаж (ключ «lykho»);
-  7. нагода пори — `nahoda.py kydok` (удача, §2.9 doslidzhennya/analohy-mekhaniky.md): шанс росте від того, що двір робить цієї пори.
+  7. нагода пори — `nahoda.py kydok` (удача, §2.9 doslidzhennya/analohy-mekhaniky.md): шанс росте від того, що двір робить цієї пори;
+  8. новинки — `novynky.py kydok` (doslidzhennya/zhyvi-mekhaniky.md §4): пам'ять села — хто вміє оборіг, коптильню, загату,
+     що пам'ятає з роду кожен у Гайниному дворі, що принесли прийшлі й що бачила в Кінецьполі; нічого не закрито;
+  9. громада — `hromada.py kydok` (§5): тиск тла аркуша (данина, похід, грабіж, утікачі) → подія села цієї пори; постава —
+     рішення персонажа (ключ «hromada»), кидок «чи прикриє громада» — у фазі Б.
   Зупинка: далі персонаж вирішує, а модель пише journal/rishennia/<N>-<пора>.json (каркас обгортка кладе сама).
+  Між А і Б — похід до майстра за межею села, коли двору треба коваль: `maistry.py zamovyty` (кидок раз: дорога, чи живий,
+  чи зайнятий); лагодження ковалем у файлі рішень — лише з походом «зроблено» (doslidzhennya/zhyvi-mekhaniky.md §3).
+  Там само — спроба зробити новинку вперше: `novynky.py sprobuvaty <id> <пора> --rik N --mis M --chomu "…"` (кидок раз;
+  шанс від того, де бачила; не вийшло — праця пропала); будова новинки — лише після вдалої спроби (§4).
 
 ФАЗА Б — zapys: перевіряє файл рішень (місяць у порі, річ і проєкт існують, причина не порожня; нічого не
   вирішує й не підставляє «за замовчуванням») → проводить рішення наявними командами (rechi lahodyty / nova /
@@ -37,7 +45,7 @@
   звіряє голови виду й зерно з числами початку фази А.
   Зупинка: модель пише пору розділу й журнал.
 
-ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / lykho / nahoda / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
+ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / lykho / nahoda / maistry / novynky / hromada / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
   → pislya_hlavy.py → domysly.py (що домислила модель, з розд. 265) → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
   нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
   модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
@@ -51,6 +59,9 @@ import rechi as RECHI  # noqa: E402
 import zdorovya as ZD  # noqa: E402
 import nahoda as NAH  # noqa: E402
 import lykho as LYKHO  # noqa: E402
+import maistry as MAI  # noqa: E402
+import novynky as NOV  # noqa: E402
+import hromada as HROM  # noqa: E402
 
 FH = ROOT / "state" / "pora-hid.json"
 DR = ROOT / "journal" / "rishennia"
@@ -177,9 +188,18 @@ def kydky_pory(p):
     if rl:
         o.append((f"лихо пори {p.znak}", rl))
     o += [(f"відповідь на лихо {shcho}", i) for shcho, i in LYKHO.ryadky_vidpovidei(p.znak)]
+    o += [(f"майстер {shcho}", i) for shcho, i in MAI.ryadky_kydkiv(p.znak)]
     rn = NAH.ryadok_kydka(p.znak)
     if rn:
         o.append((f"нагода пори {p.znak}", rn))
+    rv_ = NOV.ryadok_kydka(p.znak)
+    if rv_:
+        o.append((f"новинки {p.znak}", rv_))
+    o += [(f"спроба новинки {shcho}", i) for shcho, i in NOV.ryadky_sprob(p.znak)]
+    rh = HROM.ryadok_kydka(p.znak)
+    if rh:
+        o.append((f"громада {p.znak}", rh))
+    o += [(f"громада, рішення {shcho}", i) for shcho, i in HROM.ryadky_rishen(p.znak)]
     o += [("добрий хвіст " + l.split(";")[1].strip(), i) for i, l in enumerate(ry, 1) if l.startswith(f"Добрий хвіст — {p.znak};")]
     return o
 
@@ -389,6 +409,24 @@ def kydky(p):
         r = run(["tools/nahoda.py", "kydok", p.p, "--rik", str(p.n), "--pohoda", ph])
         if r.returncode:
             stop("кидок нагоди не пройшов — нічого далі не кидаю")
+    # 8. новинки — після нагоди: похід до майстра цієї пори ще попереду (між А і Б), тому Кінецьпіль — з минулих походів пори
+    if NOV.kydok_pory(mayno(), p.znak):
+        print(f"\n7) Новинки {p.znak} — уже кинуто (journal/kydky.md:{NOV.ryadok_kydka(p.znak)})")
+    else:
+        print("\n7) Новинки — пам'ять села: хто вміє оборіг, коптильню, загату; що пам'ятають у дворі з роду:")
+        r = run(["tools/novynky.py", "kydok", p.p, "--rik", str(p.n)])
+        if r.returncode:
+            stop("кидок новинок не пройшов — нічого далі не кидаю")
+    # 9. громада перед зовнішньою силою — подія з тла аркуша
+    if HROM.kydok_pory(mayno(), p.znak):
+        print(f"\n8) Громада {p.znak} — уже кинуто (journal/kydky.md:{HROM.ryadok_kydka(p.znak)})")
+        for e in HROM.podii_pory(mayno(), p.znak):
+            print(HROM.opys(e))
+    else:
+        print("\n8) Громада — тиск тла аркуша на село цієї пори:")
+        r = run(["tools/hromada.py", "kydok", p.p, "--rik", str(p.n)])
+        if r.returncode:
+            stop("кидок громади не пройшов — нічого далі не кидаю")
     # підсумок фази
     print("\n══ Кидки пори (журнал кидків) ══")
     for shcho, i in kydky_pory(p):
@@ -416,6 +454,13 @@ KARKAS = {
              "lykho: на кожне лихо, що випало у фазі А, — що персонаж робить: {id: id лиха, vybir: id з переліку лиха, mis "
              "(не раніше, ніж сталося), chomu}; вибір із шансом кидається раз; «lahodyty_zahorodu» чи «vypalyty_yamy» — ще й "
              "робота в «budova». Втрату (вівці, зерно, курка, сіно) — руками в mayno.json і в «inshe» з \"lykho\": id. "
+             "Робота коваля (у khto чи zvidky — «коваль») — лише після походу `tools/maistry.py zamovyty <пора> --rik N "
+             "<майстер> <робота> --rich \"…\" --mis M --chomu \"…\"` з виходом «зроблено»: ім'я майстра в khto/zvidky, "
+             "плата — в «inshe» з \"maister\": id походу. "
+             "Новинка (оборіг, коптильня, загата), якої двір ще не робив, — у «budova» лише після вдалої спроби цієї пори "
+             "`tools/novynky.py sprobuvaty <id> <пора> --rik N --mis M --chomu \"…\"`; кожна спроба — в «inshe» з \"novynka\": id. "
+             "hromada: на кожну подію села цієї пори (фаза А, крок «Громада») — {podiia: id, postava: id з переліку, mis (не "
+             "раніше події), chomu}; кидок «чи прикриє громада» — раз; втрату — руками в mayno.json і в «inshe» з \"hromada\": id. "
              "nahoda: коли фаза А дала нагоду пори — що персонаж з нею робить: {vybir: id з переліку нагоди, mis (не раніше, "
              "ніж випала), chomu}; числа комори від нагоди — руками в mayno.json і в «inshe». "
              "inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
@@ -426,6 +471,7 @@ KARKAS = {
     "nestachi": [],
     "lykho": [],
     "nahoda": [],
+    "hromada": [],
     "inshe": [],
 }
 
@@ -540,7 +586,7 @@ def pomylky_rishen(p, d, m):
         chomu_ok(x, de)
     ly = LYKHO.lykho_pory(m, p.znak)
     vyp = {q["id"]: q for q in (ly or {}).get("vypalo", [])}
-    lyd = LYKHO.lykha()
+    lyd = LYKHO.vsi()
     bachyly = set()
     for i, x in enumerate(d.get("lykho", [])):
         de = f"lykho[{i}]"
@@ -562,6 +608,9 @@ def pomylky_rishen(p, d, m):
         if lid not in bachyly and not q.get("rishennia"):
             pom.append(f"lykho: цієї пори — «{q['nazva']}» ({MIS[q['mis']]}, {q['vtrata']}): що персонаж робить "
                        f"(vybir: {', '.join(v['id'] for v in lyd[lid]['vybory'])})")
+    pom += MAI.pomylky_rishen(p.znak, d, m)
+    pom += NOV.pomylky_rishen(p.znak, d, m)
+    pom += HROM.pomylky_rishen(p.znak, d, m)
     nah = NAH.nahoda_pory(m, p.znak)
     nd_ = d.get("nahoda", [])
     if nah and nah.get("vypalo") and not nah.get("rishennia") and not nd_:
@@ -638,6 +687,8 @@ def komandy_rishen(p, d):
     for x in d.get("lykho", []):
         o.append((kliuch("lykho", x["id"]), f"{MIS[x['mis']]}: лихо «{x['id']}» → {x['vybir']} — {x['chomu']}",
                   ["tools/lykho.py", "rishennia", p.p, "--rik", str(p.n), x["id"], x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
+    for kl_, op_, c_ in HROM.komandy(p.p, p.n, d):
+        o.append((kliuch("hromada", kl_), op_, c_))
     for x in d.get("nahoda", [])[:1]:
         o.append((kliuch("nahoda"), f"{MIS[x['mis']]}: нагода пори → {x['vybir']} — {x['chomu']}",
                   ["tools/nahoda.py", "rishennia", p.p, "--rik", str(p.n), x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
@@ -662,8 +713,9 @@ def zapys(p):
         print(f"Пору {p.znak} уже записано — нічого не проводжу. Підсумок і каркас журналу:")
         pidsumok_i_karkas(p)
         return
-    if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak):
-        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+    if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak) \
+            or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
+        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)
     bez = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]
@@ -699,8 +751,10 @@ def zapys(p):
         hid_zberehty(p, provedeno=sorted(zrobleno))
     # втрати лиха — після відповідей на нього (вибір із шансом уже кинуто: «пересипали» — половина втрати)
     nema = pravky_lykha(p, d, mayno())
+    mm_ = mayno()
+    nema += HROM.pravky(p.znak, d, hid(p).get("pochatok") or {}, chysla_dvoru(mm_))
     if nema:
-        stop("лихо пори забрало своє, а в mayno.json чи «inshe» цього нема — поправ (проведене лишається, кидки не перекидаються); "
+        stop("лихо пори чи громада забрали своє, а в mayno.json чи «inshe» цього нема — поправ (проведене лишається, кидки не перекидаються); "
              "тоді zapys знову:\n  " + "\n  ".join(nema))
     r = run(["tools/yadro.py", "pora", p.p, p.pohoda(), "--rik", p.rik_y, "--zapysaty"], tykho=True)
     print("\n".join(l for l in r.stdout.splitlines() if l.startswith(("!!!", "Записано"))))
@@ -803,6 +857,9 @@ def perevir(p, args):
         ("здоров'я", ["tools/zdorovya.py", "perevir"]),
         ("лихо двору", ["tools/lykho.py", "perevir"]),
         ("нагоди", ["tools/nahoda.py", "perevir"]),
+        ("майстри", ["tools/maistry.py", "perevir"]),
+        ("новинки", ["tools/novynky.py", "perevir"]),
+        ("громада", ["tools/hromada.py", "perevir"]),
         ("імена", ["-I", "tools/imena.py", "perevir"]),
         ("лінт розділу", ["tools/check.py", "--lint"] + [str(x.relative_to(ROOT)) for x in rozd]),
         ("глава → стан", ["-I", "tools/pislya_hlavy.py"]),
@@ -855,8 +912,13 @@ def stan_(p):
     print(f"- здоров'я: {'кинуто' if p.kod in ZD.load().get('pory', {}) else 'ні'}" + (f" (голод: {'так' if e['holod'] else 'ні'})" if 'holod' in e else ""))
     ly = LYKHO.lykho_pory(m, p.znak)
     print("- лихо двору: " + ("не кинуто" if not ly else LYKHO.opys(ly)[2:]))
+    zm = MAI.zamovlennia_pory(m, p.znak)
+    print("- майстри: " + ("походів нема" if not zm else "\n  " + "\n  ".join(MAI.opys_zam(z) for z in zm)))
     nah = NAH.nahoda_pory(m, p.znak)
     print("- нагода пори: " + ("ні" if not nah else NAH.opys(nah)[2:]))
+    print(f"- новинки: {'кинуто' if NOV.kydok_pory(m, p.znak) else 'ні'}")
+    hh = HROM.podii_pory(m, p.znak)
+    print(f"- громада: {'кинуто' if HROM.kydok_pory(m, p.znak) else 'ні'}" + ("".join("\n  " + HROM.opys(e) for e in hh)))
     print(f"- рішення: {p.fail_rishen.relative_to(ROOT)} — " + ("є" if p.fail_rishen.exists() else "нема") + f"; проведено: {', '.join(e.get('provedeno', [])) or '—'}")
     print(f"- записано: {'так' if p.znak in zn.get('zapysani_pory', []) else 'ні'}; перевірено: {'так' if e.get('perevireno') else 'ні'}")
     for shcho, i in kydky_pory(p):

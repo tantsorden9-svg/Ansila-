@@ -587,6 +587,19 @@ def data_pory(d):
     return {"зима": (rik + 1, 2), "весна": (rik, 5), "літо": (rik, 8), "осінь": (rik, 11)}.get(pora, (rik, 9))
 
 
+def vik_na_datu(imia, d):
+    """Вік людини на кінець останньої записаної пори — правилом check.vik (рік додається в березні)."""
+    dp = data_pory(d)
+    if not dp:
+        return ""
+    import check
+    p = next((p for p in check.DATA["lyudy"] if check.osnova(p["imya"]) == imia), None)
+    if not p or (p.get("pom") and p["pom"] <= dp[0]):
+        return ""
+    rik = dp[0] if dp[1] >= 3 else dp[0] - 1
+    return ("≈" if p.get("pryblyzno") else "") + str(check.vik(p, rik))
+
+
 STAT = {  # stat → (знак, назва ряду, іконка)
     "корова": ("♀", "корови", "korova"), "телиця": ("♀", "телиці", "telia"), "віл": ("♂", "воли холощені", "vil"),
     "бичок": ("♂", "бички", "bychok"), "вівці": ("♀", "вівці-матки", "vivtsia"), "ярки": ("♀", "ярки", "vivtsia"),
@@ -712,11 +725,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         tut.sort(key=lambda r: "[?]" in r[2])  # певне — наперед, «[?]» — після
         zaniati.update(r[0] for r in tut)
         sl[bik].append(slot(sid, pidpys, tut, pidk))
-    vik = a.get("vik", "")
-    if not vik:
-        for n, q, *_ in s.get("lyudy", []):
-            if n.startswith(imia):
-                vik = q
+    vik = vik_na_datu(imia, d) or a.get("vik", "")  # вік — лише з check.py (lyudy.json), не з тексту в mayno
     o.append('<section class="geroi">')
     o.append(f'<div class="col">{"".join(sl["l"])}</div>')
     o.append(f'<div class="mid">{figura([r[0] for r in osobysti], vik, hid)}'

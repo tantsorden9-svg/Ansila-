@@ -48,9 +48,8 @@ def load():
 def pokaz(d):
     s = d["selo"]
     print(f"Двір у селі (на {d['na_datu']['selo']}):")
-    for k in ("zerno", "hudoba", "rechi"):
-        for n, q, z in s[k]:
-            print(f"  {n}: {q}")
+    for n, q, *_ in [r for r in s["komora"] if r[0] == "зерно"] + s["hudoba"] + s["rechi"]:
+        print(f"  {n}: {q}")
     print(f"Ансіла (на {d['na_datu']['ansila']}): запаси — " + "; ".join(f"{n} {q}" for n, q, _ in d["ansila"]["zapasy"]))
 
 
@@ -335,7 +334,7 @@ def doroha(dniv, rezhym):
 def perevir(d):
     for k in ("ansila", "selo", "dvir_reiks", "demohrafiya_dvoru", "rik_za_rokom", "na_datu"):
         assert k in d, f"нема поля {k}"
-    for sek in ("zerno", "hudoba", "rechi"):  # будівлі — rozbudova.budivli (tools/budova.py perevir)
+    for sek in ("zerno_382_383", "hudoba", "rechi"):  # будівлі — rozbudova.budivli (tools/budova.py perevir)
         for row in d["selo"][sek]:
             assert len(row) == 3, f"selo.{sek}: рядок має бути [що, скільки, звідки] — {row}"
     print("mayno.json: гаразд")

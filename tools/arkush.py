@@ -124,13 +124,13 @@ def main():
     md = json.loads(tekst("mayno.json"))
     s = md.get("selo", {})
     print(f"  душ при хаті: {s.get('dushi', '?')}")
-    for sek in ("zerno", "hudoba"):
-        for r in s.get(sek, []):
-            print(f"  {r[0]}: {r[1]}")
+    for r in s.get("hudoba", []):  # зерно — у коморі нижче (selo.zerno_382_383 — лише історія)
+        print(f"  {r[0]}: {r[1]}")
     for r in s.get("rechi", []):
         if re.match(r"срібло|сир|сіно|сіль", r[0]):
             print(f"  {r[0]}: {r[1]}")
-    print(f"  город: {next((r[1] + ' — ' + r[2] for r in s.get('zemlya', []) if r[0] == 'город'), 'НЕМА')}")
+    hor = s.get("dilianky", {}).get("horody", [])
+    print(f"  город: {'; '.join(h['nazva'] + ' — ' + h.get('shcho', '') for h in hor) or 'НЕМА'}")
     print("  комора (selo.komora; [?] — назвати в циклі; рахує tools/yadro.py):")
     for r in s.get("komora", []):
         if not r[0].startswith("_"):

@@ -17,17 +17,18 @@
   3. огляд рушія — `yadro.py pora` БЕЗ --zapysaty (кубиків нема): тиск, ТРЕБА/МОЖНА будови;
   4. здоров'я — `zdorovya.py pora` ПІСЛЯ огляду рушія, з --holod, коли рушій показав, що зерно скінчиться
      цієї пори (голод множить шанс смерті ×1,2 — тому здоров'я не кидають до рушія);
-  5. смерть пори — `zdorovya.py smert` для кожного «ПОМИРАЄ ЦІЄЇ ПОРИ» (причина й місяць).
+  5. смерть пори — `zdorovya.py smert` для кожного «ПОМИРАЄ ЦІЄЇ ПОРИ» (причина й місяць);
+  6. нагода пори — `nahoda.py kydok` (удача, §2.9 analohy-mekhaniky.md): шанс росте від того, що двір робить цієї пори.
   Зупинка: далі персонаж вирішує, а модель пише journal/rishennia/<N>-<пора>.json (каркас обгортка кладе сама).
 
 ФАЗА Б — zapys: перевіряє файл рішень (місяць у порі, річ і проєкт існують, причина не порожня; нічого не
   вирішує й не підставляє «за замовчуванням») → проводить рішення наявними командами (rechi lahodyty / nova /
-  vtracheno, budova toloka / zrobyty / ne), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
+  vtracheno, budova toloka / zrobyty / ne, nestachi vybir з добрим хвостом, nahoda rishennia), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
   → таблиця «Підсумку пори», «до → після» і каркас журналу (кидки з рядками kydky.md, рішення, здоров'я).
   Комору (звіз, город, забій, торг) поки правлять руками в mayno.json ДО фази Б і пишуть у «inshe» файлу рішень.
   Зупинка: модель пише пору розділу й журнал.
 
-ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / imena perevir → check.py --lint (останній розділ)
+ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / nahoda / imena perevir → check.py --lint (останній розділ)
   → pislya_hlavy.py → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
   нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
   модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
@@ -39,6 +40,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import yadro as Y  # noqa: E402
 import rechi as RECHI  # noqa: E402
 import zdorovya as ZD  # noqa: E402
+import nahoda as NAH  # noqa: E402
 
 FH = ROOT / "state" / "pora-hid.json"
 DR = ROOT / "journal" / "rishennia"
@@ -161,6 +163,10 @@ def kydky_pory(p):
         if l.startswith("=== Смерть:") and f"(пора {p.kod})" in l:
             o.append((l[4:l.index(" —")] if " —" in l else l[:60], i))
     o += [(ry[i - 1][:70], i) for i in ryadky_toloky(p, ry)]
+    rn = NAH.ryadok_kydka(p.znak)
+    if rn:
+        o.append((f"нагода пори {p.znak}", rn))
+    o += [("добрий хвіст " + l.split(";")[1].strip(), i) for i, l in enumerate(ry, 1) if l.startswith(f"Добрий хвіст — {p.znak};")]
     return o
 
 
@@ -239,6 +245,15 @@ def kydky(p):
         r = run(["tools/zdorovya.py", "smert", imya, "--pora", p.p, "--rik", str(p.n)])
         if r.returncode:
             stop(f"кидок смерті «{imya}» не пройшов")
+    # 6. нагода пори — після всього, що могло змінити двір цієї пори
+    nah = NAH.nahoda_pory(mayno(), p.znak)
+    if nah:
+        print(f"\n5) Нагода пори {p.znak} — уже кинуто:\n" + NAH.opys(nah))
+    else:
+        print("\n5) Нагода пори — кидок (шанс від того, що двір робить цієї пори):")
+        r = run(["tools/nahoda.py", "kydok", p.p, "--rik", str(p.n), "--pohoda", ph])
+        if r.returncode:
+            stop("кидок нагоди не пройшов — нічого далі не кидаю")
     # підсумок фази
     print("\n══ Кидки пори (журнал кидків) ══")
     for shcho, i in kydky_pory(p):
@@ -263,12 +278,15 @@ KARKAS = {
              "budova: dija zrobyty (id з budova-dani.json, ld, mis, chomu; toloka {\"klyche\": \"…\"|\"громада\", \"dniv\": D}; na; ponad) "
              "або dija ne (chomu). nestachi: вибір на нестачу з «Нестача → дія» рушія — {resurs: \"sino\", vybir: id з "
              "nestachi-dani.json або \"ne\" (тоді perehlyad — місяць, коли повернутися), mis, chomu; nazva — для нової луки}. "
+             "nahoda: коли фаза А дала нагоду пори — що персонаж з нею робить: {vybir: id з переліку нагоди, mis (не раніше, "
+             "ніж випала), chomu}; числа комори від нагоди — руками в mayno.json і в «inshe». "
              "inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
              "Коли все вписано — \"hotovo\": true."),
     "hotovo": False,
     "rechi": [],
     "budova": [],
     "nestachi": [],
+    "nahoda": [],
     "inshe": [],
 }
 
@@ -381,6 +399,25 @@ def pomylky_rishen(p, d, m):
             pom.append(f"{de}: «ne» без perehlyad — місяць, коли персонаж повернеться до цього")
         mis_ok(x, de)
         chomu_ok(x, de)
+    nah = NAH.nahoda_pory(m, p.znak)
+    nd_ = d.get("nahoda", [])
+    if nah and nah.get("vypalo") and not nah.get("rishennia") and not nd_:
+        pom.append(f"nahoda: цієї пори випала нагода «{nah['nazva']}» ({MIS[nah['mis']]}) — що персонаж з нею робить "
+                   f"(vybir: {', '.join(v['id'] for v in next(q for q in NAH.dani()['nahody'] if q['id'] == nah['vypalo'])['vybory'])})")
+    if nd_ and not (nah and nah.get("vypalo")):
+        pom.append("nahoda: цієї пори нагоди не випало — ключ «nahoda» має бути порожнім")
+    if len(nd_) > 1:
+        pom.append("nahoda: одне рішення на пору")
+    for i, x in enumerate(nd_[:1]):
+        de = f"nahoda[{i}]"
+        if nah and nah.get("vypalo"):
+            ids = [v["id"] for v in next(q for q in NAH.dani()["nahody"] if q["id"] == nah["vypalo"])["vybory"]]
+            if x.get("vybir") not in ids:
+                pom.append(f"{de}: vybir {x.get('vybir')!r} — один з: {', '.join(ids)}")
+            if isinstance(x.get("mis"), int) and x["mis"] in p.misy and p.misy.index(x["mis"]) < p.misy.index(nah["mis"]):
+                pom.append(f"{de}: mis {x['mis']} — нагода випала в {MIS[nah['mis']]}, рішення не раніше")
+        mis_ok(x, de)
+        chomu_ok(x, de)
     for i, x in enumerate(d.get("inshe", [])):
         de = f"inshe[{i}]"
         if not str(x.get("shcho", "")).strip():
@@ -435,6 +472,9 @@ def komandy_rishen(p, d):
         if x.get("nazva"):
             c += ["--nazva", x["nazva"]]
         o.append((kliuch("nestachi", x["resurs"]), f"{MIS[x['mis']]}: нестача «{x['resurs']}» → {x['vybir']} — {x['chomu']}", c))
+    for x in d.get("nahoda", [])[:1]:
+        o.append((kliuch("nahoda"), f"{MIS[x['mis']]}: нагода пори → {x['vybir']} — {x['chomu']}",
+                  ["tools/nahoda.py", "rishennia", p.p, "--rik", str(p.n), x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
     # однакові рішення (дві однакові латки) — #1, #2: ключ за змістом, не за місцем у файлі, тож перестановка не повторює й не губить
     bulo = {}
     for j, (kl, op, c) in enumerate(o):
@@ -517,6 +557,13 @@ def pidsumok_i_karkas(p):
         print(f"- будова: " + (f"відкладено — {x['chomu']}" if x["dija"] == "ne" else f"{MIS[x['mis']]} {x['id']} {x['ld']:g} л-д — {x['chomu']}"))
     for x in d.get("inshe", []):
         print(f"- {MIS[x['mis']]} {x['shcho']} — {x['chomu']}")
+    nah = NAH.nahoda_pory(mayno(), p.znak)
+    if nah:
+        print("\n## Нагода пори (state/mayno.json → selo.nahody)\n" + NAH.opys(nah))
+    nk = [r for r in mayno()["selo"].get("nestachi", {}).get("rishennia", []) if r["pora"] == p.znak and r.get("dobryi_khvist")]
+    for r in nk:
+        dk = r["dobryi_khvist"]
+        print(f"- добрий хвіст «{r['vybir']}»: " + (dk["shcho"] if dk.get("vyjshlo") else "як очікували") + f" (кидок {dk['kydok']} / шанс {dk['shans']})")
     print(f"\n## Здоров'я пори {p.kod} (state/zdorovya.json — дані кидка)")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)
@@ -556,6 +603,7 @@ def perevir(p, args):
         ("речі", ["tools/yadro.py", "rechi", "perevir"]),
         ("господарство", ["tools/hospodarstvo.py", "perevir"]),
         ("здоров'я", ["tools/zdorovya.py", "perevir"]),
+        ("нагоди", ["tools/nahoda.py", "perevir"]),
         ("імена", ["-I", "tools/imena.py", "perevir"]),
         ("лінт розділу", ["tools/check.py", "--lint"] + [str(x.relative_to(ROOT)) for x in rozd]),
         ("глава → стан", ["-I", "tools/pislya_hlavy.py"]),
@@ -605,6 +653,8 @@ def stan_(p):
     print(f"Пора {p.znak}: рушій --rik {p.rik_y}; здоров'я --rik {p.n} ({p.kod}); аркуш року {p.rik_ark}; погода — «{p.pohoda() or 'НЕМА аркуша'}»")
     print(f"- випадки з речами: {'кинуто' if p.znak in zn.get('rechi_vypadky', []) else 'ні'}")
     print(f"- здоров'я: {'кинуто' if p.kod in ZD.load().get('pory', {}) else 'ні'}" + (f" (голод: {'так' if e['holod'] else 'ні'})" if 'holod' in e else ""))
+    nah = NAH.nahoda_pory(m, p.znak)
+    print("- нагода пори: " + ("ні" if not nah else NAH.opys(nah)[2:]))
     print(f"- рішення: {p.fail_rishen.relative_to(ROOT)} — " + ("є" if p.fail_rishen.exists() else "нема") + f"; проведено: {', '.join(e.get('provedeno', [])) or '—'}")
     print(f"- записано: {'так' if p.znak in zn.get('zapysani_pory', []) else 'ні'}; перевірено: {'так' if e.get('perevireno') else 'ні'}")
     for shcho, i in kydky_pory(p):

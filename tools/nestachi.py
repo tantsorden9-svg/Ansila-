@@ -16,8 +16,12 @@
   - zakynuta_luka — лука знову в сінокосі (знімає «[?]»);
   - oborih — через будову (`budova zrobyty oborih`); коли стоїть, сіно гниє вдвічі менше (yadro.py).
 Решта (купити, продати, різати, листя, солома) — числа комори правлять у mayno.json, як і досі; тут — запис рішення.
+
+Добрий хвіст (удача, analohy-mekhaniky.md §2.9): коли персонаж вибрав варіант (не «ne»), рушій раз кидає, чи вийшло
+краще за очікуване (dobryi_khvist у nestachi-dani.json, 10–15 %), і пише кидок у journal/kydky.md («Добрий хвіст — …»).
+Не перекидається: повтор вибору нічого не кидає. Нова лука з добрим хвостом дає копиць ×1,5 (рушій пише сам).
 """
-import json, pathlib, re, subprocess, sys
+import json, pathlib, random, re, secrets, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FD = ROOT / "doslidzhennya" / "yadro" / "nestachi-dani.json"
@@ -163,10 +167,41 @@ def vybir(a):
                 if "[?]" in st or "закинут" in st:
                     l["stan"] = f"косять знову з {znak} [рішення, nestachi.py]"
                     zap["luky"].append(l["id"])
+    if vid != "ne":
+        # добрий хвіст — останнім кидком, тоді ж і запис: не перекидається, коли щось вище впало
+        zap["dobryi_khvist"] = dobryi_khvist(v, znak, rid, arg(a, "--seed"))
+        ef = v.get("dobryi_khvist", {}).get("efekt", {})
+        if zap["dobryi_khvist"].get("vyjshlo") and ef.get("kopytsi_mnozhnyk") and zap.get("luka"):
+            l = next(x for x in m["selo"]["dilianky"]["luky"] if x["id"] == zap["luka"])
+            l["kopytsi"] = round(l["kopytsi"] * ef["kopytsi_mnozhnyk"], 1)
+            l["trava"] += f" — добрий хвіст: краща, ніж розвідали (×{ef['kopytsi_mnozhnyk']:g})".replace(".", ",")
     rishennia(m).append(zap)
     zapys_m(m)
-    print(f"Записано: {znak} — {rid}: {vid} (міс. {mis}) — {chomu}")
+    print(f"Записано: {znak} — {rid}: {vid} (міс. {mis}) — {chomu}"
+          + (f". Добрий хвіст: {zap['dobryi_khvist']['shcho']}" if zap.get("dobryi_khvist", {}).get("vyjshlo") else ""))
     return 0
+
+
+def dobryi_khvist(v, znak, rid, seed=None):
+    """Кидок «вийшло краще за очікуване» — раз, у журнал кидків. {} — у варіанта хвоста нема."""
+    dk = v.get("dobryi_khvist")
+    if not dk:
+        return {}
+    import kydky_log
+    seed = int(seed or secrets.randbits(32))
+    k = random.Random(seed).random()
+    t = kydky_log.start()
+    try:
+        print(f"Добрий хвіст — {znak}; {rid}: {v['id']}; seed {seed} (tools/nestachi.py; шанс — nestachi-dani.json, МОДЕЛЬ)")
+        print(f"Що може вийти: {dk['shcho']} — шанс {dk['shans']:.0%}")
+        vyjshlo = k < dk["shans"]
+        print(f"Кидок {k:.3f} → " + ("ТАК — вийшло краще за очікуване" if vyjshlo else "ні — як очікували"))
+    finally:
+        kydky_log.finish(t)
+    o = {"shans": dk["shans"], "kydok": round(k, 3), "seed": seed, "vyjshlo": vyjshlo}
+    if vyjshlo:
+        o["shcho"] = dk["shcho"]
+    return o
 
 
 def nova_luka(m, v, rik, nazva=None):
@@ -197,7 +232,8 @@ def stan():
     print(f"Сінокіс зі своїх лук у звичайне літо ≈{sinokis(m):g} копиць")
     print("Вибори на нестачу:")
     for r in m["selo"].get("nestachi", {}).get("rishennia", []):
-        print(f"- {r['pora']} {r['resurs']}: {r['vybir']} (міс. {r['mis']}) — {r['chomu']}" + (f"; перегляд: {r['perehlyad']}" if r.get("perehlyad") else ""))
+        print(f"- {r['pora']} {r['resurs']}: {r['vybir']} (міс. {r['mis']}) — {r['chomu']}" + (f"; перегляд: {r['perehlyad']}" if r.get("perehlyad") else "")
+              + (f"; добрий хвіст: {r['dobryi_khvist']['shcho']}" if r.get("dobryi_khvist", {}).get("vyjshlo") else ""))
 
 
 def main(a):

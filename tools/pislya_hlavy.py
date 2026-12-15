@@ -772,6 +772,9 @@ def zagalne(Z, L, R, ZD, M):
         if isinstance(v, dict) and "vik" in v and ("odyah" in v or "znaryaddya" in v):
             Z.dodaj("Дублі", f"mayno.json → {kl}.vik: вік записано текстом — він застаріє",
                     "прибрати: вік на сторінці рахує check.vik (inventar.vik_na_datu)")
+    if "poshtuchno" in M.get("znos", {}):
+        Z.dodaj("Дублі", "mayno.json → znos.poshtuchno знову є: кожна річ окремо живе лише в znos.rechi (друга копія застаріє)",
+                "перенести в znos.rechi (`yadro.py rechi nova …`) і прибрати znos.poshtuchno")
     s_ = M.get("selo", {})
     if "yidtsi" in s_ and s_.get("dushi") != len(s_["yidtsi"]):
         Z.dodaj("Дублі", f"selo.dushi = {s_.get('dushi')}, а в selo.yidtsi {len(s_['yidtsi'])} людей — рушій їсть за dushi, голод кидає за yidtsi",

@@ -624,8 +624,6 @@ def stan():
     print("Знос (бали 0–10):")
     for r in m.get("znos", {}).get("hrupy", []):
         print(f"- {r[0]}: {r[1]} — {r[2][:90]}")
-    for r in m.get("znos", {}).get("poshtuchno", []):
-        print(f"- поштучно: {r[0]} — {r[1]}")
     if RECHI.spys(m):
         print(f"Речі по одній: {len(RECHI.spys(m))} записів — python3 tools/yadro.py rechi stan")
 

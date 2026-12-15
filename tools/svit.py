@@ -8,6 +8,8 @@
 Результат — у журнал (рядок «Живий світ»), у розділ — хоч частина, як плітка, вість чи сцена.
 """
 import json, pathlib, random, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  вік (рік додається в березні)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 if hasattr(sys.stdout, "reconfigure"):
@@ -200,8 +202,7 @@ def main():
     for p in d.get("lyudy", []):
         if p["imya"] == "Ансіла" or (p.get("pom") and p["pom"] <= rik) or p["nar"] > rik:
             continue
-        vik = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0)
-        lyudy.append((p["imya"], max(vik, 0), p.get("grupa", "")))
+        lyudy.append((p["imya"], kalendar.vik(p["nar"], p.get("mis", 1), rik), p.get("grupa", "")))
     for p in d.get("bez_viku", []):
         if re.search(r"(^|[;,]\s*)\**†", p.get("hto", "")):  # «† …» про саму людину, не «дитина †» (як zdorovya.mertvyi)
             continue

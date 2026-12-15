@@ -4,6 +4,8 @@
   python3 tools/build_book.py
 """
 import html, json, pathlib, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kalendar  # noqa: E402  вік (рік додається в березні)
 from inventar import rechi_page, derevo_html, data_pory, MISN, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
 from poznachky import ochystyty, dlia_chytacha, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
@@ -296,8 +298,7 @@ def people_page(chapters):
         if p.get("pom") and p["pom"] <= rik:
             vik = f"† {p['pom']}"
         else:
-            v = rik - p["nar"] - (1 if p.get("mis", 1) > 3 else 0) - (1 if mis < 3 else 0)
-            vik = ("≈" if p.get("pryblyzno") else "") + str(max(v, 0))
+            vik = ("≈" if p.get("pryblyzno") else "") + str(kalendar.vik(p["nar"], p.get("mis", 1), rik, mis))
         groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, hto, bool(p.get("pom") and p["pom"] <= rik)))
     out = [f'<p class="legend">Вік — на кінець {MISN[mis]} {rik} (рік додається в березні), як на сторінці двору й у дереві. † — помер. «≈» — вік приблизний.</p>']
     if u_derevi:

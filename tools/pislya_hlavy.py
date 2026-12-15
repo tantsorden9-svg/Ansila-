@@ -832,7 +832,12 @@ def zagalne(Z, L, R, ZD, M):
         x = vsi.get(o.get("lyudy", ""))
         if o.get("lyudy") and not x:
             Z.dodaj("Узгодженість", f"дерево: «{o.get('imya')}» посилається на «{o['lyudy']}», якої нема в lyudy.json", "rodovid.json → lyudy")
-        elif x and "pom" in x and not o.get("prych"):
+        if x:
+            for k in ("nar", "mis", "pom", "pom_mis"):
+                if k in o and k in x:
+                    Z.dodaj("Дублі", f"дерево: {o.get('imya')} — «{k}» і в rodovid.json ({o[k]}), і в lyudy.json ({x[k]})",
+                            f"rodovid.json → {o.get('id')}: прибрати «{k}» (роки — з lyudy.json)")
+        if x and "pom" in x and not o.get("prych"):
             Z.dodaj("Узгодженість", f"дерево: {o.get('imya')} († {x['pom']}) без причини смерті на плитці", "rodovid.json → prych, prych_chomu")
     # пари в дереві — в обидва боки
     ids = {o.get("id"): o for o in R["osoby"]}

@@ -25,10 +25,15 @@
   вирішує й не підставляє «за замовчуванням») → проводить рішення наявними командами (rechi lahodyty / nova /
   vtracheno, budova toloka / zrobyty / ne, nestachi vybir з добрим хвостом, nahoda rishennia), кожне раз (стан — state/pora-hid.json) → `yadro.py pora --zapysaty`
   → таблиця «Підсумку пори», «до → після» і каркас журналу (кидки з рядками kydky.md, рішення, здоров'я).
-  Комору (звіз, город, забій, торг) поки правлять руками в mayno.json ДО фази Б і пишуть у «inshe» файлу рішень.
+  Комору (город, забій, торг) поки правлять руками в mayno.json ДО фази Б і пишуть у «inshe» файлу рішень.
+  ЗВІЗ — ДО фази А осені (у рядку «зерно» — «звіз N — …»): без нього осінь не кидається, бо голод був би хибний.
+  Вибір на нестачу «rizaty», «prodaty_zarano», «kupyty», «zymivlia» мусить змінити числа двору (голови в selo.hudoba
+  і selo.stado, сіно в коморі) — обгортка звіряє з числами початку фази А й не запише пору без правки.
+  Голод у кидку здоров'я — лише тим, хто їсть із комори (selo.yidtsi); улітку, коли зерно кінчається в липні–серпні,
+  голоду нема — нові снопи (нестачу відняти при звозі).
   Зупинка: модель пише пору розділу й журнал.
 
-ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / nahoda / imena perevir → check.py --lint (останній розділ)
+ФАЗА В — perevir: yadro / rechi / hospodarstvo / zdorovya / nahoda / imena perevir → check.py --lint (розділ цієї пори — за посиланнями журналу)
   → pislya_hlavy.py → кожен кидок пори має посилання «kydky.md:рядок» у журналі циклу. Перше падіння — стоп;
   нічого не відкочується й не перекидається: виправ і запусти perevir знову. Перевірки auditor і lohika — не Python:
   модель проходить їхні списки сама, без агента (Ден, 15.12.2026); обгортка лише нагадує про них, про build_book і коміт.
@@ -187,9 +192,77 @@ def tysk_z_vyvodu(t):
     return [l[2:] for l in t.split("── Тиск", 1)[1].splitlines() if l.startswith("! ")]
 
 
+MIS_NOM = {v: k for k, v in MIS.items()}
+ZHNYVA_Z = 7  # жнива — липень (pobut.md): з липня їдять нове зерно з перших снопів, хоч звіз — восени
+
+
+def mis_tysku(t):
+    """Місяць (числом) із рядка тиску «…: СКІНЧИТЬСЯ в серп. (…)»."""
+    z = re.search(r"СКІНЧИТЬСЯ в (\S+)", t)
+    return MIS_NOM.get(z.group(1)) if z else None
+
+
+def zviz_vneseno(m, rik):
+    """Чи звіз урожаю року rik уже внесено в комору: рядок «зерно» в selo.komora має «звіз <rik>»
+    (саме «звіз», не «при звозі» — так пишуть, що відняти НАПЕРЕД)."""
+    ryad = next((r for r in m["selo"].get("komora", []) if r[0] == "зерно"), None)
+    return bool(ryad and re.search(rf"(?<![А-Яа-яІіЇїЄєҐґ'])звіз {rik}(?!\d)", " ".join(map(str, ryad[1:]))))
+
+
+def holod_z_tysku(p, holod_tysk):
+    """(голод?, чому) для кидка здоров'я. Літо: якщо зерно кінчається в липні чи серпні — нові снопи вже є,
+    голоду нема (нестачу відняти при звозі). Голод — коли зерна нема ДО жнив або восени–взимку–навесні."""
+    if not holod_tysk:
+        return False, "зерна за оглядом рушія вистачає до кінця пори"
+    t = holod_tysk[0]
+    if p.p == "літо" and (mis_tysku(t) or 0) >= ZHNYVA_Z:
+        return False, f"{t} — але з липня нове зерно з перших снопів; голоду нема, нестачу відняти при звозі"
+    return True, t
+
+
+# Вибір на нестачу, що мусить змінити числа двору (перевірка 15.12.2026: «різати» записали, а стадо лишилось те саме).
+# Обгортка знімає числа на початку фази А і перед записом пори дивиться, чи правку зроблено.
+PRAVKA_NESTACHI = {
+    "rizaty": (("hudoba", "stado"), -1, "менше голів і в selo.hudoba, і в selo.stado (сіно рушій рахує зі stado)"),
+    "prodaty_zarano": (("hudoba", "stado"), -1, "менше голів і в selo.hudoba, і в selo.stado (сіно рушій рахує зі stado)"),
+    "kupyty": (("sino",), +1, "більше сіна в selo.komora «сіно»"),
+    "zymivlia": (("sino",), +1, "більше сіна в selo.komora «сіно» (позичене чи виміняне)"),
+}
+HOLOVY = ("корови", "воли", "молодняк ВРХ", "вівці", "коні")
+
+
+def chysla_dvoru(m):
+    """Голови худоби (selo.hudoba) і сіно в коморі — те, що мусить змінитись після вибору на нестачу."""
+    hol = sum(Y.chyslo(r[1]) or 0 for r in m["selo"]["hudoba"] if r[0] in HOLOVY)
+    sino = next((Y.chyslo(r[1]) or 0 for r in m["selo"].get("komora", []) if r[0] == "сіно"), 0)
+    return {"hudoba": hol, "stado": round(Y.vrkh_ekv(m)[0], 2), "sino": round(sino, 2)}
+
+
+def pravky_nestach(p, d, m):
+    """Список вибраних на нестачу варіантів, чиїх правок у mayno.json нема (порівняно з початком фази А)."""
+    poch = hid(p).get("pochatok")
+    zaraz = chysla_dvoru(m)
+    o = []
+    for x in d.get("nestachi", []):
+        tr = PRAVKA_NESTACHI.get(x.get("vybir"))
+        if not tr:
+            continue
+        kluchi, znak_, shcho = tr
+        if not poch:
+            print(f"(вибір «{x['vybir']}»: чисел початку пори нема — фазу А кинуто до 16.12.2026; перевір руками: {shcho})")
+            continue
+        for kl in kluchi:
+            if kl in poch and (zaraz[kl] - poch[kl]) * znak_ <= 0:
+                o.append(f"nestachi «{x['resurs']}» → {x['vybir']}: у mayno.json нема правки ({kl}) — треба {shcho}; "
+                         f"на початку пори {poch[kl]:g}, зараз {zaraz[kl]:g}")
+    return o
+
+
 def kydky(p):
     m = mayno()
     zn = m.get("znos", {})
+    if "pochatok" not in hid(p) and p.znak not in zn.get("zapysani_pory", []):
+        hid_zberehty(p, pochatok=chysla_dvoru(m))  # до ручних правок комори й стада (вони — між фазами А і Б)
     ph = p.pohoda()
     print(f"═══ ФАЗА А — кидки пори {p.znak} (рушій --rik {p.rik_y}; здоров'я --rik {p.n}; аркуш року {p.rik_ark}) ═══")
     if not ph:
@@ -204,6 +277,10 @@ def kydky(p):
     pp = p.poperednia()
     if zn.get("zapysani_pory") and pp.znak not in zn["zapysani_pory"]:
         stop(f"попередню пору {pp.znak} ще не записано (остання — {zn['zapysani_pory'][-1]}). Пори — по черзі.")
+    if p.p == "осінь" and p.kod not in ZD.load().get("pory", {}) and not zviz_vneseno(m, p.n):
+        stop(f"звозу {p.n} в коморі нема. Осінь кидати лише після звозу: урожай {p.n} — з аркуша року {p.rik_ark} (§1), "
+             f"чистими (мінус насіння, частка reiks, з'їдене з перших снопів) — вписати в mayno.json selo.komora «зерно» "
+             f"з «звіз {p.n} — …» і в «inshe» файлу рішень; тоді kydky знову. Інакше голод у кидку здоров'я буде хибним.")
     # 2. випадки з речами
     if p.znak in zn.get("rechi_vypadky", []):
         print(f"\n1) Випадки з речами {p.znak} — уже кинуто:")
@@ -228,8 +305,7 @@ def kydky(p):
         print(f"\n3) Здоров'я {p.kod} — уже кинуто" + ("" if holod is None else f" ({'з голодом' if holod else 'без голоду'})")
               + (f": journal/kydky.md:{ryadok_zdorovya(p, kydky_ryadky())}" if ryadok_zdorovya(p, kydky_ryadky()) else ""))
     else:
-        holod = bool(holod_tysk)
-        chomu = holod_tysk[0] if holod else "зерна за оглядом рушія вистачає до кінця пори"
+        holod, chomu = holod_z_tysku(p, holod_tysk)
         print(f"\n3) Здоров'я {p.kod} — кидок; голод: {'ТАК' if holod else 'ні'} ({chomu})")
         cmd = ["tools/zdorovya.py", "pora", p.p, "--rik", str(p.n), "--pohoda", ph] + (["--holod"] if holod else [])
         r = run(cmd)
@@ -507,6 +583,10 @@ def zapys(p):
     pom = pomylky_rishen(p, d, m)
     if pom:
         stop("файл рішень не пройшов перевірку — нічого не проведено:\n  " + "\n  ".join(pom))
+    nema = pravky_nestach(p, d, mayno())
+    if nema:
+        stop("вибір на нестачу записано, а числа двору не змінено — поправ mayno.json (і «inshe» у файлі рішень), "
+             "нічого не проведено; тоді zapys знову:\n  " + "\n  ".join(nema))
     zrobleno = set(hid(p).get("provedeno", []))
     for kl, opys, cmd in komandy_rishen(p, d):
         if kl in zrobleno:
@@ -588,16 +668,35 @@ def ostannii_rozdil():
     return max(n) if n else None
 
 
+def rozdil_pory(p):
+    """Номер розділу, що пише цю пору: журнал циклу, який посилається на кидок здоров'я чи речей цієї пори.
+    Раніше брали просто останній розділ — і осінь 387 перевіряла б розділ 264 (перевірка 15.12.2026)."""
+    ry = kydky_ryadky()
+    bloky = [blok_kydka(ry, i) for _, i in kydky_pory(p)[:2]]
+    if not bloky:
+        return None
+    for jf in sorted((ROOT / "journal").glob("[0-9][0-9][0-9].md"), reverse=True):
+        posylannia = {int(x) for x in re.findall(r"kydky\.md:(\d+)", jf.read_text(encoding="utf-8"))}
+        if any(a <= x <= b for a, b in bloky for x in posylannia):
+            return int(jf.name[:3])
+    return None
+
+
 def perevir(p, args):
     m = mayno()
     print(f"═══ ФАЗА В — перевірки пори {p.znak} (по черзі; перше падіння — стоп, нічого не відкочується) ═══")
     if p.znak not in m.get("znos", {}).get("zapysani_pory", []):
         stop(f"пору {p.znak} ще не записано — спершу: python3 tools/pora.py zapys {p.p} --rik {p.n}")
-    n = ostannii_rozdil()
+    n = rozdil_pory(p)
+    if n is None:
+        o = ostannii_rozdil() or 0
+        stop(f"жоден журнал циклу не посилається на кидки пори {p.znak} (здоров'я, речі). Спершу розділ і журнал "
+             f"(мабуть, {o + 1:03d}) з каркасом кидків, який дала фаза Б")
     rozd = sorted((ROOT / "chapters").glob(f"{n:03d}-*.md"))
     jf = ROOT / "journal" / f"{n:03d}.md"
-    if not jf.exists():
-        stop(f"журналу journal/{n:03d}.md нема — спершу журнал циклу")
+    if not rozd:
+        stop(f"журнал journal/{n:03d}.md є, а розділу chapters/{n:03d}-*.md нема — спершу розділ")
+    print(f"Розділ цієї пори — {n:03d} (за посиланнями журналу на кидки пори)")
     kroky = [
         ("рушій", ["tools/yadro.py", "perevir"]),
         ("речі", ["tools/yadro.py", "rechi", "perevir"]),

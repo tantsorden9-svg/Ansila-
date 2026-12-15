@@ -120,6 +120,13 @@ def lyudy():
 DVIR_GRUPY = ("Родина Ансіли", "Родина брата")  # кожен щороку в §9 аркуша; решта — §8 (смерть щороку кожному, події вибірково)
 
 
+def yidtsi():
+    """Хто їсть із комори двору оповідача (mayno.json selo.yidtsi). Голод пори (--holod) — лише їм:
+    зерно скінчилось у Гайниній коморі, а не в селі, дворі reiks чи далекої рідні (перевірка 15.12.2026)."""
+    m = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8"))
+    return set(m["selo"].get("yidtsi") or [])
+
+
 def mertvyi(p, h=None, rik=None):
     """Чи людина мертва: pom (до року rik), smert у zdorovya.json, mertvyi у записі або «†» на початку запису hto
     (на початку тексту чи після «; » / «, »). «Дочка † серп. 368» — це про дочку, не про саму людину."""
@@ -578,6 +585,12 @@ def pora(args):
         print(f"ПОШЕСТЬ у селі цієї пори: «{x['shcho']}» — з безіменних помре {x['pomre_selo']} ({x['koho']}); у мешканців села ознаки ×3"
               + (f", смерть — {x['p_smerti']:.0%} кожному з групи" if "p_smerti" in x else "")
               + "; далекої рідні й двору reiks пошесть не торкається")
+    holod_khto = yidtsi() if holod else set()
+    if holod:
+        if not holod_khto:
+            print("У mayno.json нема selo.yidtsi (хто їсть із комори) — голод не кидаю нікому. Впиши й кинь знову."); sys.exit(1)
+        print("Голод — лише тим, хто їсть із комори двору: " + ", ".join(sorted(holod_khto))
+              + "; решта (село, двір reiks, далека рідня) — без голоду: їхня комора не рахується")
     import svit
     v_seli = set(svit.zhyvi_v_seli(rik=rik_pory(p_, rik)))
     zhyvi = []
@@ -603,22 +616,26 @@ def pora(args):
         mis_vik = mis_vid_narodzhennia(nar_, mis_, p_, rik)
         vk = vik_pory(h, v, k, mis_vik)  # березневе правило тримає «0» до 20 місяців — кидок рахує справжнім віком
         posh_l = posh if imya in v_seli else []  # пошесть — у селі; хто далеко, того не б'є
-        ryadky = oznaky_pory(h, vk, p_, k, mis_kod, kod, holod, posh_l, pohoda)
+        holod_i = imya in holod_khto  # голод — лише тим, хто їсть із комори двору
+        ryadky = oznaky_pory(h, vk, p_, k, mis_kod, kod, holod_i, posh_l, pohoda)
         ryadky += oznaka_udaru(h, vk, p_, k, mis_kod, kod)
         # 3. вагітність і пологи
-        ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod, z)
+        ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod_i, z)
         # 4. смерть пори — після ознак і пологів, щоб хвороба цієї пори вже рахувалась (вказівка Дена 14.12.2026)
+        smert_kyd = ""
         if smert_tut and not h.get("smert"):
             hm = z["lyudy"].get(h.get("maty") or "", {})
-            q, chomu = shans_smerti_pory(h, v, p_, k, holod, mis_vik,
+            q, chomu = shans_smerti_pory(h, v, p_, k, holod_i, mis_vik,
                                          bool(hm.get("smert") or hm.get("pomre_pory")), posh_l, imya in v_seli)
-            if R.random() < q:
-                h["pomre_pory"] = {"k": k, "pora": kod, "shans": round(q, 4)}
-                ryadky.append(f"ПОМИРАЄ ЦІЄЇ ПОРИ (шанс {q:.2%}: {chomu}) — причину й місяць дає "
+            kyd = R.random()  # число кидка — у журнал, щоб смерть (і не-смерть) можна було перевірити
+            smert_kyd = f" (смерть: шанс {q:.2%}, кидок {kyd:.4f})"
+            if kyd < q:
+                h["pomre_pory"] = {"k": k, "pora": kod, "shans": round(q, 4), "kydok": round(kyd, 6)}
+                ryadky.append(f"ПОМИРАЄ ЦІЄЇ ПОРИ (шанс {q:.2%}, кидок {kyd:.4f}: {chomu}) — причину й місяць дає "
                               f"`zdorovya.py smert \"{imya}\" --pora {p_} --rik {rik}`")
                 pz = [x for x in posh_l if v_hrupi(vk, x.get("hrupa", []))]
                 if pz:  # чи вбила пошесть: кидок за її часткою в шансі пори
-                    q_bez = shans_smerti_pory(h, v, p_, k, holod, mis_vik,
+                    q_bez = shans_smerti_pory(h, v, p_, k, holod_i, mis_vik,
                                               bool(hm.get("smert") or hm.get("pomre_pory")), [], True)[0]
                     if R.random() < (q - q_bez) / q:
                         h["pomre_pory"]["poshest"] = {"shcho": pz[0]["shcho"], "liniia": pz[0]["liniia"]}
@@ -634,11 +651,11 @@ def pora(args):
             if zhyvi_dity:
                 ryadky.append(f"→ рядок двору матері в mayno.json selo.dvory — плюс {zhyvi_dity} дит.")
         if ryadky:
-            print(f"- {imya}{'' if v is None else ', ' + str(v)} [{h.get('mitsnist', '?')}]:")
+            print(f"- {imya}{'' if v is None else ', ' + str(v)} [{h.get('mitsnist', '?')}]{smert_kyd}:")
             for r_ in ryadky:
                 print(f"    {r_}")
         else:
-            print(f"- {imya}{'' if v is None else ', ' + str(v)}: здоровий цієї пори")
+            print(f"- {imya}{'' if v is None else ', ' + str(v)}: здоровий цієї пори{smert_kyd}")
     print("\nДалека рідня (Маміка, Свануільдина рідня, Брід) і Райдіс (у поході) — у розділ лише вістю; ознака лишається в стані й рахується далі.")
     print("У розділ: кожна ознака — у «Стан → Тіло» цієї пори (у дії, без балів); тяжка — сцена й рішення: лікувати/відлежати чи ні.")
     print("Лікування — активне (pravyla.md §1): відвари, пара, жир, припарки; «відлежав» теж лікування.")

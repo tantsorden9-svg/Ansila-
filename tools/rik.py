@@ -265,7 +265,14 @@ def main():
 
     print("\n── 11. Стосунки (state/stosunky.json — 2 пари зсуваються; причину взяти з подій року) ──")
     st = json.loads((ROOT / "state" / "stosunky.json").read_text(encoding="utf-8"))
-    for a, b, s, chomu, koly in R.sample(st["pary"], min(2, len(st["pary"]))):
+    # лише пари живих (перевірка 15.12.2026: зсувалась пара Ансіла ↔ Мерила, обоє вже мертві)
+    vsi = {p["imya"]: p for p in ly["lyudy"] + ly.get("bez_viku", [])}
+
+    def zhyvyi(imya):
+        p = vsi.get(imya)
+        return p is None or not zdorovya.mertvyi(p, zd.get(imya, {}), rik)
+    pary = [x for x in st["pary"] if zhyvyi(x[0]) and zhyvyi(x[1])]
+    for a, b, s, chomu, koly in R.sample(pary, min(2, len(pary))):
         zsuv = R.choice([-1, -1, 1, 1, 1]) if -3 < s < 3 else (-1 if s == 3 else 1)
         print(f"- {a} ↔ {b}: {s:+d} → {s + zsuv:+d}  (було: {chomu})")
 

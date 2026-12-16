@@ -98,7 +98,7 @@ def zhyva_hromada(s):
 
 
 def tsyfry(h):
-    return [int(x) for x in re.findall(r"\d", str(h.get("dovira", "")))]
+    return [int(x.replace("−", "-")) for x in re.findall(r"[−-]?\d", str(h.get("dovira", "")))]
 
 
 def dovira_serednia():
@@ -431,24 +431,13 @@ def pomylky_rishen(zn, d, m):
     return pom
 
 
-def pravky(zn, d, poch, zaraz):
-    """Втрати від рішень громади, яких нема в числах двору (проти початку фази А) чи в «inshe»."""
+def pravky(zn, d):
+    """Втрати від рішень громади без запису в «inshe» (самі числа двору звіряє tools/pora.py — разом з усіма джерелами пори)."""
     o = []
     for e in podii_pory(load(), zn):
         pr = (e.get("rishennia") or {}).get("pravka")
-        if not pr:
-            continue
-        zap = [x for x in d.get("inshe", []) if x.get("hromada") == e["id"]]
-        if not zap:
+        if pr and not any(x.get("hromada") == e["id"] for x in d.get("inshe", [])):
             o.append(f"громада «{e['id']}»: втрата {opys_chastky(pr)} — нема запису в «inshe» з \"hromada\": \"{e['id']}\"")
-            continue
-        if any(str(x.get("bez_zminy", "")).strip() for x in zap) or "vydy" not in poch:
-            continue
-        if pr.get("holovy") and zaraz["vydy"].get(pr["holovy"], 0) > poch["vydy"].get(pr["holovy"], 0) - pr["skilky"]:
-            o.append(f"громада «{e['id']}»: {pr['holovy']} на початку пори {poch['vydy'].get(pr['holovy'], 0):g}, зараз "
-                     f"{zaraz['vydy'].get(pr['holovy'], 0):g} — треба −{pr['skilky']} у selo.hudoba")
-        if pr.get("zerno") and zaraz["zerno"] > max(0, poch.get("zerno", 0) - pr["zerno"]) + 0.01:
-            o.append(f"громада «{e['id']}»: зерно на початку пори {poch.get('zerno', 0):g}, зараз {zaraz['zerno']:g} — треба −{pr['zerno']:g} міри")
     return o
 
 

@@ -268,14 +268,23 @@ def chysla_dvoru(m):
             "zerno": round(kom.get("зерно", 0), 2), "vydy": {r[0]: Y.chyslo(r[1]) or 0 for r in m["selo"]["hudoba"]}}
 
 
-def pravky_lykha(p, d, m):
-    """Втрати лиха пори, яких нема в mayno.json (голови виду, зерно, сіно — проти початку фази А) чи в «inshe»."""
-    e = LYKHO.lykho_pory(m, p.znak)
-    if not e:
-        return []
-    poch = hid(p).get("pochatok") or {}
-    zaraz = chysla_dvoru(m)
-    o = []
+def zminy_pory(p, d, m, poch):
+    """Що мусило змінитись у числах двору від УСІХ джерел пори разом (лихо, громада, нагода, «inshe» з «zmina»).
+    Повертає ([(ключ, lo, hi, звідки)], [помилки запису]); ключ — вид із selo.hudoba, «zerno» чи «sino»;
+    lo/hi — найменша й найбільша зміна від цього джерела (None — не обмежено)."""
+    z, o = [], []
+
+    def dod(kl, zmina, zvidky, bez_zminy=False, mozhlyvo=False):
+        lo, hi = (min(zmina, 0), max(zmina, 0)) if (bez_zminy or mozhlyvo) else (zmina, zmina)
+        z.append((kl, lo, hi, zvidky + (" [bez_zminy]" if bez_zminy else "")))
+
+    def zap(pole, id_):
+        return [x for x in d.get("inshe", []) if x.get(pole) == id_]
+
+    def bz(zz):
+        return any(str(x.get("bez_zminy", "")).strip() for x in zz)
+
+    e = LYKHO.lykho_pory(m, p.znak) or {}
     for q in e.get("vypalo", []):
         pr = dict(q.get("pravka") or {})
         if not pr:
@@ -286,24 +295,93 @@ def pravky_lykha(p, d, m):
             for k_ in ("zerno", "sino_chastka"):
                 if k_ in pr:
                     pr[k_] = round(pr[k_] * mn, 2)
-        zap = [x for x in d.get("inshe", []) if x.get("lykho") == q["id"]]
-        if not zap:
+        zz = zap("lykho", q["id"])
+        if not zz:
             o.append(f"лихо «{q['nazva']}» ({q['vtrata']}): нема запису в «inshe» з \"lykho\": \"{q['id']}\" — що правили руками")
             continue
-        if any(str(x.get("bez_zminy", "")).strip() for x in zap):
-            continue  # чому числа не змінились — сказано (напр., нагода цієї ж пори додала голову)
-        if "vydy" not in poch:
-            print(f"(лихо «{q['nazva']}»: чисел початку пори нема — перевір руками: {q['vtrata']})")
+        nz = f"лихо «{q['nazva']}»"
+        if pr.get("holovy"):
+            dod(pr["holovy"], -pr.get("skilky", 1), nz, bz(zz))
+        if pr.get("zerno"):
+            dod("zerno", -pr["zerno"], nz, bz(zz))
+        if pr.get("sino_chastka"):
+            dod("sino", -round(poch.get("sino", 0) * pr["sino_chastka"], 2), nz, bz(zz))
+    for e in HROM.podii_pory(HROM.load(), p.znak):
+        pr = (e.get("rishennia") or {}).get("pravka")
+        zz = zap("hromada", e["id"])
+        if not pr or not zz:
+            continue  # без запису — скаже HROM.pravky
+        nz = f"громада «{e['id']}»"
+        if pr.get("holovy"):
+            dod(pr["holovy"], -pr["skilky"], nz, bz(zz))
+        if pr.get("zerno"):
+            dod("zerno", -pr["zerno"], nz, bz(zz))
+    nah = NAH.nahoda_pory(m, p.znak) or {}
+    pr = (nah.get("rishennia") or {}).get("pravka")
+    if pr:
+        zz = zap("nahoda", nah["vypalo"])
+        if not zz:
+            o.append(f"нагода «{nah['nazva']}» → {nah['rishennia']['vybir']}: {pr['holovy']} +{pr['skilky']} — нема запису в «inshe» з "
+                     f"\"nahoda\": \"{nah['vypalo']}\" — що правили руками")
+        else:
+            dod(pr["holovy"], pr["skilky"], f"нагода «{nah['nazva']}»", bz(zz), pr.get("mozhlyvo", False))
+    for x in d.get("inshe", []):
+        if x.get("vyd") and isinstance(x.get("zmina"), (int, float)):
+            dod(x["vyd"], x["zmina"], f"«inshe»: {x.get('shcho', x['vyd'])}")
+    return z, o
+
+
+def pravky_lykha(p, d, m):
+    """Числа двору проти початку фази А — РАЗОМ по всіх джерелах пори (лихо, громада, нагода, вибір на нестачу, «inshe»):
+    дві втрати однієї вівці мусять дати −2, приблуда й данина — нуль. Плюс записи «inshe» для кожного джерела."""
+    poch = hid(p).get("pochatok") or {}
+    z, o = zminy_pory(p, d, m, poch)
+    o += HROM.pravky(p.znak, d)
+    if "vydy" not in poch:
+        if z:
+            print("(чисел початку пори нема — фазу А кинуто до 16.12.2026; перевір руками: " + "; ".join(f"{k} {lo:+g}…{hi:+g} ({zv})" for k, lo, hi, zv in z) + ")")
+        return o
+    zaraz = chysla_dvoru(m)
+    vybory = {x.get("vybir") for x in d.get("nestachi", [])}
+    minus_holovy = bool(vybory & {"rizaty", "prodaty_zarano"})
+    INF = float("inf")
+    sumy = {}
+    for kl, lo, hi, zv in z:
+        s = sumy.setdefault(kl, [0.0, 0.0, []])
+        s[0] += lo
+        s[1] += hi
+        s[2].append(f"{zv} {lo:+g}" if lo == hi else f"{zv} {lo:+g}…{hi:+g}")
+    for kl, (lo, hi, zv) in sumy.items():
+        if kl in ("zerno", "sino"):
             continue
-        if pr.get("holovy") and zaraz["vydy"].get(pr["holovy"], 0) > poch["vydy"].get(pr["holovy"], 0) - pr.get("skilky", 1):
-            o.append(f"лихо «{q['nazva']}»: {pr['holovy']} на початку пори {poch['vydy'].get(pr['holovy'], 0):g}, зараз "
-                     f"{zaraz['vydy'].get(pr['holovy'], 0):g} — треба −{pr.get('skilky', 1)} у selo.hudoba (і голову в selo.stado, коли вона там є)")
-        if pr.get("zerno") and zaraz["zerno"] > poch.get("zerno", 0) - pr["zerno"] + 0.01:
-            o.append(f"лихо «{q['nazva']}»: зерно на початку пори {poch.get('zerno', 0):g}, зараз {zaraz['zerno']:g} — треба −{pr['zerno']:g} міри")
-        if pr.get("sino_chastka") and zaraz["sino"] > poch.get("sino", 0) * (1 - pr["sino_chastka"]) + 0.01:
-            o.append(f"лихо «{q['nazva']}»: сіна на початку пори {poch.get('sino', 0):g}, зараз {zaraz['sino']:g} — згоріло ≈{pr['sino_chastka']:.0%}")
+        rizn = zaraz["vydy"].get(kl, 0) - poch["vydy"].get(kl, 0)
+        lo_ = -INF if (minus_holovy and kl in HOLOVY) else lo
+        if not (lo_ - 0.01 <= rizn <= hi + 0.01):
+            treba = f"{lo:+g}" if lo == hi else f"від {lo:+g} до {hi:+g}"
+            if lo_ == -INF:
+                treba = f"не більше {hi:+g} (різали чи продали — ще менше)"
+            o.append(f"{kl}: на початку пори {poch['vydy'].get(kl, 0):g}, зараз {zaraz['vydy'].get(kl, 0):g} (зміна {rizn:+g}); "
+                     f"за джерелами пори разом — {treba}: " + "; ".join(zv))
+    if minus_holovy:
+        hi_hol = sum(hi for kl, (lo, hi, zv) in sumy.items() if kl in HOLOVY)
+        rizn_hol = zaraz["hudoba"] - poch.get("hudoba", 0)
+        if rizn_hol > hi_hol - 1 + 0.01:
+            o.append(f"нестача → різати чи продати: голів на початку пори {poch.get('hudoba', 0):g}, зараз {zaraz['hudoba']:g} "
+                     f"(зміна {rizn_hol:+g}); інші джерела пори вже дають {hi_hol:+g} — під ніж чи на продаж мусить піти ще хоч одна голова")
+    for kl, nazva in (("zerno", "зерно"), ("sino", "сіно")):
+        if kl not in sumy or kl not in poch:
+            continue
+        lo, hi, zv = sumy[kl]
+        if zaraz[kl] > poch[kl] + hi + 0.01:
+            o.append(f"{nazva}: на початку пори {poch[kl]:g}, зараз {zaraz[kl]:g}; втрати пори разом {hi:+g}: " + "; ".join(zv))
+    if vybory & {"kupyty", "zymivlia"} and "sino" in poch:
+        hi = sumy.get("sino", [0, 0])[1]
+        if zaraz["sino"] <= poch["sino"] + hi + 0.01:
+            o.append(f"нестача → купити чи зимівля: сіна на початку пори {poch['sino']:g}, зараз {zaraz['sino']:g}; "
+                     f"з утратами пори ({hi:+g}) сіна мусить прибути")
     if o:
-        o.append("(коли число не мусить змінитись — у тому записі «inshe» \"bez_zminy\": \"чому\")")
+        o.append("(зміна, якої не дали кидки — ягнята з аркуша, торг: у «inshe» {\"vyd\": \"вівці\", \"zmina\": N, \"shcho\": …, \"chomu\": …}; "
+                 "\"bez_zminy\": \"чому\" у записі джерела — лише коли втрати справді не було, напр. відкупились іншим)")
     return o
 
 
@@ -462,7 +540,7 @@ KARKAS = {
              "hromada: на кожну подію села цієї пори (фаза А, крок «Громада») — {podiia: id, postava: id з переліку, mis (не "
              "раніше події), chomu}; кидок «чи прикриє громада» — раз; втрату — руками в mayno.json і в «inshe» з \"hromada\": id. "
              "nahoda: коли фаза А дала нагоду пори — що персонаж з нею робить: {vybir: id з переліку нагоди, mis (не раніше, "
-             "ніж випала), chomu}; числа комори від нагоди — руками в mayno.json і в «inshe». "
+             "ніж випала), chomu}; числа комори й худоби від нагоди — руками в mayno.json і в «inshe» (худоба — з \"nahoda\": id нагоди). Лихо, громада, нагода й нестача звіряються з mayno.json РАЗОМ: дві втрати — двоє голів, приблуда й данина — нуль; зміну, якої не дали кидки (ягнята з аркуша, торг), пиши в «inshe» як {\"vyd\": \"вівці\", \"zmina\": N, \"shcho\", \"mis\", \"chomu\"}. "
              "inshe: що правили руками (комора, стадо) — {shcho, mis, chomu}, лише запис для журналу. "
              "Коли все вписано — \"hotovo\": true."),
     "hotovo": False,
@@ -634,6 +712,10 @@ def pomylky_rishen(p, d, m):
         de = f"inshe[{i}]"
         if not str(x.get("shcho", "")).strip():
             pom.append(f"{de}: shcho порожнє")
+        if "vyd" in x or "zmina" in x:
+            vydy = [r[0] for r in m["selo"]["hudoba"]]
+            if x.get("vyd") not in vydy or isinstance(x.get("zmina"), bool) or not isinstance(x.get("zmina"), (int, float)):
+                pom.append(f"{de}: «vyd» — рядок selo.hudoba ({', '.join(vydy)}), «zmina» — число (+3, −1)")
         mis_ok(x, de)
         chomu_ok(x, de)
     return pom
@@ -714,8 +796,8 @@ def zapys(p):
         pidsumok_i_karkas(p)
         return
     if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak) \
-            or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
-        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+            or not NAH.nahoda_pory(m, p.znak) or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
+        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору, нагода, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)
     bez = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]
@@ -751,10 +833,8 @@ def zapys(p):
         hid_zberehty(p, provedeno=sorted(zrobleno))
     # втрати лиха — після відповідей на нього (вибір із шансом уже кинуто: «пересипали» — половина втрати)
     nema = pravky_lykha(p, d, mayno())
-    mm_ = mayno()
-    nema += HROM.pravky(p.znak, d, hid(p).get("pochatok") or {}, chysla_dvoru(mm_))
     if nema:
-        stop("лихо пори чи громада забрали своє, а в mayno.json чи «inshe» цього нема — поправ (проведене лишається, кидки не перекидаються); "
+        stop("лихо пори, громада, нагода чи вибір на нестачу (разом) не зійшлися з mayno.json чи «inshe» — поправ (проведене лишається, кидки не перекидаються); "
              "тоді zapys знову:\n  " + "\n  ".join(nema))
     r = run(["tools/yadro.py", "pora", p.p, p.pohoda(), "--rik", p.rik_y, "--zapysaty"], tykho=True)
     print("\n".join(l for l in r.stdout.splitlines() if l.startswith(("!!!", "Записано"))))

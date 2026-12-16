@@ -278,8 +278,14 @@ def rishennia(a):
     if not chomu:
         sys.exit("--chomu порожнє: чому так — з характеру й становища")
     e["rishennia"] = {"vybir": vid, "nazva": v["nazva"], "naslidok": v["naslidok"], "mis": int(mis), "chomu": chomu}
+    if v.get("pravka"):
+        e["rishennia"]["pravka"] = v["pravka"]
     save(m)
     print(f"Записано: {zn} — {x['nazva']} → {v['nazva']} ({MIS[int(mis)]}) — {chomu}. Наслідок: {v['naslidok']}")
+    if v.get("pravka"):
+        pr = v["pravka"]
+        print(f"ЗМІНА ДВОРУ: {pr['holovy']} +{pr['skilky']}" + (" (якщо так вийде)" if pr.get("mozhlyvo") else "")
+              + f" — руками в mayno.json (selo.hudoba і selo.stado) і в «inshe» з \"nahoda\": \"{e['vypalo']}\"")
     return 0
 
 

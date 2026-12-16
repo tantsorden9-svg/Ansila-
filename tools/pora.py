@@ -408,8 +408,6 @@ def pravky_nestach(p, d, m):
 def kydky(p):
     m = mayno()
     zn = m.get("znos", {})
-    if "pochatok" not in hid(p) and p.znak not in zn.get("zapysani_pory", []):
-        hid_zberehty(p, pochatok=chysla_dvoru(m))  # до ручних правок комори й стада (вони — між фазами А і Б)
     ph = p.pohoda()
     print(f"═══ ФАЗА А — кидки пори {p.znak} (рушій --rik {p.rik_y}; здоров'я --rik {p.n}; аркуш року {p.rik_ark}) ═══")
     if not ph:
@@ -428,6 +426,10 @@ def kydky(p):
         stop(f"звозу {p.n} в коморі нема. Осінь кидати лише після звозу: урожай {p.n} — з аркуша року {p.rik_ark} (§1), "
              f"чистими (мінус насіння, частка reiks, з'їдене з перших снопів) — вписати в mayno.json selo.komora «зерно» "
              f"з «звіз {p.n} — …» і в «inshe» файлу рішень; тоді kydky знову. Інакше голод у кидку здоров'я буде хибним.")
+    if "pochatok" not in hid(p):
+        # знімок — ПІСЛЯ перевірок (аркуш, черга пір, звіз осені): інакше зупинений запуск лишав знімок без звозу
+        # (осінь 387: «зерно на початку пори 0»), і фаза Б рахувала звіз як втрату; до ручних правок комори й стада
+        hid_zberehty(p, pochatok=chysla_dvoru(m))
     # 2. випадки з речами
     if p.znak in zn.get("rechi_vypadky", []):
         print(f"\n1) Випадки з речами {p.znak} — уже кинуто:")

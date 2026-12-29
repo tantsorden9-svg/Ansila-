@@ -17,6 +17,27 @@ CH = ROOT / "chapters"
 OUT = ROOT / "docs" / "index.html"
 
 
+# Лічильник відвідин GoatCounter (без cookies; згода користувача 29.12.2026). Код — перша частина адреси
+# <код>.goatcounter.com; порожньо — лічильника на сторінці нема. Чужого коду не вписувати.
+LICHYLNYK = ""
+
+# Рядок «коротко» під назвою розділу бачить читач: службового (хто що сказав, файли, скрипти) там бути не може.
+SLUZHBOVE = re.compile(r"\bДен(?:а|ові|ом)?\b|канал|\.(?:py|md|json)\b|\.claude|(?:journal|state|tools|chapters)/|"
+                       r"\bАркуш|[Кк]идо?к|[Рр]озділ \d|Темп\b|[Цц]икл|format|Службове")
+
+
+def lichylnyk(kod):
+    """Розмітка лічильника; кожен розділ — окрема сторінка (на сайті вони перемикаються за #номером)."""
+    if not kod:
+        return ""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", kod):
+        sys.exit(f"LICHYLNYK: «{kod}» — не код GoatCounter")
+    return ('<script>window.goatcounter={no_onload:true};'
+            'function lich(){const g=window.goatcounter;if(g&&g.count)g.count({path:"/"+(location.hash.slice(1)||"zmist"),title:document.title,event:false})}'
+            'addEventListener("hashchange",lich)</script>\n'
+            f'<script data-goatcounter="https://{kod}.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="lich()"></script>\n')
+
+
 def roman(n):
     if n == 0:
         return "·"
@@ -523,6 +544,10 @@ def build():
         if jf.exists():
             m2 = re.search(r"## Коротко\s*\n(.+)", jf.read_text(encoding="utf-8"))
             kor = m2.group(1).strip() if m2 else ""
+            sl = SLUZHBOVE.search(kor)
+            if sl:
+                sys.exit(f"journal/{n}.md «Коротко»: перший рядок іде читачеві на сайт, а в ньому службове «{sl.group(0)}» — "
+                         "напиши суть розділу одним-двома реченнями, службове — нижче")
         # Хід = частина: пора («## Осінь 383», «## Зима 384/85 — грудень»); розділ без пір (старі, вузли) — 1 хід
         _md = f.read_text(encoding="utf-8")
         hody = len(re.findall(r"^## (?:Осінь|Зима|Весна|Літо)\b", _md, re.M)) or 1
@@ -540,7 +565,8 @@ def build():
                 .replace("__HOSP__", json.dumps(ochystyty(dlia_chytacha(hosp_page())), ensure_ascii=False))
                 .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
                 .replace("__DVIR_SUB__", json.dumps(ochystyty(dlia_chytacha(dvir_sub())), ensure_ascii=False))
-                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS))
+                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS)
+                .replace("<!--__LICH__-->\n", lichylnyk(LICHYLNYK)))
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
 
@@ -817,6 +843,7 @@ function route(){
 addEventListener("hashchange", route);
 route();
 </script>
+<!--__LICH__-->
 </body>
 </html>
 """

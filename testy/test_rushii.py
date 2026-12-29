@@ -29,7 +29,7 @@ def kopiia(kudy, z=KORIN):
 
 kopiia(BAZA)
 sys.path.insert(0, str(BAZA / "tools"))
-import budova as B, hospodarstvo as HO, lykho as L, nahoda as N, nestachi as NEST, pora as P, rechi as RE, stado as ST, yadro as Y, zdorovya as Z  # noqa: E402,E401
+import budova as B, hospodarstvo as HO, lykho as L, naslidky as NASL, nahoda as N, nestachi as NEST, pora as P, rechi as RE, stado as ST, yadro as Y, zdorovya as Z  # noqa: E402,E401
 
 
 def vidoma(kod):
@@ -318,6 +318,105 @@ class Rozbir29(unittest.TestCase):
         m = stan()
         with self.assertRaises(SystemExit):
             tyho(Y.zapys, m, {}, {}, "весна", ["--rik", "389"])
+
+
+class Naslidky(unittest.TestCase):
+    """П4 і П5 (рішення Дена 29.12.2026): нестача карає помірно, урожай — від рук і волів."""
+    def z_nestacheiu(self, znak, **kv):
+        m = stan()
+        m["selo"].setdefault("nestacha_pory", {})[znak] = {k: {"brakuie": 1, "z": 1, "chastka": v} for k, v in kv.items()}
+        return m
+
+    def test_poperednia(self):
+        self.assertEqual([NASL.poperednia(z) for z in ("«осінь» 388", "«зима» 388/89", "«весна» 389", "«літо» 389")],
+                         ["«літо» 388", "«осінь» 388", "«зима» 388/89", "«весна» 389"])
+
+    def test_chastka_nestachi(self):
+        """Порожня комора — ≈100 %; усього вдосталь — нестачі нема; з'їдене з перших снопів — не голод."""
+        for zerno, pora_, rik, ph, vid, do in (("0", "зима", "388/89", "звичайна", .95, 1), ("9", "зима", "388/89", "звичайна", 0, 0), ("0,66", "літо", "389", "звичайне", 0, .45)):
+            m, vyd = z_zapasom(зерно=zerno), {}
+            stare, Y.zapys = Y.zapys, lambda *a: vyd.update(a[7])
+            st_, NEST.resursy_tysku = NEST.resursy_tysku, lambda t: []
+            sb, B.rishennia_pory = B.rishennia_pory, lambda *a: True
+            y = json.loads(Y.FY.read_text(encoding="utf-8"))
+            sl, Y.load = Y.load, lambda: (y, m)
+            m["znos"].setdefault("rechi_vypadky", []).append(Y.znak_pory(pora_, ["--rik", rik]))
+            try:
+                tyho(Y.pora, [pora_, ph, "--rik", rik, "--zapysaty"])
+            finally:
+                Y.zapys, NEST.resursy_tysku, B.rishennia_pory, Y.load = stare, st_, sb, sl
+            ch = vyd.get("zerno", {}).get("chastka", 0)
+            self.assertTrue(vid <= ch <= do, (zerno, pora_, vyd))
+
+    def test_holod_i_kholod_pidnimaiut_shans(self):
+        h = {"mitsnist": "звичайний", "oznaky": [], "linii": {}}
+        q = lambda *t: Z.shans_smerti_pory(h, 30, "весна", 1550, False, None, False, (), True, *t)[0]  # noqa: E731
+        self.assertLess(q(), q(0, 1)); self.assertLess(q(0, 1), q(1, 0))
+        self.assertLess(q(1, 1), q() * 1.9, "помірно: разом менш як удвічі")
+
+    def test_kholod_kashel_udvichi(self):
+        def raziv(kh):
+            stare, Z.R, n = Z.R, random.Random(5), 0
+            try:
+                for _ in range(6000):
+                    h = {"mitsnist": "звичайний", "oznaky": [], "linii": {}}
+                    Z.oznaky_pory(h, 30, "весна", 1550, "389-04", "весна 389", False, [], None, 0.0, kh)
+                    n += any(o["liniia"] == "груди" for o in h["oznaky"])
+            finally:
+                Z.R = stare
+            return n
+        self.assertAlmostEqual(raziv(1.0) / raziv(0.0), 2, delta=.35)
+
+    def test_ruky_slabnut(self):
+        m = self.z_nestacheiu("«зима» 388/89", zerno=1)
+        self.assertAlmostEqual(NASL.ruky(m, "«весна» 389"), .8)
+        self.assertEqual(NASL.ruky(stan(), "«весна» 389"), 1)
+
+    def test_padizh_pomirnyi(self):
+        """Без нестачі не падає ніхто; за повної — у середньому менше третини; стадо в стані кидок не чіпає."""
+        sd = stan()["selo"]["stado"]
+        self.assertEqual(NASL.padizh(random.Random(1), sd, 389, 0)[0], {})
+        do = json.dumps(sd)
+        vs = sum(ST.zvedennia(sd).get(k, 0) for k in ("корови", "воли", "молодняк ВРХ", "вівці"))
+        pade = [sum(NASL.padizh(random.Random(i), sd, 389, 1)[0].values()) / vs for i in range(200)]
+        self.assertEqual(do, json.dumps(sd))
+        self.assertTrue(.1 < sum(pade) / 200 < .33, sum(pade) / 200)
+
+    def test_okit_bez_sina_ridshyi(self):
+        def yahniat(s):
+            return sum(int(re.search(r"Окіт .*?: (\d+) ягнят", tyho(HO.narodzh, random.Random(i), stan()["selo"]["stado"], 389, s)[1]).group(1)) for i in range(60))
+        self.assertLess(yahniat(1), yahniat(0) * .85)
+
+    def test_urozhai_vid_ruk(self):
+        m = stan()
+        s = m["selo"]
+        ur = next(u for u in HO.UROZHAI if u[0] == "середній")
+        povnyi = HO.urozhai_po_smuhakh(s, ur, random.Random(3), 389)[0]
+        s["pole"] = {"«літо» 389": {"chastka": .5}}
+        self.assertAlmostEqual(HO.urozhai_po_smuhakh(s, ur, random.Random(3), 389)[0], povnyi / 2, delta=.15)
+        s["pole"] = {"«осінь» 388": {"chastka": 0}}
+        self.assertTrue(0 < HO.urozhai_po_smuhakh(s, ur, random.Random(3), 389)[0] < povnyi, "без сівби озимого лишається яре")
+
+    def test_pole_teper_vstyhaie(self):
+        """Двоє й пара волів — двір устигає; один чоловік чи без волів — ні, і рушій питає рішення."""
+        m = stan()
+        t = {p: ohliad(m, p, ph, r) for p, ph, r in (("осінь", "тиха", "388"), ("весна", "звичайна", "389"), ("літо", "звичайне", "389"))}
+        for p, x in t.items():
+            self.assertIn("Поле:", x); self.assertNotIn("! поле:", x, p)
+        next(r for r in m["selo"]["hudoba"] if r[0] == "воли")[1] = "0"
+        x = ohliad(m, "весна", "звичайна", "389")
+        self.assertIn("! поле:", x); self.assertIn("pole_voly", x)
+        m = stan()
+        m["rozbudova"]["ruky"] = [r for r in m["rozbudova"]["ruky"] if r["hto"] == "Свануільда"]
+        self.assertIn("! поле:", ohliad(m, "літо", "звичайне", "389"))
+
+    def test_lito_bez_drov_ne_kholod(self):
+        self.assertEqual(NASL.kholod(self.z_nestacheiu("«літо» 389", drova=1), "«осінь» 389"), 0)
+        self.assertEqual(NASL.kholod(self.z_nestacheiu("«зима» 388/89", drova=1), "«весна» 389"), 1)
+
+    def test_zastaryile_bez_chastky(self):
+        """Старий запис «літо» 388 (борг снопів, частки нема) — не голод восени 388."""
+        self.assertEqual(NASL.holod(stan(), "«осінь» 388"), 0)
 
 
 class Prohin(unittest.TestCase):

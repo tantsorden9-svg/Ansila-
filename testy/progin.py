@@ -120,6 +120,10 @@ def pora_run(p, n, rik, ark, stat):
         koh(m, "ярки")["nar"][str(n)] = ya; koh(m, "баранчики")["nar"][str(n)] = ba; zap(3, "ягнята", vyd="вівці", zmina=ya + ba)
         km = re.search(r"до осені (\d+) курчат", ark); kn = int(km.group(1)) if km else 0
         koh(m, "кури", "кури")["nar"][str(n)] = koh(m, "кури", "кури")["nar"].get(str(n), 0) + kn; zap(5, "курчата", vyd="кури", zmina=kn)
+        pad = m["selo"].get("padizh_sina", {}).get(str(n), {}).get("pravka", {})
+        for nz, c in pad.items():  # зима без сіна: хто не дотяг до трави
+            zniaty(m, nz, c, "впала навесні"); inshe.append({"mis": 3, "shcho": "впали без сіна", "chomu": "прогін", "brak_sina": True})
+        if pad: stat["padizh_sina"] = pad
         for h in zhyvi(m, "бичок"):
             if n - int(h["nar"]) >= 2: h["stat"] = "віл"
     if p == "літо":
@@ -184,7 +188,7 @@ def pora_run(p, n, rik, ark, stat):
     sync(m); 
     # нестача сіна
     for res in NEST.resursy_tysku(tysk):
-        v = "nova_luka" if (POL == "luky" and res == "sino" and p in ("весна", "літо")) else "ne"
+        v = "nova_luka" if (POL == "luky" and res == "sino" and p in ("весна", "літо")) else "pole_toloka" if (POL in ("rozum", "luky") and res == "pole") else "ne"
         d["nestachi"].append({"resurs": res, "vybir": v, "mis": M[0], "chomu": "прогін", **({"perehlyad": "березень"} if v == "ne" else {})})
     # речі
     if POL != "bezdii":
@@ -289,7 +293,9 @@ for i in range(ROKIV):
         r_ = pora_run(p, n, rik, ark, stat)
         if r_: break
         m = load(); stat[p] = {k: kget(m, k) for k in ("зерно", "сіно", "дрова", "сіль")}
-    m = load(); zv = ST.zvedennia(m["selo"]["stado"])
+    m = load(); stat["pole"] = {k: v["chastka"] for k, v in m["selo"].get("pole", {}).items() if str(rik) in k or str(rik - 1) in k}
+    stat["nest"] = {k: {z: v[z].get("chastka") for z in v} for k, v in m["selo"].get("nestacha_pory", {}).items() if k in m["znos"]["zapysani_pory"][-4:] and v}
+    zv = ST.zvedennia(m["selo"]["stado"])
     stat.update({"stado": zv, "ekv": round(Y.vrkh_ekv(m, rik, 8)[0], 1), "syr": kget(m, "сир"), "dushi": m["selo"]["dushi"], "luky": NEST.sinokis(m), "znos": {r[0]: r[1] for r in m["znos"]["hrupy"]}, "roz_kb": FM.stat().st_size // 1024})
     log["roky"].append(stat)
     json.dump(log, open(OUT, "w"), ensure_ascii=False, indent=1)

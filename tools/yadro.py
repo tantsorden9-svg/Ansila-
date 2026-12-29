@@ -37,6 +37,7 @@ import stado as STADO  # noqa: E402  вік і стадії худоби (khudob
 import budova as BUDOVA  # noqa: E402  будова й розбудова (doslidzhennya/budova.md §7)
 import rechi as RECHI  # noqa: E402  міцність кожної речі (doslidzhennya/rechi-sluzhba.md; Ден 14.12.2026)
 import nestachi as NEST  # noqa: E402  нестача → варіанти дії (Ден, 15.12.2026; nestachi-dani.json)
+import naslidky as NASL  # noqa: E402  наслідки нестачі; руки й воли в полі (29.12.2026)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FY = ROOT / "doslidzhennya" / "yadro" / "yadro-dani.json"
@@ -237,6 +238,7 @@ def syr_za_misiats(y, m, rik, mis):
     nadlyshok = (doini(m, rik) * na_den - dushi(m) * PYTTIA_NA_DUSHU) * 30
     lin = liniia(m, "молоко") or {}
     ruky = MEZHA_SYRU_LITO * lin.get("syrovarky", 1) + MEZHA_POMICHNYTSI * lin.get("pomichnytsi", 0)
+    nadlyshok = (nadlyshok / 30 + dushi(m) * PYTTIA_NA_DUSHU) * 30 * NASL.moloko(m, rik) - dushi(m) * PYTTIA_NA_DUSHU * 30  # голодна зима — менше молока
     return max(0.0, min(nadlyshok / VIDRA_NA_HOLOVKU, ruky / len(z["popovnennia"][0]["misiatsi"])))
 
 
@@ -364,7 +366,8 @@ def pora(args):
                     zi_snopiv += min(-x2, max(x, 0) - x2, v)
             x = x2
         if kin_mis and x < 0:  # нестача за всю пору, а не лише за перший місяць без запасу
-            nestacha[zid] = {"brakuie": round(-x, 2), "z": kin_mis, **({"zi_snopiv": round(zi_snopiv, 2)} if zi_snopiv else {})}
+            potreba_ = sum((v or 0) + dv for v, (dv, _) in zip(mis_v, dod))
+            nestacha[zid] = {"brakuie": round(-x, 2), "z": kin_mis, "chastka": round(min(max(-x - zi_snopiv, 0) / potreba_, 1), 2) if potreba_ else 0, **({"zi_snopiv": round(zi_snopiv, 2)} if zi_snopiv else {})}
             tysk.append(f"{z['nazva']}: СКІНЧИТЬСЯ в {MIS[kin_mis]} (бракує ≈{-x:.2f} {z['odynytsia']} до кінця пори)"
                         + (f"; з них ≈{zi_snopiv:.2f} — з перших снопів, відняти при звозі" if zi_snopiv else ""))
         kinec[zid] = x
@@ -478,6 +481,12 @@ def pora(args):
     # будова: руки пори, ТРЕБА/МОЖНА, наперед (doslidzhennya/budova.md §7)
     zn_ch = {r_[0]: chyslo(r_[1]) for r_ in m.get("znos", {}).get("hrupy", [])}
     tysk += BUDOVA.plan(m, y, pora_, misy, roky, pohoda, zn_ch, tysk, k, znak_pory(pora_, args), druha)
+    # поле: чи стане рук і тягла на сівбу й жнива (tools/naslidky.py; рішення Дена 29.12.2026)
+    znak_ = znak_pory(pora_, args)
+    pole_ = NASL.pole(m, pora_, roky, zn_ch, znak_) if len(misy) == 3 else None
+    if pole_:
+        print(f"Поле: {'жнива' if pora_ == 'літо' else 'сівба'} — треба ≈{pole_['treba']:.0f} л-д, свої руки дають ≈{pole_['ye']:.0f}; тягло — на {pole_['tiahlo']:.0%} смуг")
+        tysk += NASL.pole_tysk(pole_, pora_)
     print("\n── Тиск (рішення — за персонажем; рушій не вирішує) ──")
     print("\n".join("! " + t for t in tysk) if tysk else "нема")
     bud_ = m.get("rozbudova", {}).get("budivli", {})
@@ -500,6 +509,11 @@ def pora(args):
             sys.exit(f"\n!!! Нічого не записано: на нестачу ({', '.join(bez)}) вибору персонажа нема. Спершу:\n"
                      f"    python3 tools/nestachi.py vybir <ресурс> <id|ne> --pora {pora_} --rik … --mis M --chomu \"…\" [--perehlyad \"<місяць>\"]\n"
                      "  (або ключ «nestachi» у файлі рішень пори); варіанти — вище, «Нестача → дія». Тоді вже --zapysaty.")
+        if pole_:
+            r_ = next(iter(NEST.zapysano(m, znak_, "pole")), {})
+            v_ = next((v for v in NEST.dani()["resursy"]["pole"]["vybory"] if v["id"] == r_.get("vybir")), None)
+            m["selo"].setdefault("pole", {"_pro": "Яку частку поля двір засіяв (осінь — озиме, весна — яре) і зжав (літо) — від рук, волів і вибору персонажа (tools/naslidky.py) [МОДЕЛЬ]. Урожай року множиться на це (hospodarstvo.py rik)."})[znak_] = \
+                {**NASL.pole_z_vyborom(pole_, v_), **({"vybir": v_["id"]} if v_ else {})}
         zapys(m, kinec, nove_zn, pora_, args, tysk, nove_rechi, nestacha)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")

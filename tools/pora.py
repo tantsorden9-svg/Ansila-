@@ -322,6 +322,15 @@ def zminy_pory(p, d, m, poch):
             dod(pr["holovy"], -pr["skilky"], nz, bz(zz))
         if pr.get("zerno"):
             dod("zerno", -pr["zerno"], nz, bz(zz))
+    pad = m["selo"].get("padizh_sina", {}).get(str(p.n), {}) if p.p == "весна" else {}
+    if pad.get("pravka"):
+        zz = [x for x in d.get("inshe", []) if x.get("brak_sina")]
+        if not zz:
+            o.append("після зими без сіна впали голови (" + ", ".join(f"{k_} −{v}" for k_, v in pad["pravka"].items())
+                     + ") — нема запису в «inshe» з \"brak_sina\": true; зняти зі stado й hudoba руками")
+        else:
+            for k_, v in pad["pravka"].items():
+                dod(k_, -v, "зима без сіна")
     nah = NAH.nahoda_pory(m, p.znak) or {}
     pr = (nah.get("rishennia") or {}).get("pravka")
     if pr:

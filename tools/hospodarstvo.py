@@ -17,6 +17,7 @@ import json, pathlib, random, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import stado as STADO  # noqa: E402  вік і стадії худоби (khudoba-vik.md §7)
+import naslidky as NASL  # noqa: E402  наслідки нестачі, руки й воли в полі
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 F = ROOT / "state" / "mayno.json"
@@ -52,9 +53,11 @@ def pokaz(d):
     print(f"Ансіла (на {d['na_datu']['ansila']}): запаси — " + "; ".join(f"{n} {q}" for n, q, _ in d["ansila"]["zapasy"]))
 
 
-def narodzh(r, sd, vesna):
+def narodzh(r, sd, vesna, bez_sina=0.0):
     """Отел і окіт навесні року vesna за віком і стадією (khudoba-vik.md §7.1.3): отел — корови 3+ і покриті телиці,
-    імовірність зі стадії; окіт — лише вівці-самиці 2+; стать і загибель — кидок. Нові голови — нар. vesna."""
+    імовірність зі стадії; окіт — лише вівці-самиці 2+; стать і загибель — кидок. Нові голови — нар. vesna.
+    bez_sina — частка сіна, якої забракло взимку (naslidky.py): приплід рідший, молодняк гине частіше."""
+    k_o, k_ya, k_m = 1 - NASL.OTEL * bez_sina, 1 - NASL.OKIT * bez_sina, 1 + NASL.MOLODNIAK * bez_sina
     st = STADO.stadii()
     tel, opys = [], []
     for h in sd.get("holovy", []):
@@ -70,9 +73,9 @@ def narodzh(r, sd, vesna):
             p = next(z["otel"] for z in st["ВРХ"] if z.get("stat") == "корова" and "otel" in z)  # первістка — як корова в силі
         else:
             continue
-        if r.random() < p:
+        if r.random() < p * k_o:
             stat = "телиця" if r.random() < 0.5 else "бичок"
-            pomer = r.random() < 0.15
+            pomer = r.random() < 0.15 * k_m
             tel.append((h["id"], stat, pomer))
         else:
             opys.append(f"{h['id']} ({v} весен, імов. {p:g}) — яловіла")
@@ -89,9 +92,9 @@ def narodzh(r, sd, vesna):
             z = STADO.stadiia(st, "вівця", k["stat"], v)
             p = z.get("okit", 0) if z else 0
             for _ in range(n if p else 0):
-                if r.random() < p:
+                if r.random() < p * k_ya:
                     for _j in range(1 + (r.random() < 0.2)):
-                        yag.append(("ярка" if r.random() < 0.5 else "баранчик", r.random() < 0.2))
+                        yag.append(("ярка" if r.random() < 0.5 else "баранчик", r.random() < 0.2 * k_m))
     print(f"Отел {vesna} (за віком, selo.stado): {len(tel)} телят, з них загинуло {sum(x[2] for x in tel)}"
           + (": " + "; ".join(f"{i} → {s}{' († при отелі)' if pm else ''}" for i, s, pm in tel) if tel else "")
           + (f"; яловіли: {', '.join(opys)}" if opys else ""))
@@ -104,7 +107,7 @@ MIRA_SMUHY = 4.0     # міри чистими на цілу смугу в се�
 PISLIA_PARU = 1.3
 
 
-def urozhai_po_smuhakh(s, ur, r):
+def urozhai_po_smuhakh(s, ur, r, rik=None):
     """Урожай = сума по смугах selo.dilianky.smuhy (§5.3); без ділянок — стара база BAZA_ZERNA. → (міри, рядки)."""
     smuhy = s.get("dilianky", {}).get("smuhy")
     if not smuhy:
@@ -119,8 +122,11 @@ def urozhai_po_smuhakh(s, ur, r):
         ms = chyslo(sm.get("mira_seredni"))
         ch = chyslo(sm.get("chastka"))
         x = (ms if ms is not None else MIRA_SMUHY * (ch if ch is not None else 1)) * ur[1] * k * r.uniform(0.85, 1.15)
+        kp = NASL.urozhai_koef(s, sm, rik) if rik else 1.0  # скільки цієї смуги засіяли й зжали (selo.pole)
+        x *= kp
         vse += x
-        ryad.append(f"{sm['id']} {x:.1f}" + (" (після пару ×1,3)" if k > 1 else ""))
+        ryad.append(f"{sm['id']} {x:.1f}" + (" (після пару ×1,3)" if k > 1 else "")
+                    + (f" (рук чи волів не стало ×{kp:g})".replace(".", ",") if kp < 1 else ""))
     return round(vse, 1), ryad
 
 
@@ -266,7 +272,7 @@ def rik(d, rik_, kat=None):
         ur = next(u for u in UROZHAI if u[0] == kat)
     else:
         ur = r.choices(UROZHAI, [w for *_, w in UROZHAI])[0]
-    zerno, po_smuhakh = urozhai_po_smuhakh(s, ur, r)
+    zerno, po_smuhakh = urozhai_po_smuhakh(s, ur, r, rik_)
     lyudy = s.get("dushi") or len(s["lyudy"])  # dushi — скільки їсть із цього двору (рядки lyudy можуть описувати й сусідні двори)
     potreba = lyudy * NORMA
     print(f"=== Господарство {rik_}/{rik_ + 1} (двір у селі; кидок) ===")
@@ -337,7 +343,12 @@ def pryplid(d, vesna):
     seed = random.Random().getrandbits(32)
     r = random.Random(seed)
     print(f"Приплід — «весна» {vesna}; seed {seed} (tools/hospodarstvo.py)")
-    narodzh(r, s["stado"], vesna)
+    bs = NASL.bez_sina(d, vesna)
+    skilky, opys, _, sd = NASL.padizh(r, s["stado"], vesna, bs)
+    if bs:
+        print(f"Зимою забракло ≈{bs:.0%} сіна: до трави не дотягли — " + ("; ".join(opys) if opys else "ніхто не впав, але стадо худе"))
+        s.setdefault("padizh_sina", {"_pro": "Худоба, що впала навесні після зими без сіна (naslidky.py; кидок — разом із приплодом). Зняти руками зі stado й hudoba, запис у «inshe» з \"brak_sina\": true, vyd і zmina."})[str(vesna)] = {"chastka": bs, "pravka": skilky, "khto": opys}
+    narodzh(r, sd, vesna, bs)
     ptytsia_rik(s, r)
     z[str(vesna)] = seed
     F.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

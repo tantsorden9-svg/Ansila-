@@ -44,6 +44,7 @@ TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 import kalendar  # noqa: E402
+import naslidky as NASL  # noqa: E402  голод і холод минулої пори (29.12.2026)
 FZ = ROOT / "state" / "zdorovya.json"
 FL = ROOT / "state" / "lyudy.json"
 if hasattr(sys.stdout, "reconfigure"):
@@ -369,7 +370,7 @@ def vik_pory(h, v, k, mis_vik=None):
     return v
 
 
-def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False, posh=(), v_seli=True):
+def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False, posh=(), v_seli=True, toi_holod=0.0, toi_kholod=0.0):
     """Шанс померти цієї пори й чому. v — вік у роках (за березневим правилом); немовля, заведене рушієм, — за порами
     від народження; мала дитина без k_nar — за місяцями від народження (mis_vik), бо березневе правило тримає «вік 0» до 20 місяців."""
     from svit import shans_smerti
@@ -407,6 +408,12 @@ def shans_smerti_pory(h, v, p_, k, holod=False, mis_vik=None, maty_pomerla=False
         ch = (ch + ", " if ch else "") + f"вирівняно на середнє віку ÷{norma_smerti(v):g}"
     if ch:
         chomu.append(ch)
+    # нестача, що лишилась із минулої пори (naslidky.py): до ×1,5 голод, до ×1,2 холод; ×1,2 --holod тут не подвоювати
+    n_h = max(1 + NASL.SMERT_HOLOD * toi_holod, 1.2 if holod else 1.0) / (1.2 if holod else 1.0)
+    for n_, sl in ((n_h, "голодна минула пора"), (1 + NASL.SMERT_KHOLOD * toi_kholod, "холодна хата минулої пори")):
+        if n_ > 1:
+            m *= n_
+            chomu.append(f"{sl} ×{n_:.2f}".replace(".", ","))
     q_rik = min(q * m, 0.95)
     hrupa = "діти" if (v is not None and v < 15) or (k_nar is not None and k - k_nar <= 4) else "50+" if (v is not None and v >= 50) else "дорослі"
     w = VAHA_PORY[hrupa][p_]
@@ -489,7 +496,7 @@ def pohoda_mnozhnyk(p_, pohoda, liniia):
     return syryi(pohoda) / serednie
 
 
-def oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh, pohoda=None):
+def oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh, pohoda=None, toi_holod=0.0, toi_kholod=0.0):
     """Кроки 0–1 кидка пори для однієї людини: тяжкі ознаки минулих пір → хронічне чи ні; нові ознаки пори
     (міцність, вік, голод, хронічна лінія, пошесть, погода). Повертає рядки для друку; h змінює."""
     ryadky = []
@@ -516,7 +523,8 @@ def oznaky_pory(h, v, p_, k, mis_kod, kod, holod, posh, pohoda=None):
     for shcho, liniia, base, dlia, f_h in TABL[p_]:
         if not komu(dlia, v):
             continue
-        p = base * f_m * f_v * (f_h if holod else 1.0) * pohoda_mnozhnyk(p_, pohoda, liniia)
+        p = base * f_m * f_v * (f_h if holod else 1 + (f_h - 1) * toi_holod) * pohoda_mnozhnyk(p_, pohoda, liniia)
+        p *= 1 + toi_kholod * NASL.KHOLOD_LINII.get(liniia, 0)  # холодна хата минулої пори
         if liniia in khronichni(h):
             p *= 2
         if any(x["liniia"] == liniia for x in posh):
@@ -590,6 +598,13 @@ def pora(args):
             print("У mayno.json нема selo.yidtsi (хто їсть із комори) — голод не кидаю нікому. Впиши й кинь знову."); sys.exit(1)
         print("Голод — лише тим, хто їсть із комори двору: " + ", ".join(sorted(holod_khto))
               + "; решта (село, двір reiks, далека рідня) — без голоду: їхня комора не рахується")
+    # що лишилось незакритим минулої пори, те вертається тепер (рішення Дена 29.12.2026, «Помірно»)
+    mm, yid = json.loads((ROOT / "state" / "mayno.json").read_text(encoding="utf-8")), yidtsi()
+    pop = NASL.poperednia(f"«{p_}» {rik}")
+    toi = (NASL.holod(mm, f"«{p_}» {rik}"), NASL.kholod(mm, f"«{p_}» {rik}"))
+    for x_, sl_ in zip(toi, ("голод", "холод у хаті")):
+        if x_:
+            print(f"Минула пора {pop}: {sl_} — незакрито ≈{x_:.0%} потреби; хворіють і слабнуть ті, хто живе з комори двору")
     import svit
     v_seli = set(svit.zhyvi_v_seli(rik=rik_pory(p_, rik)))
     zhyvi = []
@@ -616,7 +631,7 @@ def pora(args):
         vk = vik_pory(h, v, k, mis_vik)  # березневе правило тримає «0» до 20 місяців — кидок рахує справжнім віком
         posh_l = posh if imya in v_seli else []  # пошесть — у селі; хто далеко, того не б'є
         holod_i = imya in holod_khto  # голод — лише тим, хто їсть із комори двору
-        ryadky = oznaky_pory(h, vk, p_, k, mis_kod, kod, holod_i, posh_l, pohoda)
+        ryadky = oznaky_pory(h, vk, p_, k, mis_kod, kod, holod_i, posh_l, pohoda, *(toi if imya in yid else (0.0, 0.0)))
         ryadky += oznaka_udaru(h, vk, p_, k, mis_kod, kod)
         # 3. вагітність і пологи
         ryadky += vahitnist(h, imya, v, k, p_, rik, mis_kod, holod_i, z)
@@ -625,7 +640,7 @@ def pora(args):
         if smert_tut and not h.get("smert"):
             hm = z["lyudy"].get(h.get("maty") or "", {})
             q, chomu = shans_smerti_pory(h, v, p_, k, holod_i, mis_vik,
-                                         bool(hm.get("smert") or hm.get("pomre_pory")), posh_l, imya in v_seli)
+                                         bool(hm.get("smert") or hm.get("pomre_pory")), posh_l, imya in v_seli, *(toi if imya in yid else (0.0, 0.0)))
             kyd = R.random()  # число кидка — у журнал, щоб смерть (і не-смерть) можна було перевірити
             smert_kyd = f" (смерть: шанс {q:.2%}, кидок {kyd:.4f})"
             if kyd < q:
@@ -635,7 +650,7 @@ def pora(args):
                 pz = [x for x in posh_l if v_hrupi(vk, x.get("hrupa", []))]
                 if pz:  # чи вбила пошесть: кидок за її часткою в шансі пори
                     q_bez = shans_smerti_pory(h, v, p_, k, holod_i, mis_vik,
-                                              bool(hm.get("smert") or hm.get("pomre_pory")), [], True)[0]
+                                              bool(hm.get("smert") or hm.get("pomre_pory")), [], True, *(toi if imya in yid else (0.0, 0.0)))[0]
                     if R.random() < (q - q_bez) / q:
                         h["pomre_pory"]["poshest"] = {"shcho": pz[0]["shcho"], "liniia": pz[0]["liniia"]}
                         ryadky.append(f"    причина — пошесть «{pz[0]['shcho']}» (лінія «{pz[0]['liniia']}»; smert візьме її)")

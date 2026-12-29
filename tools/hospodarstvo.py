@@ -36,9 +36,7 @@ BAZA_ZERNA = 10      # мір чистими після насіння й дан
 NORMA = 4            # мір на дорослого на рік (міра ≈ три місяці хліба; узгоджено 30.11.2026)
 
 
-def chyslo(s):
-    m = re.search(r"\d+(?:[.,]\d+)?", str(s))
-    return float(m.group(0).replace(",", ".")) if m else None
+from chysla import chyslo  # noqa: E402  єдиний читач чисел стану
 
 
 def load():
@@ -78,7 +76,11 @@ def narodzh(r, sd, vesna):
         else:
             opys.append(f"{h['id']} ({v} весен, імов. {p:g}) — яловіла")
     yag = []
-    for k in sd.get("kohorty", []):
+    baran = (any(k.get("vyd") == "вівця" and k.get("stat") in ("баран", "баранчики") and sum(k["nar"].values()) > 0 for k in sd.get("kohorty", []))
+             or sd.get("baran_zboku") == vesna)  # чужий баран восени — рішення персонажа: selo.stado.baran_zboku = рік весни окоту
+    if not baran:
+        print(f"Барана нема (ні свого, ні взятого: selo.stado.baran_zboku) — окоту {vesna} не буде")
+    for k in sd.get("kohorty", []) if baran else []:
         if k.get("vyd") != "вівця" or k.get("stat") not in STADO.SAMYTSI_OVETS:
             continue
         for nar, n in k["nar"].items():
@@ -271,7 +273,7 @@ def rik(d, rik_, kat=None):
     print(f"  Дефіцит ≈{round(potreba - zerno, 1)} мір — закривати: молоко/сир, риба, город, забій, обмін, срібло (1 денарій ≈ 2 міри)")
     sd = s.get("stado")
     if sd:
-        narodzh(r, sd, rik_ + 1)
+        print(f"Отел, окіт і виводок {rik_ + 1} — кидок НАВЕСНІ, на тих, хто перезимував: tools/pora.py kydky весна")
     else:  # старий рахунок — двір без selo.stado
         kor = int(hud.get("корови", 0))
         tel = sum(r.random() < 0.7 for _ in range(kor))
@@ -282,8 +284,6 @@ def rik(d, rik_, kat=None):
         print(f"Отел: {tel} телят, з них загинуло {tel_pom}; окіт: {yag} ягнят, загинуло {yag_pom}")
     print("Лихо двору (вовки, яма, злодій, падіж, пожежа) — кожну пору окремо: tools/lykho.py через tools/pora.py kydky")
     rn = rynok_roku(d, ur[0], r) if d.get("tsiny_roku") else None
-    if sd:
-        ptytsia_rik(s, r)
     if s.get("linii"):
         liniyi_rik(d, s, rn, r)
         if s.get("vyroby"):
@@ -325,6 +325,23 @@ def doroha(dniv, rezhym):
         print(f"  день {den}: {r.choices(podii, vagy)[0]}")
 
 
+def pryplid(d, vesna):
+    """Отел, окіт і виводок птиці весни vesna — раз, коли зима вже минула: зарізана в листопаді корова теля не дасть."""
+    s = d["selo"]
+    if not s.get("stado"):
+        return
+    z = s.setdefault("pryplid", {"_pro": "Кидок приплоду навесні (hospodarstvo.py pryplid через pora.py kydky весна): рік → зерно кидка. Раз на рік; числа — journal/kydky.md «Приплід — …»."})
+    if str(vesna) in z:
+        sys.exit(f"!!! Приплід {vesna} уже кинуто (journal/kydky.md, «Приплід — «весна» {vesna}») — не перекидати.")
+    seed = random.Random().getrandbits(32)
+    r = random.Random(seed)
+    print(f"Приплід — «весна» {vesna}; seed {seed} (tools/hospodarstvo.py)")
+    narodzh(r, s["stado"], vesna)
+    ptytsia_rik(s, r)
+    z[str(vesna)] = seed
+    F.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def perevir(d):
     for k in ("ansila", "selo", "dvir_reiks", "demohrafiya_dvoru", "rik_za_rokom", "na_datu"):
         assert k in d, f"нема поля {k}"
@@ -342,6 +359,7 @@ def _main_body():
     if cmd == "pokaz": pokaz(d)
     elif cmd == "perevir": perevir(d)
     elif cmd == "rik" and len(sys.argv) > 2: rik(d, int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None)
+    elif cmd == "pryplid" and len(sys.argv) > 2: pryplid(d, int(sys.argv[2]))
     elif cmd == "doroha" and len(sys.argv) > 3: doroha(int(sys.argv[2]), sys.argv[3])
     else: print(__doc__); sys.exit(2)
 
@@ -349,8 +367,11 @@ def _main_body():
 if __name__ == "__main__":
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     import kydky_log
-    _t = kydky_log.start()
-    try:
+    if len(sys.argv) < 2 or sys.argv[1] in ("pokaz", "perevir"):  # перегляд і перевірка — не кидки, у журнал не пишуть
         _main_body()
-    finally:
-        kydky_log.finish(_t)
+    else:
+        _t = kydky_log.start()
+        try:
+            _main_body()
+        finally:
+            kydky_log.finish(_t)

@@ -222,7 +222,7 @@ def tysk_z_vyvodu(t):
 
 
 MIS_NOM = {v: k for k, v in MIS.items()}
-ZHNYVA_Z = 7  # жнива — липень (pobut.md): з липня їдять нове зерно з перших снопів, хоч звіз — восени
+ZHNYVA_Z = Y.ZHNYVA_Z
 
 
 def mis_tysku(t):
@@ -260,6 +260,10 @@ PRAVKA_NESTACHI = {
 HOLOVY = ("корови", "воли", "молодняк ВРХ", "вівці", "коні")
 # Запаси, які звіряються так само, як голови: рядок комори (сіль — ще й у selo.rechi) → ключ знімка
 ZAPASY = {"зерно": "zerno", "сіно": "sino", "дрова": "drova", "сіль": "sil"}
+
+# Вибір на нестачу, після якого запас мусить прибути (скільки — запис у «inshe» з vyd і zmina)
+PRYBUTOK = {"kupyty": "сіно", "zymivlia": "сіно", "zerno_vyminiaty": "зерно", "zerno_pozychyty": "зерно",
+            "drova_rubaty": "дрова", "drova_vyminiaty": "дрова", "drova_vliku": "дрова"}
 
 
 def chysla_dvoru(m):
@@ -378,9 +382,10 @@ def pravky_lykha(p, d, m):
         if rizn_hol > hi_hol - 1 + 0.01:
             o.append(f"нестача → різати чи продати: голів на початку пори {poch.get('hudoba', 0):g}, зараз {zaraz['hudoba']:g} "
                      f"(зміна {rizn_hol:+g}); інші джерела пори вже дають {hi_hol:+g} — під ніж чи на продаж мусить піти ще хоч одна голова")
-    if vybory & {"kupyty", "zymivlia"} and "sino" in poch \
-            and not any(x.get("vyd") == "сіно" and isinstance(x.get("zmina"), (int, float)) and x["zmina"] > 0 for x in d.get("inshe", [])):
-        o.append("нестача → купити чи зимівля: сіна мусить прибути — запиши скільки в «inshe»: {\"vyd\": \"сіно\", \"zmina\": +N, …}")
+    for v in sorted(vybory & set(PRYBUTOK)):
+        n = PRYBUTOK[v]
+        if ZAPASY[n] in poch and not any(x.get("vyd") == n and isinstance(x.get("zmina"), (int, float)) and x["zmina"] > 0 for x in d.get("inshe", [])):
+            o.append(f"нестача → {v}: «{n}» мусить прибути — запиши скільки в «inshe»: {{\"vyd\": \"{n}\", \"zmina\": +N, …}}")
     if o:
         o.append("(зміна, якої не дали кидки — ягнята, торг, сінокіс, рубка: у «inshe» {\"vyd\": \"вівці\" (чи інший рядок худоби, або зерно|сіно|дрова|сіль), \"zmina\": ±N, \"shcho\": …, \"chomu\": …}; "
                  "\"bez_zminy\": \"чому\" у записі джерела — лише коли втрати справді не було, напр. відкупились іншим)")
@@ -426,8 +431,15 @@ def kydky(p):
         stop(f"попередню пору {pp.znak} ще не записано (остання — {zn['zapysani_pory'][-1]}). Пори — по черзі.")
     if p.p == "осінь" and p.kod not in ZD.load().get("pory", {}) and not zviz_vneseno(m, p.n):
         stop(f"звозу {p.n} в коморі нема. Осінь кидати лише після звозу: урожай {p.n} — з аркуша року {p.rik_ark} (§1), "
-             f"чистими (мінус насіння, частка reiks, з'їдене з перших снопів) — вписати в mayno.json selo.komora «зерно» "
+             f"чистими (мінус насіння, частка reiks, з'їдене з перших снопів ≈{Y.borh_zi_snopiv(m, p.n):.2f} — писати «… − N з'їдено до звозу») — вписати в mayno.json selo.komora «зерно» "
              f"з «звіз {p.n} — …» і в «inshe» файлу рішень; тоді kydky знову. Інакше голод у кидку здоров'я буде хибним.")
+    borh = Y.borh_zi_snopiv(m, p.n) if p.p == "осінь" and p.kod not in ZD.load().get("pory", {}) else 0
+    if borh > 0.05:
+        ryad = " ".join(map(str, next(r for r in m["selo"]["komora"] if r[0] == "зерно")[1:])).split(f"звіз {p.n}", 1)[-1]
+        z_ = re.search(r"(\d+(?:[.,]\d+)?)\s+з'їдено до звозу", ryad)
+        if not z_ or float(z_.group(1).replace(",", ".")) < borh - 0.05:
+            stop(f"звіз {p.n} внесено без боргу: улітку з перших снопів з'їдено ≈{borh:.2f} міри (selo.nestacha_pory). "
+                 f"Відняти від звозу й написати в рядку «зерно»: «звіз {p.n} — … − {borh:.2f} з'їдено до звозу …»; тоді kydky знову.")
     if "pochatok" not in hid(p):
         # знімок — ПІСЛЯ перевірок (аркуш, черга пір, звіз осені): інакше зупинений запуск лишав знімок без звозу
         # (осінь 387: «зерно на початку пори 0»), і фаза Б рахувала звіз як втрату; до ручних правок комори й стада
@@ -472,6 +484,15 @@ def kydky(p):
         r = run(["tools/zdorovya.py", "smert", imya, "--pora", p.p, "--rik", str(p.n)])
         if r.returncode:
             stop(f"кидок смерті «{imya}» не пройшов")
+    if p.p == "весна" and mayno()["selo"].get("stado"):
+        if str(p.n) in mayno()["selo"].get("pryplid", {}):
+            i = next((i for i, l in enumerate(kydky_ryadky(), 1) if l.startswith(f"Приплід — «весна» {p.n}")), None)
+            print(f"\n4б) Приплід {p.n} — уже кинуто" + (f" (journal/kydky.md:{i})" if i else ""))
+        else:
+            print("\n4б) Приплід — отел, окіт, виводок (кидок на тих, хто перезимував):")
+            r = run(["tools/hospodarstvo.py", "pryplid", str(p.n)])
+            if r.returncode:
+                stop("кидок приплоду не пройшов — нічого далі не кидаю")
     # 6. лихо двору — після огляду рушія (тиск сіна), до нагоди
     ly = LYKHO.lykho_pory(mayno(), p.znak)
     if ly:
@@ -581,6 +602,20 @@ def chytaty_rishennia(p):
     return d
 
 
+def mertvi_v_teksti(t, p):
+    """Імена померлих до цієї пори в тексті «хто» (коли живого з тим самим ім'ям нема)."""
+    t = str(t or "")
+    z = ZD.load()["lyudy"]
+    dl = json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8"))
+    mer, zhy = set(), set()
+    for x in dl.get("lyudy", []) + dl.get("bez_viku", []):
+        im = x["imya"].split(" (")[0].strip()
+        h = z.get(x["imya"], {})
+        tsieiu = h.get("pomre_pory", {}).get("k") == ZD.indeks(p.p, p.n)  # помирає цієї пори — до свого місяця ще міг
+        (zhy if tsieiu or not ZD.mertvyi(x, h) else mer).add(im)
+    return [im for im in sorted(mer - zhy) if re.search(rf"(?<![\w'’]){re.escape(im)}(?![\w'’])", t)]
+
+
 def pomylky_rishen(p, d, m):
     pom = []
     imena = {r["rich"]: r for r in RECHI.spys(m)}
@@ -607,6 +642,8 @@ def pomylky_rishen(p, d, m):
         chomu_ok(x, de)
         if x.get("dija") == "lahodyty" and not str(x.get("khto", "")).strip():
             pom.append(f"{de}: lahodyty без khto")
+        for im in mertvi_v_teksti(x.get("khto"), p):
+            pom.append(f"{de}: khto — {im} вже помер(ла); мертві не працюють")
         if x.get("dija") == "nova" and not str(x.get("zvidky", "")).strip():
             pom.append(f"{de}: nova без zvidky (хто зробив, за що виміняли)")
         if r:
@@ -800,8 +837,8 @@ def zapys(p):
         pidsumok_i_karkas(p)
         return
     if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak) \
-            or not NAH.nahoda_pory(m, p.znak) or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
-        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, лихо двору, нагода, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
+            or (p.p == "весна" and m["selo"].get("stado") and str(p.n) not in m["selo"].get("pryplid", {})) or not NAH.nahoda_pory(m, p.znak) or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
+        stop(f"кидки пори ще не всі (випадки з речами, здоров'я, приплід навесні, лихо двору, нагода, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)
     bez = [i for i, h in z["lyudy"].items() if h.get("pomre_pory", {}).get("k") == k and not h.get("smert")]

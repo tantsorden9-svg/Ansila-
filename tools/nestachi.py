@@ -71,6 +71,8 @@ def resursy_tysku(tysk):
     d = dani()["resursy"]
     o = []
     for rid, r in d.items():
+        if rid == "zerno":  # з липня їдять нове зерно з перших снопів — це борг звозові, не голод
+            tysk = [t for t in tysk if not re.search(r"СКІНЧИТЬСЯ в (лип|серп)\.", t)]
         if any(t.startswith(r["tysk_pochatok"] + ":") and ("бракує" in t or "СКІНЧИТЬСЯ" in t or "поганий рік" in t) for t in tysk):
             o.append(rid)
     return o
@@ -207,7 +209,8 @@ def dobryi_khvist(v, znak, rid, seed=None):
 def nova_luka(m, v, rik, nazva=None):
     k = v["kydok"]
     rik_n = int(re.match(r"\d+", rik).group())
-    nazva = nazva or f"нова лука {rik_n}"
+    bulo = sum(1 for l in m["selo"]["dilianky"]["luky"] if l.get("z_roku") == rik_n)
+    nazva = nazva or f"нова лука {rik_n}" + (f", {bulo + 1}-а" if bulo else "")
     pyt = f"{k['pytannia']} — «{nazva}», {rik_n}"
     c = [sys.executable, str(ROOT / "tools" / "dod.py"), pyt] + [f"{n}={w}" for n, w in k["varianty"].items()] + ["--chomu", k["chomu"]]
     r = subprocess.run(c, capture_output=True, text=True, cwd=ROOT)
@@ -217,6 +220,8 @@ def nova_luka(m, v, rik, nazva=None):
         sys.exit("кидок трави не пройшов (dod.py) — луку не записано")
     trava = vyp.group(1).strip()
     lid = f"luka-{rik_n}"
+    ye = {l["id"] for l in m["selo"]["dilianky"]["luky"]}
+    lid = next(x for x in [lid] + [f"{lid}-{i}" for i in range(2, 99)] if x not in ye)
     m["selo"]["dilianky"]["luky"].append({
         "id": lid, "nazva": nazva, "zvidky": f"освоєна {rik_n} — вибір на нестачу сіна [nestachi.py; кидок трави — journal/kydky.md]",
         "kopytsi": k["kopytsi"][trava], "trava": trava, "z_roku": rik_n,

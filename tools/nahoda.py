@@ -19,6 +19,7 @@ import json, pathlib, random, re, secrets, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kalendar  # noqa: E402  спільний календар (пори, місяці, вік)
+from chysla import chyslo  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -102,8 +103,7 @@ def _riadky(x):
 
 
 def _kilkist(s):
-    z = re.search(r"\d+(?:[.,]\d+)?", s)
-    return float(z.group().replace(",", ".")) if z else 0.0
+    return chyslo(s) or 0.0
 
 
 def diyi(m, pora_, n):

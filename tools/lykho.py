@@ -24,6 +24,7 @@ import json, pathlib, random, re, secrets, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kalendar  # noqa: E402
+from chysla import chyslo  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FD = ROOT / "doslidzhennya" / "yadro" / "lykho-dani.json"
@@ -181,8 +182,7 @@ def lykho_pory(m, zn):
 
 
 def _chyslo(s):
-    z = re.search(r"\d+(?:[.,]\d+)?", str(s))
-    return float(z.group().replace(",", ".")) if z else 0.0
+    return chyslo(s) or 0.0
 
 
 # ── захисти двору (зі стану, без кубиків) ──

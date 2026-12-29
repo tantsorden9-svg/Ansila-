@@ -14,6 +14,9 @@ zapusk() {  # назва команда…
 }
 ( VIDOMI=1 python3 -m unittest testy.test_rushii > "$TYM/testy.log" 2>&1; echo $? > "$TYM/testy.kod" ) &
 zapusk maino      python3 -I tools/hospodarstvo.py perevir &
+zapusk rushii     python3 -I tools/yadro.py perevir &
+zapusk lykho      python3 -I tools/lykho.py perevir &
+zapusk nahoda     python3 -I tools/nahoda.py perevir &
 zapusk zdorovya   python3 -I tools/zdorovya.py perevir &
 zapusk imena      python3 -I tools/imena.py perevir &
 zapusk pislya     python3 -I tools/pislya_hlavy.py &

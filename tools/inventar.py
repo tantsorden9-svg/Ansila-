@@ -370,15 +370,7 @@ def ikona(nazva, prymitka=""):
     return "mishok"  # невідоме — мішок
 
 
-def chyslo(s):
-    s = str(s)
-    m = re.search(r"\d+(?:[.,]\d+)?", s)
-    if m:
-        return float(m.group(0).replace(",", "."))
-    for zn, v in (("½", .5), ("¼", .25), ("¾", .75), ("пів", .5)):
-        if zn in s:
-            return v
-    return None
+from chysla import chyslo  # noqa: E402  єдиний читач чисел стану
 
 
 def nema(q):

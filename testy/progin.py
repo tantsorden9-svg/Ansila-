@@ -109,6 +109,7 @@ def pora_run(p, n, rik, ark, stat):
         d["hromada"].append({"podiia": q["podiia"], "postava": v["id"], "mis": M[-1], "chomu": "прогін"})
     # стадо
     if p == "весна":
+        ark = a.stdout
         for i, s, pm in re.findall(r"([\w-]+) → (телиця|бичок)( † при отелі)?", ark.split("Отел ")[1].splitlines()[0].replace("(", "").replace(")", "")):
             h = next((h for h in zhyvi(m) if h["id"] == i), None)
             if not h: stat["otel_mertvoi"] = stat.get("otel_mertvoi", 0) + 1; continue
@@ -183,7 +184,7 @@ def pora_run(p, n, rik, ark, stat):
     sync(m); 
     # нестача сіна
     for res in NEST.resursy_tysku(tysk):
-        v = "nova_luka" if (POL == "luky" and p in ("весна", "літо")) else "ne"
+        v = "nova_luka" if (POL == "luky" and res == "sino" and p in ("весна", "літо")) else "ne"
         d["nestachi"].append({"resurs": res, "vybir": v, "mis": M[0], "chomu": "прогін", **({"perehlyad": "березень"} if v == "ne" else {})})
     # речі
     if POL != "bezdii":
@@ -239,7 +240,7 @@ def pora_run(p, n, rik, ark, stat):
             continue
         if "є «будова: ТРЕБА»" in o: d["budova"].append({"dija": "ne", "chomu": "рук нема"}); continue
         z2 = re.search(r"на нестачу \(([^)]*)\)", o)
-        if z2: d["nestachi"].append({"resurs": "sino", "vybir": "ne", "mis": M[0], "chomu": "прогін", "perehlyad": "березень"}); continue
+        if z2: d["nestachi"] += [{"resurs": q.strip(), "vybir": "ne", "mis": M[0], "chomu": "прогін", "perehlyad": "березень"} for q in z2.group(1).split(",")]; continue
         return "Б: " + o[-600:]
     else: return "Б: 30 спроб"
     m2 = load(); dn = (m2["pidsumky_por"][zn])

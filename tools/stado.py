@@ -153,6 +153,10 @@ def ye_samets(kohorty, vyd, slovo, pole):
         if k.get("stat") == slovo and sum(k.get("nar", {}).values() or [1]) > 0:
             return True
         v = k.get(pole)
-        if v is True or (isinstance(v, str) and v.strip().startswith("є")):
+        if v is True:
             return True
+        if isinstance(v, str) and v.strip().startswith("є"):
+            z = re.search(r"нар\.\s*(\d{3,4})", v)  # «є серед них — нар. 380»: лише поки є голови того року
+            if not z or k.get("nar", {}).get(z.group(1), 0) > 0:
+                return True
     return False

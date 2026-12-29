@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Тести рушія — чистий Python, без зовнішніх пакетів.
 
-  python3 -m unittest testy.test_rushii            — усі; відомі помилки падають (видно, що лагодити)
+  python3 -m unittest testy.test_rushii            — усі; відомі помилки (@vidoma) падають
   VIDOMI=1 python3 -m unittest testy.test_rushii   — для CI: відомі помилки очікувані, червоне — лише нове;
                                                      полагодив — «unexpected success»: зняти позначку @vidoma
   ROKIV=20 …                                       — довший прогін (за замовчуванням 2 роки)
@@ -81,14 +81,12 @@ class Zapasy(unittest.TestCase):
                     self.assertAlmostEqual(x, kin, delta=0.03, msg=f"{pora_}: {ch}")
                     x = kin
 
-    @vidoma("П3")
     def test_nestacha_za_vsiu_poru(self):
         """Тиск каже нестачу за всю пору, а не лише за перший місяць без запасу."""
         t = ohliad(z_zapasom(зерно="≈0,00 міра"), "літо", "звичайне", "389")
         q = float(re.search(r"^! зерно.*СКІНЧИТЬСЯ.*бракує ≈([\d.]+)", t, re.M).group(1))
         self.assertAlmostEqual(q, 1.98, delta=0.02)
 
-    @vidoma("П4")
     def test_nestacha_zerna_vymahaie_rishennia(self):
         t = ohliad(z_zapasom(зерно="≈0,00 міра"), "зима", "люта", "388/89")
         tysk = [l[2:] for l in t.split("── Тиск")[1].splitlines() if l.startswith("! ")]
@@ -98,7 +96,6 @@ class Zapasy(unittest.TestCase):
         t = ohliad(z_zapasom(сіно="≈0,00 копиця"), "зима", "люта", "388/89")
         self.assertIn("sino", NEST.resursy_tysku([l[2:] for l in t.splitlines() if l.startswith("! ")]))
 
-    @vidoma("П8")
     def test_znos_ne_vidiemnyi(self):
         m = stan()
         for r in m["znos"]["hrupy"]:
@@ -107,20 +104,16 @@ class Zapasy(unittest.TestCase):
         t = ohliad(m, "зима", "люта", "388/89")
         self.assertNotRegex(t, r"(дах і стіни хати|піч і долівка).*→ -")
 
-    @vidoma("П8")
     def test_chyslo_trymaie_znak(self):
         self.assertEqual(Y.chyslo("-0,2"), -0.2)
 
-    @vidoma("П14")
     def test_chyslo_odnakove_v_modulakh(self):
         for s in ("1/2 міри", "≈пів міри", "≈0,5 міри"):
             self.assertEqual({Y.chyslo(s), HO.chyslo(s), L._chyslo(s), N._kilkist(s)}, {0.5}, s)
 
-    @vidoma("П15")
     def test_dvir_bez_ludei_ne_yist(self):
         self.assertEqual(Y.dushi({"selo": {"dushi": 0}}), 0)
 
-    @vidoma("П13")
     def test_luky_pratsia_i_urozhai(self):
         """Праця на сінокосі рахується з тих самих копиць, що й урожай лук."""
         m, d = stan(), B.dani()
@@ -193,7 +186,6 @@ class Rechi(unittest.TestCase):
     def rich(self, m, n):
         return next(r for r in RE.spys(m) if r["rich"] == n)
 
-    @vidoma("П6")
     def test_lahodzhennia_ne_psuie(self):
         m = stan()
         r = self.rich(m, "верші Ансілині")
@@ -201,7 +193,6 @@ class Rechi(unittest.TestCase):
         self.cli(RE.lahodyty, "верші Ансілині", "--shtuka", "4", "--koly", "вер. 388", "--mis", "9", "--khto", "х", m=m)
         self.assertGreaterEqual(r["bal"][3], 10)
 
-    @vidoma("П7")
     def test_nova_povertaie_bahatoshtuchnu(self):
         m = stan()
         r = self.rich(m, "миски")
@@ -211,7 +202,6 @@ class Rechi(unittest.TestCase):
 
 
 class Stado(unittest.TestCase):
-    @vidoma("П10")
     def test_bez_pivnia_kurchat_nema(self):
         s = stan()["selo"]["stado"]
         for k in s["kohorty"]:
@@ -219,7 +209,6 @@ class Stado(unittest.TestCase):
                 k["nar"] = {"388": 3}  # півень 380 р. помер
         self.assertFalse(ST.ye_samets(s["kohorty"], "кури", "півень", "piven"))
 
-    @vidoma("П10")
     def test_bez_barana_yahniat_nema(self):
         s = stan()["selo"]["stado"]
         for k in s["kohorty"]:
@@ -241,7 +230,6 @@ class Kydky(unittest.TestCase):
                 self.assertEqual({L.poriadok(p, n), hromada.poriadok(p, n), maistry.poriadok(p, n), Z.indeks(p, n)}, {Z.indeks(p, n)})
                 self.assertEqual({L.znak(p, n), hromada.znak(p, n), N.znak(p, n), P.Pora(p, str(n)).znak}, {L.znak(p, n)})
 
-    @vidoma("П16")
     def test_arkush_roku_raz(self):
         """Повторний rik.py того самого року не дає другого аркуша."""
         k = kopiia(TYM / "arkush")
@@ -249,12 +237,82 @@ class Kydky(unittest.TestCase):
             subprocess.run([sys.executable, "tools/rik.py", "389", "середній"], cwd=k, capture_output=True)
         self.assertEqual((k / "journal/kydky.md").read_text(encoding="utf-8").count("серпень 389 ════"), 1)
 
-    @vidoma("П9")
     def test_mertvi_ne_diiut(self):
         """Померлий (Ансіла † 385) не може лагодити річ восени 388."""
         p, m = P.Pora("осінь", "388"), stan()
         d = {"rechi": [{"dija": "lahodyty", "rich": "лук", "mis": 9, "khto": "Ансіла", "chomu": "х"}]}
         self.assertTrue(any("Ансіла" in x or "помер" in x for x in tyho(P.pomylky_rishen, p, d, m)[0]))
+
+
+class Rozbir29(unittest.TestCase):
+    """Помилки розбору 29.12.2026, яких перші 29 тестів не мали."""
+
+    def test_perevir_ne_pyshe_v_zhurnal(self):
+        """Перевірка й перегляд — не кидки: journal/kydky.md не міняється."""
+        f = BAZA / "journal/kydky.md"
+        do = f.read_bytes()
+        for c in ("perevir", "pokaz"):
+            self.assertEqual(subprocess.run([sys.executable, "tools/hospodarstvo.py", c], cwd=BAZA, capture_output=True).returncode, 0)
+        self.assertEqual(f.read_bytes(), do)
+
+    def test_dity_sela_rostut(self):
+        """Село без пошестей за 60 років не гасне: діти стають дорослими."""
+        import svit
+        r, dor, dit = random.Random(3), 42, 34
+        b = svit.vikova_budova()
+        for _ in range(60):
+            v = r.choices(range(15), b[:15], k=dit) + r.choices(range(15, len(b)), b[15:], k=dor)
+            pomer = [x for x in v if r.random() < svit.shans_smerti(x)]
+            for x in pomer:
+                v.remove(x)
+            vyrosly = svit.dorosly_bezimenni(r, v)
+            nar = len(svit.narodzhennia_bezimennykh(r, v))
+            dor = sum(x >= 15 for x in v) + vyrosly
+            dit = sum(x < 15 for x in v) - vyrosly + nar
+        self.assertGreater(dor + dit, 40)
+
+    def test_vist_ne_ranishe_za_podiiu(self):
+        """Осіння подія року N не потрапляє в аркуш вересень N−1 — серпень N; вість, що вже дійшла, вдруге не новина."""
+        import rik
+        kh = json.loads((BAZA / "state/khronika.json").read_text(encoding="utf-8"))
+        e = next(x for x in kh["roky"] if x["rik"] == 386)
+        stare, rik.ROOT = rik.ROOT, BAZA
+        try:
+            self.assertTrue(rik.vzhe_diyshla(e))  # у зразку Одотей дійшов (аркуш 388)
+            self.assertFalse(rik.vzhe_diyshla(dict(e, rik=399)))
+        finally:
+            rik.ROOT = stare
+        k = kopiia(TYM / "vist")
+        (k / "state/khronika.json").write_text(json.dumps({**kh, "roky": [dict(e, rik=389, mis=m_, shcho=s_) for m_, s_ in ((10, "ОСІННЯ"), (3, "ВЕСНЯНА"))]}, ensure_ascii=False), encoding="utf-8")
+        o = subprocess.run([sys.executable, "tools/rik.py", "389", "середній", "--proba"], cwd=k, capture_output=True, text=True, encoding="utf-8").stdout
+        self.assertIn("ВЕСНЯНА", o)
+        self.assertNotIn("ОСІННЯ", o)
+
+    def test_ditina_yist_menshe(self):
+        y = json.loads(Y.FY.read_text(encoding="utf-8"))
+        z = next(q for q in y["zapasy"] if q["id"] == "zerno")
+        m = {"selo": {"dushi": 2, "yidtsi": ["Гайна", "Суїмбал (Гундісів син)"]}}
+        self.assertAlmostEqual(Y.vytrata(z, 10, m, {}, False, 388), 0.33 + 0.17)
+
+    def test_borh_snopiv(self):
+        """З'їдене з перших снопів лишається боргом звозові, а не стирається нулем."""
+        import tempfile as T
+        m = z_zapasom(зерно="≈1,28 міра")
+        m["znos"]["zapysani_pory"] = [x for x in m["znos"]["zapysani_pory"] if x != "«літо» 388"]
+        y, fm = json.loads(Y.FY.read_text(encoding="utf-8")), pathlib.Path(T.mkdtemp(dir=TYM)) / "m.json"
+        s = Y.load, Y.FM
+        NEST.rishennia(m).append({"pora": "«літо» 388", "resurs": "drova", "vybir": "ne"})
+        Y.load, Y.FM = lambda: (y, m), fm
+        try:
+            tyho(Y.pora, ["літо", "звичайне", "--rik", "388", "--zapysaty"])
+        finally:
+            Y.load, Y.FM = s
+        self.assertAlmostEqual(Y.borh_zi_snopiv(json.loads(fm.read_text(encoding="utf-8")), 388), 0.70, delta=0.02)
+
+    def test_pora_po_cherzi(self):
+        m = stan()
+        with self.assertRaises(SystemExit):
+            tyho(Y.zapys, m, {}, {}, "весна", ["--rik", "389"])
 
 
 class Prohin(unittest.TestCase):

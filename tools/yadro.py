@@ -80,22 +80,7 @@ EFEKTY = {
 }
 
 
-def chyslo(s):
-    """Число з рядка mayno.json: «≈пів міри» → 0.5, «1/2 міри» → 0.5, «1 кадка» → 1, «6,5» → 6.5; нема числа → None."""
-    s = str(s)
-    d = re.match(r"\s*≈?\s*(\d+)\s*/\s*(\d+)\b", s)
-    if d and int(d.group(2)):
-        return int(d.group(1)) / int(d.group(2))
-    if re.match(r"\s*≈?\s*пів\b", s):
-        return 0.5
-    if re.match(r"\s*≈?\s*чверть\b", s):
-        return 0.25
-    for m in re.finditer(r"\d+(?:[.,]\d+)?", s):
-        t = m.group(0)
-        x = float(t.replace(",", "."))
-        if not (t.isdigit() and 300 <= x <= 2100):  # ціле 300–2100 — це рік («з літа 383»); дробове (вивід рушія «≈350,00») — кількість
-            return x
-    return None
+from chysla import chyslo  # noqa: E402  єдиний читач чисел стану
 
 
 def misiatsi(v):
@@ -170,7 +155,24 @@ def vrkh_ekv(m, rik=None, mis=None):
 
 
 def dushi(m):
-    return m["selo"].get("dushi") or 3
+    """Скільки їсть із комори; 0 — двір порожній (не «запасні троє»)."""
+    x = m["selo"].get("dushi")
+    return 3 if x is None else x
+
+
+def dity_do_12(m, rik):
+    """Скільки з їдців двору (selo.yidtsi) — діти до 12: їм менша норма зерна. Віку нема в lyudy.json — рахуємо дорослим."""
+    import zdorovya
+    if rik is None:
+        return 0
+    z, ly, n = zdorovya.load(), zdorovya.lyudy(), 0
+    for i in m["selo"].get("yidtsi", []):
+        try:
+            v = zdorovya.vik(i, z, ly, rik)
+        except Exception:
+            continue
+        n += v is not None and v < 12
+    return min(n, dushi(m))
 
 
 def vytrata(z, mis, m, ef, druha_pich, rik=None):
@@ -178,7 +180,8 @@ def vytrata(z, mis, m, ef, druha_pich, rik=None):
     v = z.get("vytrata", {})
     t = v.get("typ")
     if t == "na_dushu":
-        return dushi(m) * v.get("doroslyi_na_misiats", 0) if mis in misiatsi(v.get("misiatsi")) else 0.0
+        d = dity_do_12(m, rik) if "dytyna_do_12_na_misiats" in v else 0
+        return (dushi(m) - d) * v.get("doroslyi_na_misiats", 0) + d * v.get("dytyna_do_12_na_misiats", 0) if mis in misiatsi(v.get("misiatsi")) else 0.0
     if t == "na_dvir" and "na_misiats" in v:
         return v["na_misiats"] if mis in misiatsi(v.get("misiatsi", "усі")) else 0.0
     if t == "na_holovu":  # сіно
@@ -321,7 +324,7 @@ def pora(args):
           + ("; ДРУГА ПІЧ (хата Гайни)" if druha else ""))
     if ef.get("tekst"):
         print("Наслідки погоди (не в числах — врахувати в розділі): " + "; ".join(ef["tekst"]))
-    tysk, kinec = [], {}
+    tysk, kinec, nestacha = [], {}, {}
     sd = m["selo"].get("stado")
     if sd:  # вік і стадії (khudoba-vik.md §7.1): лише тиск і події, рішень рушій не ухвалює
         mi0 = (misy[0] - 2) % 12 + 1  # місяць перед порою: переходи за березень видно навесні
@@ -345,7 +348,7 @@ def pora(args):
         if all((v or 0) == 0 for v in mis_v) and not any(a or b for a, b in dod) and z.get("psuvannia", {}).get("na_misiats", 0) == 0:
             continue
         rjad = []
-        x = ye
+        x, kin_mis, zi_snopiv = ye, None, 0.0
         for mis, v, (dv, pr) in zip(misy, mis_v, dod):
             v = (v or 0.0) + dv
             plus = f"+{pr:.2f} " if pr >= 0.005 else ""
@@ -355,9 +358,15 @@ def pora(args):
             ps = x * psuvannia(z, mis, ef, dakh_teche, oborih) if x > 0 else 0
             x2 = x - v - ps + pr
             rjad.append(f"{MIS[mis]} {plus}−{v:.2f}" + (f" псув. −{ps:.2f}" if ps >= 0.005 else "") + f" → {x2:.2f}")
-            if x2 < 0 <= x:
-                tysk.append(f"{z['nazva']}: СКІНЧИТЬСЯ в {MIS[mis]} (бракує ≈{-x2:.2f} {z['odynytsia']})")
+            if x2 < -0.004:
+                kin_mis = kin_mis or mis
+                if zid == "zerno" and pora_ == "літо" and mis >= ZHNYVA_Z:
+                    zi_snopiv += min(-x2, max(x, 0) - x2, v)
             x = x2
+        if kin_mis and x < 0:  # нестача за всю пору, а не лише за перший місяць без запасу
+            nestacha[zid] = {"brakuie": round(-x, 2), "z": kin_mis, **({"zi_snopiv": round(zi_snopiv, 2)} if zi_snopiv else {})}
+            tysk.append(f"{z['nazva']}: СКІНЧИТЬСЯ в {MIS[kin_mis]} (бракує ≈{-x:.2f} {z['odynytsia']} до кінця пори)"
+                        + (f"; з них ≈{zi_snopiv:.2f} — з перших снопів, відняти при звозі" if zi_snopiv else ""))
         kinec[zid] = x
         poch = "[?] — назвати в циклі" if ye is None else f"{ye:g}"
         print(f"- {z['nazva']} ({z['odynytsia']}): на початок {poch}; " + "; ".join(rjad))
@@ -437,7 +446,7 @@ def pora(args):
         if b is None:
             print(f"- {g['nazva']}: бали [?] (спад за пору −{spad:.2f})")
             continue
-        b2 = round(b - spad, 2)
+        b2 = max(round(b - spad, 2), 0)
         if g["id"] in hrupy_rechei:  # з 14.12.2026 — середнє речей групи, не спільний спад
             b2 = hrupy_rechei[g["id"]]
         nove_zn[g["id"]] = b2
@@ -460,7 +469,7 @@ def pora(args):
         tysk.append(f"птиця на зиму: кур {k_}, гусей {g_} — корму ≈{korm:.2f} міри зерна (лист.–бер.); що понад зимову зграю — під ніж чи на плату (рішення)")
     if pora_ == "весна" and k_ and piven is not None:
         husak = STADO.ye_samets(m["selo"]["stado"].get("kohorty", []), "гуси", "гусак", "husak")
-        tysk.append("птиця: " + ("півень є — квочка сідає (виводок — кидок року, hospodarstvo.py)" if piven else "півня нема — курчат не буде (міняти?)")
+        tysk.append("птиця: " + ("півень є — квочка сідає (виводок — кидок приплоду цієї весни)" if piven else "півня нема — курчат не буде (міняти?)")
                     + ("; гусака нема — гусенят не буде" if g_ and not husak else ""))
     if pora_ in ("весна", "літо") and doini(m, roky[misy[-1]]) == 0 and any(r_[0] == "корови" and (chyslo(r_[1]) or 0) > 0 for r_ in m["selo"]["hudoba"]):
         tysk.append("молоко: корів у доїнні цього року нема (яловіли) — сиру не буде; молоко лише з торішніх, що не запущені")
@@ -491,7 +500,7 @@ def pora(args):
             sys.exit(f"\n!!! Нічого не записано: на нестачу ({', '.join(bez)}) вибору персонажа нема. Спершу:\n"
                      f"    python3 tools/nestachi.py vybir <ресурс> <id|ne> --pora {pora_} --rik … --mis M --chomu \"…\" [--perehlyad \"<місяць>\"]\n"
                      "  (або ключ «nestachi» у файлі рішень пори); варіанти — вище, «Нестача → дія». Тоді вже --zapysaty.")
-        zapys(m, kinec, nove_zn, pora_, args, tysk, nove_rechi)
+        zapys(m, kinec, nove_zn, pora_, args, tysk, nove_rechi, nestacha)
     else:
         print("\n(нічого не записано; після рішень — той самий запуск з --zapysaty переносить залишки й знос у mayno.json)")
 
@@ -507,6 +516,14 @@ def znak_pory(pora_, args):
     if pora_ == "зима" and re.fullmatch(r"\d{3}", rik):  # «зима» 385 = грудень 385 → «зима» 385/86, як у знімках
         rik = f"{rik}/{(int(rik) + 1) % 100:02d}"
     return f"«{pora_}» {rik}"
+
+
+ZHNYVA_Z = 7  # жнива — липень (pobut.md): з липня їдять нове зерно з перших снопів, хоч звіз — восени
+
+
+def borh_zi_snopiv(m, rik):
+    """Скільки зерна врожаю року rik з'їдено з перших снопів до звозу (рушій записав улітку) — відняти від звозу."""
+    return m["selo"].get("nestacha_pory", {}).get(f"«літо» {rik}", {}).get("zerno", {}).get("zi_snopiv", 0)
 
 
 ZNOS_KOROTKO = {"dakh_stiny": "дах і стіни", "pich": "піч", "instrument": "інструмент", "odyah": "одяг", "posud": "посуд", "snasti": "снасті"}
@@ -527,7 +544,7 @@ def tablytsia(rjadky):
     return "\n".join(["| Господарство на кінець пори (рушій, [МОДЕЛЬ]) | |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rjadky])
 
 
-def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
+def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None, nestacha=None):
     s = m["selo"]
     znak = znak_pory(pora_, args)
     zn = m.setdefault("znos", {})
@@ -538,7 +555,10 @@ def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
         poryadok = list(PORY)
         ochikuvana = poryadok[(poryadok.index(zapysani[-1].split("»")[0].strip("«")) + 1) % 4]
         if pora_ != ochikuvana:
-            print(f"!!! Увага: остання записана пора — {zapysani[-1]}, наступною мала б бути «{ochikuvana}», а пишеш {znak}. Перевір, чи не пропущено пору.")
+            sys.exit(f"!!! Остання записана пора — {zapysani[-1]}, наступна має бути «{ochikuvana}», а пишеш {znak}. Пори — по черзі; нічого не записано.")
+        r0, r1 = (int(re.search(r"\d+", q.split("»")[1]).group()) for q in (zapysani[-1], znak))
+        if r1 != r0 + (pora_ == "весна"):
+            sys.exit(f"!!! Остання записана пора — {zapysani[-1]}, а пишеш {znak}: пропущено рік. Нічого не записано.")
 
     tabl_do = znimok(m)  # знімок ПОЧАТКУ пори — до того, як рушій спише пору (15.12.2026, урок циклу 260)
     do_ = {r[0]: r[1] for r in s.get("komora", [])}
@@ -568,6 +588,7 @@ def zapys(m, kinec, nove_zn, pora_, args, tysk=(), nove_rechi=None):
             r[1] = f"{nove_zn[r[0]]:g}".replace(".", ",")
     if nove_rechi:
         RECHI.zapysaty_pory(m, nove_rechi, znak)
+    s.setdefault("nestacha_pory", {"_pro": "Скільки чого забракло за пору [МОДЕЛЬ, рахунок рушія]: комора нижче нуля не йде, а нестача лишається тут. zi_snopiv — з'їдено нового зерна до звозу: відняти від звозу того ж року."})[znak] = nestacha or {}
     zn["ostannia_pora"] = znak
     zapysani.append(znak)
     pislia = {r[0]: r[1] for r in s.get("komora", [])}
@@ -634,6 +655,15 @@ def perevir():
     assert set(KOMORA_ID.values()) <= ids, set(KOMORA_ID.values()) - ids
     assert "komora" in m["selo"], "нема selo.komora"
     assert "znos" in m and "hrupy" in m["znos"], "нема znos.hrupy"
+    s = m["selo"]
+    if "yidtsi" in s:
+        assert dushi(m) == len(s["yidtsi"]), f"selo.dushi {dushi(m)}, а в selo.yidtsi {len(s['yidtsi'])}: {', '.join(s['yidtsi'])}"
+        import zdorovya
+        z, ly = zdorovya.load(), {p["imya"]: p for g in ("lyudy", "bez_viku") for p in json.loads((ROOT / "state" / "lyudy.json").read_text(encoding="utf-8")).get(g, [])}
+        bez = [i for i in s["yidtsi"] if zdorovya.nar_mis(i, z, ly)[0] is None]
+        assert not bez, "selo.yidtsi: нема року народження в lyudy.json (ім'я — точно як там) — " + ", ".join(bez)
+        mertvi = [i for i in s["yidtsi"] if zdorovya.mertvyi(ly.get(i, {}), z["lyudy"].get(i))]
+        assert not mertvi, "selo.yidtsi: мертві їдять із комори — " + ", ".join(mertvi)
     gids = {g["id"] for g in y["znos"]["hrupy"]}
     for r in m["znos"]["hrupy"]:
         assert r[0] in gids, f"знос: невідома група {r[0]}"

@@ -168,7 +168,8 @@ def zvychaina(m, d, rik, mis, zn, druha=False):
     z = d["zvychaina_robota"]
     dil = m["selo"].get("dilianky", {})
     smuhy = sum(s.get("chastka", 1.0) for s in dil.get("smuhy", []))
-    kopytsi = sum(l.get("kopytsi", 0) for l in dil.get("luky", []))
+    import nestachi
+    kopytsi = nestachi.sinokis(m)  # ті самі копиці, що й урожай лук: закинутої не косять
     ekv = Y().vrkh_ekv(m, rik, mis)[0] + ekv_hayny(m, d)
     out = {"поле": smuhy * z["pole_na_smuhu"][str(mis)],
            "сіно": kopytsi * z["sino_ld_na_kopytsiu"] * z["sino_rozklad"].get(str(mis), 0),

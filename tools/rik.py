@@ -12,7 +12,7 @@
 tools/yadro.py — він кубиків не кидає, тож його можна запускати після кожного рішення (розділ 3б аркуша).
 Кидати ОДИН раз на цикл. Не перекидати. Що в аркуші — кидок; усе інше в розділі — рішення персонажа (так і писати в журналі).
 """
-import json, pathlib, random, sys
+import json, pathlib, random, re, sys
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -93,6 +93,16 @@ def vik(p, rik):
     return kalendar.vik(p["nar"], p.get("mis", 1), rik)
 
 
+def zhurnal():
+    f = ROOT / "journal" / "kydky.md"
+    return f.read_text(encoding="utf-8") if f.exists() else ""
+
+
+def vzhe_diyshla(e):
+    """Чи вість про подію вже дійшла за аркушем котрогось минулого року — вдруге новиною не буває."""
+    return bool(re.search(rf"^Подія {e['rik']}: {re.escape(e['shcho'][:40])}.*\n\s+вість через .*: ДІЙШЛА цього року", zhurnal(), re.M))
+
+
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in hospodarstvo.KATEHORII:
         print(__doc__); sys.exit(2)
@@ -160,7 +170,7 @@ def main():
             for shcho, p in f["tysk"].items():
                 print(f"  {shcho}: {'ТАК' if R.random() < p else 'ні'}")
     for e in kh["roky"]:
-        if n - 2 <= e["rik"] <= rik:
+        if n - 2 <= e["rik"] <= rik and not (e["rik"] == rik and e.get("mis", 0) >= 9) and not vzhe_diyshla(e):
             kanal, p, koly = e["dokhodyt"]
             print(f"Подія {e['rik']}: {e['shcho']} [{e['pevnist']}]")
             print(f"  вість через «{kanal}» ({koly}): {'ДІЙШЛА цього року' if R.random() < p else 'цього року не дійшла'}; для села: {e['selo']}")
@@ -255,6 +265,9 @@ def main():
           + "; названі — кидком пори в tools/zdorovya.py): " + ("; ".join(smerti) if smerti else "ніхто")
           + " → рядки дворів (mayno.json selo.dvory) зменшити на померлих"
           + (" і на померлих від пошесті" if dush_bez > len(viky_selo) else ""))
+    dorosly = svit.dorosly_bezimenni(R, viky_selo)
+    print(f"Діти безіменних дворів, що цього року стали дорослими (15): {dorosly}"
+          + (" → у рядках дворів (mayno.json selo.dvory) стільки ж перевести з «дітей» у «дорослі»; у якому дворі — де дітей найбільше чи де видно з розділу" if dorosly else ""))
     narodzh = svit.narodzhennia_bezimennykh(R, viky_selo)
     print(f"Народження в безіменних дворах (кожна душа 15–44 — кидок {svit.shans_narodzhennia_15_44():.1%}; "
           "названі — кидком вагітності в tools/zdorovya.py): " + ("; ".join(narodzh) if narodzh else "нікого")
@@ -288,6 +301,8 @@ if __name__ == "__main__":
     else:
         if len(sys.argv) < 3 or sys.argv[2] not in hospodarstvo.KATEHORII or not sys.argv[1].isdigit():
             print(__doc__); sys.exit(2)  # хибні аргументи — до журналу кидків, щоб відмова не писалась як кидок
+        if re.search(rf"^════ АРКУШ РОКУ: \S+ {int(sys.argv[1]) - 1} — \S+ {sys.argv[1]} ════", zhurnal(), re.M):
+            sys.exit(f"!!! Аркуш року {sys.argv[1]} уже кинуто (journal/kydky.md) — не перекидати. Перевірити, що скрипт працює: --proba")
         _t = kydky_log.start()
         try:
             main()

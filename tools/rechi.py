@@ -64,6 +64,12 @@ def baly(r):
     return r["bal"] if isinstance(r["bal"], list) else [r["bal"]]
 
 
+def po_shtukah(r, pole, zapasne):
+    """Поле (maks, remontiv) для кожної штуки: у записах до 29.12.2026 воно одне на всі."""
+    v = r.get(pole, zapasne)
+    return list(v) if isinstance(v, list) else [v] * len(baly(r))
+
+
 def seredne(r):
     b = [x for x in baly(r) if x is not None]
     return sum(b) / len(b) if b else 0.0
@@ -119,7 +125,7 @@ def pora_rechi(y, m, pora_, ef_znos, misy, znak=None):
                         if p["typ"] == "nova":
                             b = 10.0
                         elif p["typ"] == "lahodyty" and b is not None:
-                            b = min(b + p["plius"], p["stelia"])
+                            b = max(b, min(b + p["plius"], p["stelia"]))  # лагодження не псує
                         elif p["typ"] == "vtracheno":
                             b = None
                 if b is not None:
@@ -134,7 +140,7 @@ def pora_rechi(y, m, pora_, ef_znos, misy, znak=None):
             n = norma(y, r)
             lh = n.get("lahodzhennia", {})
             shto = "витратне — нові робити" if vytratne else (
-                "час міняти" if r.get("remontiv", 0) >= lh.get("zaminiuiut_pislia_remontiv", 99) else
+                "час міняти" if max(po_shtukah(r, "remontiv", 0)) >= lh.get("zaminiuiut_pislia_remontiv", 99) else
                 f"лагодити: {lh.get('khto', '?')}, {lh.get('chas', '?')}")
             shtuk = f" (штук {len(slabi)} з {len(b2)})" if len(b2) > 1 else ""
             tysk.append(f"річ «{r['rich']}»{shtuk}: ≤{PORIH} з 10 — {shto}")
@@ -285,23 +291,26 @@ def lahodyty(a):
         sys.exit('потрібно --koly "лют. 386" --khto "хто лагодив"')
     n = norma(y, r)
     lh = n.get("lahodzhennia", {})
-    stelia = r.get("maks", lh.get("maks_pislia_remontu", 9))
+    steli = po_shtukah(r, "maks", lh.get("maks_pislia_remontu", 9))  # стеля й лічильник — у кожної штуки свої
+    remontiv = po_shtukah(r, "remontiv", 0)
     znak = vidkryta_pora(m)
     mis = misiats_podii(a, znak)
     for k in shtuky(r, a):
         b = baly(r)[k]
         if b is None:
             sys.exit(f"«{r['rich']}» #{k + 1}: штуки нема (втрачено) — лагодити нічого; нова — rechi nova")
-        b2 = round(min(b + lh.get("vidnovliuie_baliv", 2), stelia), 2)
+        stelia = steli[k]
+        b2 = round(max(b, min(b + lh.get("vidnovliuie_baliv", 2), stelia)), 2)
         podiia(r, znak, k, mis, "lahodyty", b, plius=lh.get("vidnovliuie_baliv", 2), stelia=stelia)
         postavyty(r, k, b2)
         r.setdefault("istoriia", []).append([koly, f"лагодив {khto}" + (f" — {_arg(a, '--chomu')}" if _arg(a, "--chomu") else "")
                                              + (f" (штука {k + 1})" if len(baly(r)) > 1 else ""), b2])
         print(f"«{r['rich']}»{f' #{k + 1}' if len(baly(r)) > 1 else ''}: {f(b)} → {f(b2)} (стеля {stelia})")
-    r["remontiv"] = r.get("remontiv", 0) + 1
-    r["maks"] = max(stelia - 1, 1)
-    if r["remontiv"] >= lh.get("zaminiuiut_pislia_remontiv", 99):
-        print(f"! лагодин уже {r['remontiv']} — за звичаєм таку річ міняють ({lh.get('prymitka', '')})")
+        remontiv[k] += 1
+        steli[k] = max(stelia - 1, 1)
+    r["remontiv"], r["maks"] = (remontiv, steli) if isinstance(r["bal"], list) else (remontiv[0], steli[0])
+    if max(remontiv) >= lh.get("zaminiuiut_pislia_remontiv", 99):
+        print(f"! лагодин уже {max(remontiv)} — за звичаєм таку річ міняють ({lh.get('prymitka', '')})")
     onovyty_hrupy(m)
     save(m)
 
@@ -318,9 +327,15 @@ def nova(a):
         podiia(r, znak, k, mis, "nova", baly(r)[k])
         postavyty(r, k, 10)
         r.setdefault("istoriia", []).append([koly, f"нова: {zv}" + (f" (штука {k + 1})" if len(baly(r)) > 1 else ""), 10])
-    if len(baly(r)) == 1:
+    if isinstance(r["bal"], list):
+        lh = norma(y, r).get("lahodzhennia", {})
+        remontiv, steli = po_shtukah(r, "remontiv", 0), po_shtukah(r, "maks", lh.get("maks_pislia_remontu", 9))
+        for k in shtuky(r, a):
+            remontiv[k], steli[k] = 0, 10
+        r["remontiv"], r["maks"] = remontiv, steli
+    else:
         r["remontiv"], r["maks"] = 0, 10
-        r.pop("vtracheno", None)
+    r.pop("vtracheno", None)  # хоч одна штука є — річ знову в ужитку
     onovyty_hrupy(m)
     save(m)
     print(f"«{r['rich']}»: нова, 10 з 10")

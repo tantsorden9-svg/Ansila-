@@ -371,6 +371,7 @@ def ikona(nazva, prymitka=""):
 
 
 from chysla import chyslo  # noqa: E402  єдиний читач чисел стану
+from chysto import tekst, velyka  # noqa: E402  примітки зі стану — словами для читача
 
 
 def nema(q):
@@ -386,15 +387,6 @@ def nema_vkinets(rows):
         ch = chyslo(q)
         return nema(q) or (ch is not None and ch < 0.005)
     return sorted(rows, key=pusto)
-
-
-def mitka(z):
-    z = str(z)
-    if "[?]" in z:
-        return "q"
-    if "МОДЕЛЬ" in z or "ПРИПУЩЕННЯ" in z:
-        return "m"
-    return ""
 
 
 def data_slovom(t):
@@ -532,26 +524,77 @@ def smuzhka(nazva):
     if not t or t[1] is None:
         return ""
     b, por = t[1], t[2]
-    return (f'<span class="mb{" lo" if b <= por else ""}" title="міцність {ch(b)} з 10">'
+    return (f'<span class="mb{" lo" if b <= por else ""}" title="скільки ще послужить">'
             f'<span style="width:{max(4, min(100, round(b * 10)))}%"></span></span>')
 
 
 def mitsnist_tekst(nazva):
+    """Стан речі словом (Ден, 29.12.2026: без балів і рахунку; самі бали — tools/rechi.py karta)."""
     t = MITSNIST.get(nazva)
-    return f"\n\n{t[0]}" if t else ""
+    if not t:
+        return ""
+    b, por = t[1], t[2]
+    if b is None:
+        return "\n\nУже зламане або загублене."
+    return "\n\n" + ("Ледь тримається — пора лагодити." if b <= por else "Поношене, але служить." if b < 6 else "У доброму стані.")
+
+
+# комора: що це й звідки береться — словами; скільки лишилось — у цифрі картки. Рахунок по порах — у state/mayno.json
+KOMORA = {
+    "зерно": "Жито, ячмінь і просо в ямах, обмазаних глиною й випалених. З нього каша щодня й хліб на свята.",
+    "насіння на сівбу": "Відкладене окремо в ларі. Чіпають лише в найгірший голод: це останній крок.",
+    "горох і боби": "З городу. Іде в юшку й кашу.",
+    "солонина": "М'ясо й сало в кадці, пересипані сіллю. Солять пізньої осені, коли холодно.",
+    "сир": "Сухий, у головках, з молока своїх корів. Його їдять, ним платять, його носять у гостинець.",
+    "груші, терен сушені": "З діброви й балок, сушені на печі. Єдине солодке взимку, крім меду.",
+    "жолуді": "З діброви. Вимочені й змелені йдуть у кашу, коли хліба мало; решта — худобі.",
+    "сіно": "Під оборогом. Худоба їсть його від першого снігу до трави.",
+    "кізяк, солома на паливо": "Палять, коли скінчились дрова.",
+    "сіль": "Купована. Без неї не засолиш ні м'яса, ні сиру.",
+    "ріпа": "З городу, лежить у ямі. Щоденна їжа взимку.",
+    "квашена ріпа": "Кадка на зиму, з дрібкою солі.",
+    "цибуля, часник": "З городу, висить у в'язках під стелею.",
+    "в'ялене й підкопчене м'ясо": "Шматки під стріхою, в диму.",
+    "лій, топлене масло": "Топлене сало овець і корів, масло. Їжа й світло в каганці.",
+    "риба в'ялена": "Минь і щука з верш, в'ялені на вітрі.",
+    "мед": "З борті над балкою.",
+    "ячмінь на пиво": "Відкладають у добрий рік, на свята й толоки.",
+    "дрова": "Сухостій із балок і плавник з ріки. Возять волами, взимку — саньми.",
+}
+
+
+def skilky(nazva, q):
+    """Скільки в коморі — для картки: «≈0,64 міра» → «29 кг», «≈0,02 …» → «на дні», 0 → «нема»."""
+    from poznachky import SUCH, _ODN, _format
+    v = chyslo(q)
+    if v is None:
+        return str(q)
+    if v < 0.005:
+        return "нема"
+    if v < 0.1 and nazva != "сіль":
+        return "на дні"
+    m = re.search(r"[а-яіїєґ'’³]+", re.sub(r"^[^а-яіїєґ]*", "", str(q)))
+    odn = _ODN.get((m[0] if m else "").replace("’", "'"))
+    if odn == "міра" and nazva == "сіль":
+        odn = "міра_солі"
+    if odn in SUCH:
+        k, u = _format(v * SUCH[odn][0], SUCH[odn][1])
+        return f"{k} {u}"
+    return koroto(str(q)).replace("≈", "")
 
 
 def kl(nazva, q, z="", *zayve, mala=False, cls="", dod=None):
     """Одна клітинка інвентаря; торк показує примітку знизу. 4-те поле рядка — як носить (або доля речі)."""
     i = ikona(nazva, z)
-    m = mitka(z)
+    if MITSNIST.get(nazva) and MITSNIST[nazva][1] is None:
+        q = "нема"
+    q = re.sub(r"≈\s*", "", str(q))
     sire = " off" if nema(q) else ""
     if dod is None and zayve and zayve[0]:
         dod = ("Як носить", zayve[0])
-    zz = str(z) + (f"\n\n{dod[0]}: {dod[1]}" if dod else "") + mitsnist_tekst(nazva)
-    zn = {"q": '<i class="mk">?</i>', "m": '<i class="mk">≈</i>'}.get(m, "")
+    zz = velyka(tekst(z)) + (f"\n\n{dod[0]}: {dod[1]}" if dod else "") + mitsnist_tekst(nazva)
     return (f'<button class="kl{sire}{" mala" if mala else ""} {cls}" data-n="{e(nazva)}" data-q="{e(str(q))}" data-z="{e(zz)}" data-i="{i}">'
-            f'<svg class="ik"><use href="#i-{i}"/></svg>{zn}'
+            f'<svg class="ik"><use href="#i-{i}"/></svg>'
             f'<span class="nz">{e(nazva)}</span><span class="qq">{e(koroto(q))}</span>{smuzhka(nazva)}</button>')
 
 
@@ -563,12 +606,10 @@ def slot(sid, pidpys, rechi, pidkazka):
                 f'<span class="pusto">нема</span></button>')
     n, q, z = rechi[0][:3]
     dod = f'<i class="plus">+{len(rechi) - 1}</i>' if len(rechi) > 1 else ""
-    vse = "\n\n".join(f"• {r[0]} — {r[1]}: {r[2]}" + (f"\n  Як носить: {r[3]}" if len(r) > 3 and r[3] else "")
+    vse = "\n\n".join(f"• {r[0]}. {velyka(tekst(r[2]))}" + (f"\n  Як носить: {r[3]}" if len(r) > 3 and r[3] else "")
                        + mitsnist_tekst(r[0]).replace("\n\n", "\n  ") for r in rechi)
-    m = mitka(" ".join(c for r in rechi for c in [r[2]]))
-    zn = {"q": '<i class="mk">?</i>', "m": '<i class="mk">≈</i>'}.get(m, "")
     return (f'<button class="slot" data-n="{e(pidpys)}" data-q="{e("; ".join(a for a, *_ in rechi))}" data-z="{e(vse)}" data-i="{ikona(n)}">'
-            f'<span class="sl">{e(pidpys)}</span><svg class="ik"><use href="#i-{ikona(n)}"/></svg>{zn}{dod}'
+            f'<span class="sl">{e(pidpys)}</span><svg class="ik"><use href="#i-{ikona(n)}"/></svg>{dod}'
             f'<span class="nz">{e(n)}</span>{smuzhka(n)}</button>')
 
 
@@ -583,7 +624,7 @@ def shkala(maie, treba, odyn, pidpys):
         return ""
     pct = max(0, min(100, maie / treba * 100))
     bida = " bida" if maie < treba else ""
-    return (f'<div class="shk{bida}"><div class="shk-t"><b>{e(pidpys)}</b> {ch(maie)} з {ch(treba)} {e(odyn)}</div>'
+    return (f'<div class="shk{bida}"><div class="shk-t"><b>{e(pidpys)}</b> — {round(pct)} зі ста від того, що треба {e(odyn)}</div>'
             f'<div class="shk-b"><span style="width:{pct:.0f}%"></span></div></div>')
 
 
@@ -646,6 +687,12 @@ STAT = {  # stat → (знак, назва ряду, іконка)
 }
 
 
+def nazva_stadii(sdn, stat):
+    """«ярка / баранчик» → те, що пасує до статі ряду."""
+    a, b = sdn.split(" / ", 1)
+    return b if stat in ("баранчики", "баран", "бичок", "віл") else a
+
+
 def hudoba_za_stattiu(d, yadro):
     """Худоба поштучно за статтю й віком — зі selo.stado (khudoba-vik.md §7)."""
     st = d.get("selo", {}).get("stado")
@@ -666,14 +713,13 @@ def hudoba_za_stattiu(d, yadro):
         if ob.get("otely"): dod.append("телилась " + ", ".join(ob["otely"]))
         if ob.get("yalova"): dod.append("яловіла " + ", ".join(ob["yalova"]))
         if ob.get("pokryta") is True: dod.append("покрита — отел навесні")
-        if ob.get("rol"): dod.append(ob["rol"])
-        if ob.get("stan") and not ob.get("pokryta"): dod.append(ob["stan"])
+        if ob.get("hrupa") == "воли": dod.append("ходить у ярмі")
         for _ in range(int(n)):
             ryady.setdefault(stat, []).append((sg, v, sd.get("nazva") if sd else "", "; ".join(dod), nar, ob))
     # півень серед курей, гусака нема
     kur = next((k for k in st.get("kohorty", []) if k.get("stat") == "кури"), None)
     o = [f'<h3>Худоба за статтю й віком <span class="age">на {e(data_slovom(d.get("na_datu", {}).get("selo", "")))}</span></h3>'
-         '<p class="de">♀ — самиці, ♂ — самці; під картинкою — вік у веснах (+1 щоберезня). Торкни — звідки голова й що з нею.</p><div class="hud">']
+         '<p class="de">♀ — самиці, ♂ — самці; під картинкою — скільки років.</p><div class="hud">']
     for stat in ("корова", "телиця", "віл", "бичок", "вівці", "ярки", "баран", "баранчики", "кури", "гуски", "пес", "кіт"):
         hol = ryady.get(stat, [])
         znak, nazva, ik = STAT[stat]
@@ -686,18 +732,20 @@ def hudoba_za_stattiu(d, yadro):
         for i_, (sg, v, sdn, dod, nar, ob) in enumerate(hol_s):
             ik_ = ik
             zn_ = znak
-            pid = f"{v} р." if v is not None else "?"
+            pid = "мале" if v == 0 else f"{v} р." if v is not None else "?"
             if stat == "кури" and kur and kur.get("piven") and i_ == 0:
-                ik_, zn_, sdn = "piven", "♂", "півень — " + kur["piven"]
+                ik_, zn_, sdn = "piven", "♂", "півень"
                 if i_p is None:
                     pid, v = "?", None
-            z = f"народився: {nar}; вік на кінець пори: {v if v is not None else '?'}" + (f"; стадія: {sdn}" if sdn else "") + (f"\n{dod}" if dod else "")
+            if sdn and " / " in sdn:
+                sdn = nazva_stadii(sdn, stat)
+            z = (f"{sdn[:1].upper()}{sdn[1:]}. " if sdn else "") + f"З {nar} року." + (f"\n{dod[:1].upper()}{dod[1:]}." if dod else "")
             kartky.append(f'<button class="hk" data-n="{e(nazva)} {zn_}" data-q="{e(pid)}" data-z="{e(z)}" data-i="{ik_}">'
                           f'<svg class="mi"><use href="#i-{ik_}"/></svg><i class="st">{zn_}</i><span>{e(pid)}</span></button>')
         if not kartky and stat not in ("баранчики",):
             continue
         if not kartky:
-            kartky.append('<span class="nema">нема — 7 під ніж, жовт.–лист. 385</span>')
+            kartky.append('<span class="nema">нема</span>')
         nadp = f'{znak} {e(nazva)} <b>{len(hol)}</b>'
         if stat == "кури" and kur and kur.get("piven") and hol:
             nadp = f'♀ кури <b>{len(hol) - 1}</b> + ♂ півень <b>1</b>'
@@ -756,7 +804,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     o = []
     # --- герой зі слотами
     vsi = a.get("odyah", []) + a.get("znaryaddya", [])
-    osobysti = [r for r in vsi if not nema(r[1])]
+    osobysti = [r for r in vsi if not nema(r[1]) and not (r[0] in MITSNIST and MITSNIST[r[0]][1] is None)]  # загублене — не на ньому
     zaniati = set()
     sl = {"l": [], "r": []}
     for sid, pidpys, bik, rx, pidk in epokha["sloty"]:
@@ -771,13 +819,11 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
              f'<p class="hto"><b>{e(imia)}</b> <span>{e(vik)}</span></p></div>')
     o.append(f'<div class="col">{"".join(sl["r"])}</div></section>')
     if hid == "hayna":
-        o.append('<p class="legend">Колір волосся й борода Гайни в книзі не записані — малюнок умовний. Рубець на правій долоні — з 367.</p>')
+        o.append('<p class="legend">Малюнок умовний: який Гайна на вигляд, книга не описує.</p>')
     if a.get("de"):
         o.append(f'<p class="tilo"><b>Де живе:</b> {e(a["de"])}</p>')
     if a.get("tilo"):
         o.append(f'<p class="tilo"><b>Тіло:</b> {e(a["tilo"])}</p>')
-    if a.get("kharch"):
-        o.append(f'<p class="tilo"><b>Їсть:</b> {e(a["kharch"])}</p>')
     # блок «Що при ньому і як носить» прибрано 14.12.2026 (Ден: «дублює картки речей») — «як носить» у картці самої речі
     # --- торба: що в ній
     if a.get("torba"):
@@ -808,27 +854,21 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         for n, q, z, *_ in kom:
             tr, na = potreba(z)
             if tr and chyslo(q) is not None:
-                odyn = re.sub(r"[≈\d.,\s]+", " ", str(q)).strip()
-                shk.append(shkala(chyslo(q), tr, f"{odyn} {na}".strip(), n))
+                shk.append(shkala(chyslo(q), tr, na, n))
             m = re.search(r"(\d+)\s*душ\w*\s*×\s*(\d+(?:[.,]\d+)?)\s*міри на місяць", str(z))
             if m and chyslo(q) is not None:
                 mis = chyslo(q) / (int(m.group(1)) * float(m.group(2).replace(",", ".")))
-                shk.append(f'<div class="shk"><div class="shk-t"><b>{e(n)}</b> вистачить ≈на {mis:.0f} міс. ({m.group(1)} душі)</div>'
+                shk.append(f'<div class="shk"><div class="shk-t"><b>{e(n)}</b> вистачить місяців на {mis:.0f}</div>'
                            f'<div class="shk-b"><span style="width:{min(100, mis / 12 * 100):.0f}%"></span></div></div>')
         o.append("".join(shk))
-        def nul(q):  # «≈0,00 копиця» — читачеві просто «нема»
-            return "нема" if chyslo(q) is not None and chyslo(q) < 0.005 else q
-        o.append('<div class="sitka">' + "".join(kl(r[0], nul(r[1]), *r[2:], cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in nema_vkinets(kom + sil)) + "</div>")
+        o.append('<div class="sitka">' + "".join(kl(r[0], skilky(r[0], r[1]), KOMORA.get(r[0], r[2]), cls="nul" if (chyslo(r[1]) or 0) < 0.05 else "") for r in nema_vkinets(kom + sil)) + "</div>")
     # --- худоба за статтю
     hs = hudoba_za_stattiu(d, yadro)
     if hs:
         o.append(hs)
     elif s.get("hudoba"):
         o.append('<h3>Худоба</h3><div class="sitka">' + "".join(kl(*r) for r in s["hudoba"]) + "</div>")
-    # як змінювалось стадо — колишня таблиця з «Історії» (14.12.2026), тепер згорнута під самим стадом
-    if hs and s.get("hudoba"):
-        o.append('<details class="tabl"><summary>Як змінювалось стадо — що пішло, що прийшло</summary><ul class="ruh">'
-                 + "".join(f'<li><b>{e(r[0])}</b> — {e(r[2])}</li>' for r in s["hudoba"]) + "</ul></details>")
+    # «Як змінювалось стадо» (рахунок голів по порах) не показуємо (Ден, 29.12.2026) — воно в state/mayno.json → selo.hudoba
     # двір Гайни за тином — увесь, картками (раніше худоба тут, а решта — таблицею в «Історії»; злито 14.12.2026)
     dh = d.get("dvir_hayny", {})
     bud_h = _budivli(d, "hayny")
@@ -841,7 +881,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         o.append(f'<h3>Двір</h3><p class="de">{e(s.get("de", ""))}</p><div class="sitka">' + "".join(kl(*r) for r in bud))
         ya = s.get("yama_hromady")
         if isinstance(ya, list) and ya and not isinstance(ya[0], list):
-            o.append(kl(*ya[:3]))
+            o.append(kl("яма громади", skilky("яма громади", ya[1]), "Спільний хліб двадцяти дворів на голодну весну. Викопав і випалив Гайна; хто скільки поклав — на тріску."))
         o.append("</div>")
     zn = d.get("znos")
     if zn and zn.get("hrupy"):
@@ -849,14 +889,15 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         por = {}
         if yadro:
             por = {g["id"]: g.get("porih", 4) for g in yadro.get("znos", {}).get("hrupy", [])}
-        o.append(f'<h4>Знос <span class="age">бали 0–10, риска — «треба лагодити»</span></h4><div class="znos">')
+        o.append('<h4>Що чого варте <span class="age">нижче риски — пора лагодити</span></h4><div class="znos">')
         for gid, b, z in zn["hrupy"]:
             bal = max(0, chyslo(b) or 0)
             p_ = por.get(gid, 4)
             bida = " bida" if bal <= p_ else ""
-            o.append(f'<button class="zn{bida}" data-n="Знос: {e(NZ.get(gid, gid))}" data-q="{e(b)} з 10" data-z="{e(z)}" data-i="">'
+            slovo = "пора лагодити" if bal <= p_ else "поношене" if bal < 6 else "добре"
+            o.append(f'<button class="zn{bida}" data-n="{e(NZ.get(gid, gid))}" data-q="{slovo}" data-z="" data-i="">'
                      f'<span class="zt">{e(NZ.get(gid, gid))}</span><span class="zb"><span style="width:{bal * 10:.0f}%"></span>'
-                     f'<i style="left:{p_ * 10:.0f}%"></i></span><span class="zv">{bal:.1f}</span></button>')
+                     f'<i style="left:{p_ * 10:.0f}%"></i></span><span class="zv">{slovo}</span></button>')
         o.append("</div>")
     # --- план двору й що можна збудувати (дослідження, не рушій)
     try:
@@ -879,7 +920,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
         sribla = next((r for r in tut if re.search(r"срібл|денар", r[0].lower())), None)
         if sribla:
             k = int(chyslo(sribla[1]) or 0)
-            o.append(f'<button class="hr srib" data-n="{e(sribla[0])}" data-q="{e(sribla[1])}" data-z="{e(sribla[2])}" data-i="dynarii">'
+            o.append(f'<button class="hr srib" data-n="{e(sribla[0])}" data-q="{e(sribla[1])}" data-z="Римські денарії, батькові. Лежать у скрині; ними платять рідко — за сіль, залізо, коли інакше не дають." data-i="dynarii">'
                      f'<span class="hn">Срібло в батьковій скрині <b>{k}</b> денаріїв</span><span class="hi">'
                      + "".join('<svg class="mi"><use href="#i-dynarii"/></svg>' for _ in range(min(k, 20))) + "</span></button>")
         inshi = [r for r in tut if r is not sribla]
@@ -888,12 +929,6 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     reshta = [r for r in rechi if r[0] not in vzhe]
     if reshta:
         o.append('<h3>Інше</h3><div class="sitka">' + "".join(kl(*r) for r in nema_vkinets(reshta)) + "</div>")
-    if dubli:
-        o.append(f'<p class="legend">Не показано окремо, бо вже є в коморі: {e(", ".join(dubli))}.</p>')
-    o.append('<p class="legend">Міри: у книзі — як тоді міряли, тут поруч — у звичних. Уся таблиця — у «Міри» нижче. '
-             'Це оцінки [МОДЕЛЬ], бо посудини й копиці тоді не мали однієї мірки.</p>')
-    o.append('<p class="legend"><i class="mk">≈</i> оцінка [МОДЕЛЬ] · <i class="mk">?</i> невідомо · сіре — уже нема · '
-             'торкни будь-що — звідки воно й що з ним. Числа міняються після кожного розділу.</p>')
     sprite = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
               + "".join(f'<symbol id="i-{k}" viewBox="0 0 32 32">{OBVID}{v}</g></symbol>' for k, v in I.items()) + "</svg>")
     return sprite + "".join(o) + LYST
@@ -915,8 +950,6 @@ button.slot{display:flex;flex-direction:column;align-items:center;min-height:5.2
 .slot.pust{border-style:dashed;border-color:var(--rule);background:transparent;justify-content:center}
 .slot.pust .pusto{color:var(--soot-2);font-size:.75rem}
 .plus{position:absolute;top:.15rem;right:.25rem;font-style:normal;font-size:.62rem;color:var(--notch)}
-.mk{position:absolute;top:.15rem;left:.3rem;font-style:normal;font-size:.7rem;color:var(--soot-2)}
-.legend .mk{position:static}
 svg.ik,svg.mi{overflow:visible}
 svg.pryvyd{filter:grayscale(1);opacity:.3}
 button.off svg.ik{filter:grayscale(.85)}
@@ -944,7 +977,7 @@ svg.mi{width:1.75rem;height:1.75rem}
 .shk-b span{display:block;height:100%;background:var(--notch)}
 .shk.bida .shk-b span{background:var(--ruda)}
 .znos{display:flex;flex-direction:column;gap:.35rem;margin:.4rem 0 1.2rem}
-button.zn{min-height:2.75rem;display:grid;grid-template-columns:7.2rem 1fr 2rem;align-items:center;gap:.5rem;padding:.35rem .55rem;text-align:left}
+button.zn{min-height:2.75rem;display:grid;grid-template-columns:7.2rem 1fr 6.4rem;align-items:center;gap:.5rem;padding:.35rem .55rem;text-align:left}
 .zn .zt{font-size:.78rem}.zn .zv{font-size:.78rem;color:var(--notch);text-align:right}
 .zn .zb{position:relative;height:.45rem;background:var(--rule);border-radius:4px}
 .zn .zb span{position:absolute;left:0;top:0;bottom:0;background:var(--river);border-radius:4px}

@@ -9,7 +9,8 @@ import kalendar  # noqa: E402  вік (рік додається в березн
 from inventar import rechi_page, derevo_html, data_pory, MISN, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
 from inventar import data_slovom  # noqa: E402
 from maliunky import SPRITE as ZAST, ANSILA as GOTH, CSS as ZAST_CSS  # заставки пір, фриз, ім'я готськими літерами
-from poznachky import ochystyty, dlia_chytacha, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
+from chysto import rozdil as ochystyty, storinka, tekst  # без позначок, кидків і рахунку — вони лишаються в state/ і journal/
+from poznachky import dlia_chytacha
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows (cp1251) не друкує →
@@ -191,7 +192,7 @@ def people_page(chapters):
         else:
             vik = ("≈" if p.get("pryblyzno") else "") + str(kalendar.vik(p["nar"], p.get("mis", 1), rik, mis))
         groups.setdefault(p.get("grupa", "Інші"), []).append((p["imya"], vik, hto, bool(p.get("pom") and p["pom"] <= rik)))
-    out = [f'<p class="legend">Вік — на кінець {MISN[mis]} {rik} (рік додається в березні), як на сторінці двору й у дереві. † — помер. «≈» — вік приблизний.</p>']
+    out = [f'<p class="legend">Вік — на кінець {MISN[mis]} {rik} (рік додається в березні), як на сторінці двору й у дереві. † — помер.</p>']
     if u_derevi:
         out.append('<p class="maplink"><a href="#rodovid">Родина Ансіли, родина брата й далека рідня — у родовому дереві: імена, роки, від чого померли →</a></p>')
     for g in order + [k for k in groups if k not in order]:
@@ -221,14 +222,7 @@ def opovidach():
     return ""
 
 
-# підписи стовпців для рядків-словників (selo.linii, vyroby, dvory, dilianky)
-KOL = {"liniia": "Лінія", "stan": "Стан", "potrebuie": "Що треба", "daie": "Що дає", "komu": "Кому", "istoriia": "Історія",
-       "vyrib": "Виріб", "sekret": "Секрет", "slava": "Слава 0–4", "kanal": "Канал", "kleimo": "Клеймо", "nasliduvachi": "Наслідувачі",
-       "prodano_torik": "Продано торік", "n": "№", "dvir": "Двір", "hto": "Хто", "maiut": "Що мають", "statok": "Статок 1–5",
-       "ruky": "Руки", "tiahlo": "Тягло", "khid": "Хід", "rozd": "Розділи", "nazva": "Що", "chastka": "Частка", "zvidky": "Звідки",
-       "chyia": "Чия", "mira_seredni": "Мір у середній рік", "torik": "Торік", "mitka": "Примітка", "selo": "Село", "shcho": "Що там",
-       "vidkryto": "Дорога", "kopytsi": "Копиць", "syrovarky": "Сироварок", "pomichnytsi": "Помічниць", "piven": "Півень", "husak": "Гусак"}
-PRYKHOVANI = {"id", "dzherelo_kydka"}
+STAN_LINII = {"жива": "є щороку", "спить": "зараз ні", "мертва": "покинуто", "жива — кури; гуси спить": "кури є; гусей зараз нема"}
 
 
 def hosp_page():
@@ -246,50 +240,24 @@ def hosp_page():
         b = "".join("<tr>" + "".join(f"<td>{e(str(c))}</td>" for c in r) + "</tr>" for r in rows)
         return f'<div class="tw"><table class="geo">{"<tr>" + h + "</tr>"}{b}</table></div>'
 
-    def tabd(rows):
-        """Таблиця з рядків-словників: стовпці — ключі в порядку появи, без службових."""
-        rows = [r for r in rows if isinstance(r, dict)]
-        if not rows:
-            return ""
-        kl = []
-        for r in rows:
-            for k in r:
-                if k not in kl and not k.startswith("_") and k not in PRYKHOVANI:
-                    kl.append(k)
-        tak = lambda v: "так" if v is True else "ні" if v is False else v
-        return tab([[tak(r.get(k, "")) for k in kl] for r in rows], [KOL.get(k, k) for k in kl])
-
-    def pro(x):
-        return f'<p class="legend">{e(x["_pro"])}</p>' if isinstance(x, dict) and x.get("_pro") else ""
-
     nd = d.get("na_datu", {})
     a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
-    o = ['<p class="legend">' + MK_LEG + ' Числа змінюються після кожного розділу.</p>']
+    o = ['<p class="legend">Торкни річ — прочитаєш про неї. Ваги й міри приблизні. Сіре — уже нема.</p>']
     # --- 1. Зараз
     o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(data_slovom(nd.get("selo", "")))}</span></h2>')
     o.append(rechi_html())
-    # борги: відкриті — наперед, закриті — сірим (розбір «від зерна до кінця», 13.12.2026)
-    bh = s.get("borhy") or []
+    # борги: лише відкриті; віддані — у state/mayno.json
+    bh = [r for r in s.get("borhy") or [] if not re.search(r"віддано|сплачено|нічого", str(r[1])) and tekst(r[1])]
     if bh:
-        zakr = lambda r: re.search(r"віддано|сплачено|нічого", str(r[1]))
         o.append("<h3>Борги й обіцянки</h3><ul class=\"borhy\">" + "".join(
-            f'<li class="{"zkr" if zakr(r) else "vidkr"}"><b>{e(r[0])}</b> — {e(r[1])}. <span>{e(r[2])}</span></li>'
-            for r in sorted(bh, key=lambda r: bool(zakr(r)))) + "</ul>")
-    # --- 2. Як живе двір
+            f"<li><b>{e(r[0])}</b> — {e(tekst(r[1]))}</li>" for r in bh) + "</ul>")
+    # --- 2. Як живе двір. Без рахунку, ринку року, кидків і «звідки» (Ден, 29.12.2026: «щоб текст був чистий»): вони
+    # лишаються в state/mayno.json (selo.linii, vyroby, tsiny_roku, dvory, dilianky) — звідти рахують рушії
     o.append('<h2 class="rozdil">Як живе двір</h2>')
-    for k, nazva in (("linii", "Лінії доходу"), ("vyroby", "Вироби й слава")):
-        x = s.get(k)
-        if x: o.append(f"<h3>{nazva}</h3>" + pro(x) + tabd(x.get("riadky", [])))
-    tr = d.get("tsiny_roku")
-    if tr:
-        vsi = [k for k in tr if not k.startswith("_") and k != "bazovi" and isinstance(tr[k], dict)]
-        tovary = [k for k in tr.get("bazovi", {}) if not k.startswith("_")]
-        roky = [k for k in vsi if any(t_ in tr[k] for t_ in tovary)]
-        rows = [[t_, tr["bazovi"].get(t_, "")] + [tr[rk].get(t_, "") for rk in roky] for t_ in tovary]
-        o.append("<h3>Ціни року (у мірах зерна)</h3>" + pro(tr) + pro(tr.get("bazovi")) + tab(rows, ["Що", "Добрий рік"] + roky))
-        for rk in vsi:
-            for kk, nz in (("_pro", "звідки"), ("koef", "ринок"), ("torh", "торг")):
-                if tr[rk].get(kk): o.append(f"<p><b>{e(rk)}, {nz}:</b> {e(tr[rk][kk])}</p>")
+    li = lambda rows: '<ul class="borhy">' + "".join(f"<li><b>{e(a)}</b>" + (f" — {e(b)}" if b else "") + "</li>" for a, b in rows if a) + "</ul>"
+    lin = (s.get("linii") or {}).get("riadky", [])
+    if lin:
+        o.append("<h3>Чим живе двір</h3>" + li((r["liniia"], STAN_LINII.get(st := tekst(r.get("stan", "")).split("(")[0].strip(), st) + (f"; {k}" if (k := re.sub(r"\s*\([^)]*\)", "", tekst(r.get("komu", "")))) else "")) for r in lin))
     dv = s.get("dvory")
     if dv:
         try:
@@ -298,18 +266,11 @@ def hosp_page():
         except ImportError:
             pass
         # таблиця «Двори села таблицею, для звірки» прибрана 14.12.2026: усе є в картках хат на плані
-        if dv.get("kilkist_dzherelo"): o.append(f'<p class="legend">Скільки дворів — звідки: {e(dv["kilkist_dzherelo"])}</p>')
-        if dv.get("trisky_zarubky"): o.append(f"<p><b>Тріска:</b> {e(dv['trisky_zarubky'])}</p>")
-        for k, nazva in (("movchazni", "Мовчазні двори"), ("znykly", "Зникли")):
-            v = dv.get(k)
-            if v: o.append(f"<h4>{nazva}</h4>" + (tabd(v) if isinstance(v[0], dict) else "<p>" + e("; ".join(map(str, v))) + "</p>"))
-        if dv.get("susidni_sela"): o.append("<h4>Сусідні села</h4>" + tabd(dv["susidni_sela"]))
+        if dv.get("susidni_sela"):
+            o.append("<h3>Сусідні села</h3>" + li((r["selo"], tekst(r.get("shcho", ""))) for r in dv["susidni_sela"]))
     dl = s.get("dilianky")
     if dl:
-        o.append("<h3>Смуги, луки, город</h3>" + pro(dl))
-        for k, nazva in (("smuhy", "Смуги"), ("luky", "Луки"), ("horody", "Городи")):
-            if dl.get(k): o.append(f"<h4>{nazva}</h4>" + tabd(dl[k]))
-        if dl.get("nevidome"): o.append("<p><b>Невідоме:</b> " + e("; ".join(map(str, dl["nevidome"]))) + "</p>")
+        o.append("<h3>Смуги, луки, город</h3>" + li((r["nazva"], tekst(r.get("zvidky") or r.get("shcho", ""))) for k in ("smuhy", "luky", "horody") for r in dl.get(k, [])))
     # --- карти (13.12.2026, п. 11): місцевість, двір reiks, шлях Ансіли в масштабі
     try:
         import karty_hud
@@ -328,8 +289,8 @@ def hosp_page():
             continue
         vn = []
         if sh.get("shchabli"): vn.append("<p>" + " → ".join(e(x) for x in sh["shchabli"]) + "</p>")
-        if sh.get("shlyakhy"): vn.append("<h4>Шляхи, якими він ішов</h4>" + tab(sh["shlyakhy"], ("Шлях", "Коли", "Що це було", "Певність")))
-        if sh.get("istoriia"): vn.append("<h4>Рік за роком</h4>" + tab(sh["istoriia"], ("Рік", "Що сталося", "Певність")))
+        if sh.get("shlyakhy"): vn.append("<h4>Шляхи, якими він ішов</h4>" + tab([r[:3] for r in sh["shlyakhy"]], ("Шлях", "Коли", "Що це було")))
+        if sh.get("istoriia"): vn.append("<h4>Рік за роком</h4>" + tab([r[:2] for r in sh["istoriia"]], ("Рік", "Що сталося")))
         for k, nazva in (("nabuto", "Набуто"), ("vtracheno", "Втрачено"), ("paralelno", "Паралельно")):
             if sh.get(k): vn.append(f"<p><b>{nazva}:</b> {e('; '.join(sh[k]))}</p>")
         if i_sh == 0:  # 14.12.2026, на слово читача («не приховано те, що в самому низу»): і в Гайни відкриті лише суть
@@ -344,8 +305,8 @@ def hosp_page():
     if d.get("rik_za_rokom"):
         rr = d["rik_za_rokom"]
         o.append("<h3>Рік за роком — двір у селі</h3>"
-                 + zhorn(f"Розгорнути таблицю: урожай, зерно, худоба й срібло, {rr[0][0]}–{rr[-1][0]}",
-                         tab(rr, ("Рік", "Урожай", "Зерно", "Худоба / срібло", "Що сталося"))))
+                 + zhorn(f"Розгорнути: який був урожай і що сталося, {rr[0][0]}–{rr[-1][0]}",
+                         tab([[r[0], re.split(r"[(—–;]", tekst(r[1]))[0].strip(), r[4]] for r in rr], ("Рік", "Урожай", "Що сталося"))))
     # прибрано 14.12.2026 (дублі нового, на слово читача): «Зерно — давні записи» (є в «Рік за роком»), «Люди двору — давні
     # примітки» (є в родовому дереві), «Ансіла: посада й плата» (дописано в його шлях), «Знос поштучно» (картки речей і
     # смуги зносу; віз — картка), «Двір Гайни» (картками в «Зараз»), «Худоба — як змінювалось стадо» (згорнуто під стадом).
@@ -354,7 +315,7 @@ def hosp_page():
     if dvir_reiks_html():
         o.append('<p class="maplink"><a href="#reiks">Двір reiks, де Ансіла служив 362–377: комори, люди, коні — на сторінці «Хто є хто» →</a></p>')
     if d.get("tsiny"):
-        o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли / звідки"))))
+        o.append("<h3>Ціни</h3>" + zhorn(f"Розгорнути: {len(d['tsiny'])} записаних торгів", tab(d["tsiny"], ("Що", "Скільки", "Коли"))))
     if d.get("odynytsi"):
         o.append("<h3>Міри</h3>" + zhorn("Розгорнути таблицю: для чого кожна міра й скільки це в кг, літрах, км",
                                           tab(d["odynytsi"], ("Міра", "Для чого", "Як міряли", "Звичною мірою"))
@@ -439,11 +400,11 @@ def build():
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
                 .replace("__ZAST__", ZAST).replace("__GOTH__", GOTH)
-                .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
-                .replace("__HOSP__", json.dumps(ochystyty(dlia_chytacha(hosp_page())), ensure_ascii=False))
-                .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
-                .replace("__DVIR_SUB__", json.dumps(ochystyty(dlia_chytacha(dvir_sub())), ensure_ascii=False))
-                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS + ZAST_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS)
+                .replace("__PEOPLE__", json.dumps(storinka(people_page(chapters)), ensure_ascii=False))
+                .replace("__HOSP__", json.dumps(storinka(dlia_chytacha(hosp_page())), ensure_ascii=False))
+                .replace("__ROD__", json.dumps(storinka(rodovid_storinka()), ensure_ascii=False))
+                .replace("__DVIR_SUB__", json.dumps(storinka(dvir_sub()), ensure_ascii=False))
+                .replace("/*__INV_CSS__*/", INV_CSS + ZAST_CSS).replace("/*__INV_JS__*/", INV_JS)
                 .replace("<!--__LICH__-->\n", lichylnyk(LICHYLNYK)))
     # без мережі: сторінка, раз відкрита з сайту, лишається в телефоні; з мережею — завжди свіжа
     (OUT.parent / "sw.js").write_text(SW, encoding="utf-8", newline="\n")

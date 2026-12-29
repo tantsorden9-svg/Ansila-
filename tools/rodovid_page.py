@@ -133,7 +133,7 @@ def karta(o, L, rody, rik, mis, koly=""):
     if o.get("prych_chomu") or o.get("prych"):
         z.append(f"Від чого помер{'ла' if o.get('stat') == 'ж' else '' if not o.get('stat_nema') else 'ло'}: " + (o.get("prych_chomu") or o["prych"]))
     if o.get("dolia_nevidoma"):
-        z.append("Чи живі на 386 — книга не каже [?].")
+        z.append("Чи ще живі — невідомо.")
     if o.get("rysy"):
         z.append("\nРиси:\n" + "\n".join(f"• {r}" for r in o["rysy"]))
     if o.get("shliakh"):
@@ -145,7 +145,6 @@ def karta(o, L, rody, rik, mis, koly=""):
     pd = podii(L.get("hto") or o.get("hto", ""))
     if pd:
         z.append("\nПодії (з книги):\n" + "\n".join(f"• {s}" for s in pd))
-    z.append("\nДжерело: " + (o.get("dzherelo") or "state/lyudy.json; state/rodovid.json"))
     return rq, "\n".join(z), (n, pom, v, zhyvyi)
 
 

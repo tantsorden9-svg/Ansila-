@@ -16,6 +16,7 @@ from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, LIS2, POLE, 
 
 e = html.escape
 
+DVIR_YAKYI = {1: "голодний двір", 2: "бідний двір", 3: "двір середній", 4: "заможний двір", 5: "багатий двір"}
 STATOK = {1: ("голод", "#9C3B2E"), 2: ("бідний", "#C27A4A"), 3: ("середній", "#C9AE6C"), 4: ("заможний", "#8E9A62"), 5: ("багатий", "#5E7F4F")}
 
 # --- Точна основа плану (14.12.2026, Ден: «карта художня, а треба точна, з художніми елементами, особливо двору й села»).
@@ -150,13 +151,20 @@ def hata(o, x, y, n, st, holovna=False, rnd=None):
     return (x - 15 * s - 6, min(y - 12 * s - 6, by - r - 1), bx + r + 1, y + 9 * s + 4)
 
 
+def khto(r):
+    """Хто в дворі — без віку при імені: вік у рядку старіє, живий вік — на «Хто є хто» й у дереві."""
+    from chysto import tekst, velyka
+    return velyka(re.sub(r"(?<=[а-яіїєґ]) \d{2}(?=[,; ]|$)", "", tekst(r.get("hto") or "")))
+
+
 def z_ryadka(r):
     st = r.get("statok")
     nz = STATOK.get(st, ("?", ""))[0]
-    rows = [("Хто", r.get("hto")), ("Що мають", r.get("maiut")), ("Статок", f"{st} з 5 — {nz}"), ("Руки", r.get("ruky")),
-            ("Лінія / ремесло", r.get("liniia")), ("Тягло", r.get("tiahlo")), ("Хід року", r.get("khid")), ("Розділи", r.get("rozd")),
-            ("Звідки кидок", r.get("dzherelo_kydka"))]
-    return "\n".join(f"{k}: {v}" for k, v in rows if v not in (None, ""))
+    from chysto import tekst
+    tia = {"є": "свої воли", "воли": "свої воли", "позичає": "позичають воли"}.get((r.get("tiahlo") or "").split(" (")[0], r.get("tiahlo"))
+    rows = [("", khto(r)), ("Чим живуть", re.sub(r"\s*\([^)]*\)", "", (r.get("liniia") or "").split(" — ")[0])), ("Чим орють", tia)]
+    slova = [(k, tekst(v or "")) for k, v in rows]
+    return "\n".join(f"{k}: {v}" if k else v for k, v in slova if v)
 
 
 def _rusla(o, rnd):
@@ -376,7 +384,7 @@ def plan_sela(dv):
         if not r:
             continue
         holovna = n in (1, 3)
-        o.append(f'<g class="sh n2" data-n="Двір {n}: {e(r["dvir"])}" data-q="статок {r.get("statok")} з 5 · {e(STATOK.get(r.get("statok"), ("?",))[0])}" '
+        o.append(f'<g class="sh n2" data-n="Двір {n}: {e(r["dvir"])}" data-q="{e(DVIR_YAKYI.get(r.get("statok"), ""))}" '
                  f'data-z="{e(z_ryadka(r))}" data-i="khata" tabindex="0" role="button">'
                  f'<rect x="{x - 14:.1f}" y="{y - 14:.1f}" width="28" height="24" fill="transparent"/>')
         L.zainiaty(hata(o, round(x, 1), round(y, 1), n, r.get("statok"), holovna, rnd))
@@ -471,7 +479,7 @@ def plan_sela(dv):
     for n, (x, y) in pol.items():
         r = rr[n]
         kol = STATOK.get(r.get("statok"), ("?", "#999"))[1]
-        o.append(f'<g class="sh n1" data-n="Двір {n}: {e(r["dvir"])}" data-q="статок {r.get("statok")} з 5 · {e(STATOK.get(r.get("statok"), ("?",))[0])}" '
+        o.append(f'<g class="sh n1" data-n="Двір {n}: {e(r["dvir"])}" data-q="{e(DVIR_YAKYI.get(r.get("statok"), ""))}" '
                  f'data-z="{e(z_ryadka(r))}" data-i="khata" tabindex="0" role="button">'
                  f'<circle cx="{x:.1f}" cy="{y:.1f}" r="16" fill="transparent"/>'
                  f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{R1}" fill="{kol}" stroke="{CHERV if n in (1, 3) else INK}" stroke-width="{2.6 if n in (1, 3) else 1.5}"'
@@ -512,18 +520,17 @@ def blok_sela(dv):
         st = r.get("statok")
         nz, kol = STATOK.get(st, ("?", "#999"))
         tochky = "".join(f'<i class="{"on" if j < (st or 0) else ""}" style="{f"background:{kol}" if j < (st or 0) else ""}"></i>' for j in range(5))
-        hto = r.get("hto", "")
-        hto_k = hto.split(" (ім'я — кидок")[0] if hto and hto != "[?]" else "?"
+        hto_k = khto(r)
         if len(hto_k) > 90:
             hto_k = hto_k[:88].rsplit(" ", 1)[0] + "…"
         ri = ruky_ikony(r.get("ruky"))
         o.append(f'<button class="sb{" sbh" if r["n"] in (1, 3) else ""}" data-n="Двір {r["n"]}: {e(r["dvir"])}" '
-                 f'data-q="статок {st} з 5 · {e(nz)}" data-z="{e(z_ryadka(r))}" data-i="khata">'
+                 f'data-q="{e(DVIR_YAKYI.get(st, ""))}" data-z="{e(z_ryadka(r))}" data-i="khata">'
                  f'<span class="sbn" style="background:{kol}">{r["n"]}</span>'
                  f'<span class="sbt"><b>{e(r["dvir"])}</b><span class="sbs">{tochky} {e(nz)}</span>'
                  f'<span class="sbh2">{e(hto_k)}</span>'
-                 f'<span class="sbl">{e(r.get("liniia", ""))}{" · тягло: " + e(r["tiahlo"].split(" (")[0]) if r.get("tiahlo") else ""}</span>'
-                 + (f'<span class="sbr" title="дорослі ● діти •">{ri}</span>' if ri else f'<span class="sbr">{e(r.get("ruky", ""))}</span>')
+                 f'<span class="sbl">{e(re.sub(r"\s*\([^)]*\)", "", r.get("liniia", "").split(" — ")[0]))}</span>'
+                 + (f'<span class="sbr" title="дорослі ● діти •">{ri}</span>' if ri else "")
                  + "</span></button>")
     o.append("</div>")
     return "".join(o)
@@ -540,11 +547,8 @@ def selo_html(dv):
     if not dv or not dv.get("riadky"):
         return ""
     rr = dv["riadky"]
-    from collections import Counter
-    c = Counter(r.get("statok") for r in rr)
-    zved = " · ".join(f"{STATOK[k][0]} {c[k]}" for k in sorted(c) if k in STATOK)
     return (f"<h3>Село — {len(rr)} дворів</h3>"
-            f'<p class="de">Кожна хата й хто в ній. Колір хати — статок двору ({e(zved)}). Торкни хату чи картку — усе, що відомо. '
+            f'<p class="de">Колір хати — статок двору. Торкни хату чи картку — хто там живе.'
             "</p>"
             '<figure class="khk">' + obhortka(plan_sela(dv), "План села", "у масштабі: клітинка — 100 м · збільш, щоб побачити хати й імена")
             + "<figcaption>" + lehenda_sela()
@@ -555,7 +559,7 @@ def selo_html(dv):
             "<b>За краєм плану:</b> угору по Синюсі — ще дві балки, за третьою, ≈10 км звідси, Ансілина дальня лука (вона на карті «Околиці села»), діброва й Синюхин Брід; за Бугом — Кінецьпіль і Кам'яний Міст." + OSM +
             "</figcaption></figure>"
             + blok_sela(dv)
-            + '<p class="de">● — дорослі, • — діти (за тріскою). Імена господарів, яких книга не назвала, кинуто за звичаєм і записано в журнал кидків.</p>')
+            + '<p class="de">● — дорослі, • — діти.</p>')
 
 
 CSS = """

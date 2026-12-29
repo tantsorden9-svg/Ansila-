@@ -136,11 +136,8 @@ def plan_dvoru(d, proekty):
 
     # яма громади — за повіткою
     yx, yy = M(46, 7.5)
-    ya = s.get("yama_hromady")
-    yq = ya[1] if isinstance(ya, list) and len(ya) > 1 and not isinstance(ya[0], list) else ""
-    yz = ya[2] if isinstance(ya, list) and len(ya) > 2 and not isinstance(ya[0], list) else ""
     r_ = .75 * K
-    o.append(_klik("Яма громади", yq, yz, f'<circle cx="{yx:.1f}" cy="{yy:.1f}" r="{r_ + 2:.1f}" fill="{POLE}" stroke="{INK}" stroke-width="1"/>'
+    o.append(_klik("Яма громади", "", "Спільний хліб двадцяти дворів на голодну весну. Хто скільки поклав — на трісці.", f'<circle cx="{yx:.1f}" cy="{yy:.1f}" r="{r_ + 2:.1f}" fill="{POLE}" stroke="{INK}" stroke-width="1"/>'
                    f'<path d="M{yx - r_:.1f} {yy:.1f} h{2 * r_:.1f} M{yx:.1f} {yy - r_:.1f} v{2 * r_:.1f}" stroke="{CHERV}" stroke-width="1.1"/>'))
     napys(o, yx - 14, yy + 3, "яма громади", 14, kolir=CHERV, bold=True, anchor="end")
 
@@ -225,7 +222,7 @@ def plan_dvoru(d, proekty):
         zaniato[(x, y)] = k_ + 1
         x += 20 * k_
         kol = CHERV if p["status"] == "треба" else ZOL
-        z = f'{p["status"]}. Праця: {p["pratsia"]}; коли: {p["koly"]}. Матеріал: {p["material"]}. Дасть: {p["dast"]}. Ризик: {p["ryzyk"]}. {p["chomu"]}'
+        z = _navishcho(p)
         ring = ""
         if p["n"] == 6:
             ring = f'<rect x="{gx - gw / 2 - 5:.1f}" y="{gy - gw / 2 - 5:.1f}" width="{gw + 10:.1f}" height="{gw + 10:.1f}" fill="none" stroke="{kol}" stroke-width="1.1" stroke-dasharray="4 3"/>'
@@ -245,17 +242,21 @@ def plan_dvoru(d, proekty):
     return "".join(o)
 
 
-def proekty_html(proekty, shchoroku=""):
+def _navishcho(p):
+    """Навіщо й чим ризикують — словами; праця, матеріал і вільні руки лишаються рушієві (tools/budova.py)."""
+    ry = p["ryzyk"].strip(" .—")
+    return f'Навіщо: {p["dast"]}.' + (f' Чого стерегтися: {ry}.' if ry else "") + (" Це спільне — треба згоди громади." if "згода громади" in p["chomu"] else "")
+
+
+def proekty_html(proekty):
     o = ['<div class="rbs">']
     for p in proekty:
         st = {"треба": "t", "можна": "m"}.get(p["status"], "n")
-        z = f'Праця: {p["pratsia"]}. Коли: {p["koly"]}. Матеріал: {p["material"]}. Дасть: {p["dast"]}. Ризик: {p["ryzyk"]}. {p["chomu"]}'
+        z = _navishcho(p)
         o.append(f'<button class="rb {st}" data-n="{e(str(p["n"]) + ". " + p["nazva"])}" data-q="{e(p["status"])}" data-z="{e(z)}" data-i="">'
                  f'<span class="rn">{p["n"]}</span><span class="rt">{e(p["nazva"])}</span><span class="rs">{e(p["status"])}</span>'
-                 f'<span class="rp">{e(p["pratsia"])} · {e(p["koly"])}</span><span class="rd">{e(p["dast"])}</span></button>')
+                 f'<span class="rd">{e(p["dast"])}</span></button>')
     o.append("</div>")
-    if shchoroku:
-        o.append(f'<p class="de">{e(shchoroku)}</p>')
     return "".join(o)
 
 
@@ -345,18 +346,9 @@ def dvir_plan_html(d):
     kr = lambda kol: f'<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7.5" fill="{kol}"/></svg>'
     return ('<figure class="khk">' + obhortka(plan_dvoru(d, pr), "План двору", f"Ансілин, тепер Гайнин · {sn} року · клітинка — 10 м")
             + f'<figcaption><div class="kzl"><span>{kr(CHERV)}треба зробити</span><span>{kr(ZOL)}можна зробити</span></div>'
-            'Що стоїть — з книги. «≈» — де саме воно стоїть, книга не каже, поставили ми; без «≈» місце підказує книга: яма громади — за повіткою, '
-            'курник — у старій землянці, з боку Мерили, Гайнин двір — за тином. Розміри — оцінка за розкопками черняхівців [МОДЕЛЬ]: '
-            'хата ≈7 × 5 м, город ≈11 × 11 м, увесь двір у тину ≈64 × 45 м. Торкни будівлю чи номер — побачиш, звідки.</figcaption></figure>'
-            f'<h4>Що треба й можна збудувати — {e(pora)}</h4><p class="de">Це рахує рушій симуляції на наступну пору: скільки вільних рук '
-            'лишається у двору за місяцями після поля, сіна, худоби, дров і хати, скільки років будівлям, який є матеріал. «Треба» — '
-            'бо зносилось, постаріло чи недокрито; «можна» — розвиток, коли для нього є причина. Як робили черняхівці: дуб рубали '
-            'взимку, лозу різали навесні, очерет — по льоду, солому брали після жнив; велике робили толокою. Будувати чи ні, '
-            'вирішує Гайна.</p>' + proekty_html(pr, SHCHOROKU))
-
-
-SHCHOROKU = ("Щороку без цього все розпадається: обмазка стін — щоосені 1–2 людино-дні; піч перемазати — щоосені; "
-             "ями перепалити — 1 день; латати дах смугою — 2–3 дні двох людей.")
+            'Що стоїть у дворі — з книги; розміри — як у розкопаних черняхівських дворах. Торкни будівлю чи номер.</figcaption></figure>'
+            f'<h4>Що треба й можна збудувати — {e(pora)}</h4><p class="de">Дуб рубали взимку, лозу різали навесні, очерет брали по льоду, '
+            'солому — після жнив; велике робили толокою. Будувати чи ні, вирішує Гайна.</p>' + proekty_html(pr))
 
 
 CSS = """

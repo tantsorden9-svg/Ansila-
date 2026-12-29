@@ -12,9 +12,9 @@ zapusk() {  # назва команда…
   local n=$1; shift
   ( cd "$TYM/k" && "$@" ) > "$TYM/$n.log" 2>&1; echo $? > "$TYM/$n.kod"
 }
-# Тести — трьома гуртами водночас; класи збираються самі, тож новий не загубиться.
-for g in 0 1 2; do
-  kl=$(grep -oP '^class \K\w+(?=\(unittest)' testy/test_rushii.py | awk -v g=$g 'NR % 3 == g {print "testy.test_rushii." $1}')
+# Тести — чотирма гуртами водночас; класи збираються самі, тож новий не загубиться.
+for g in 0 1 2 3; do
+  kl=$(grep -oP '^class \K\w+(?=\(unittest)' testy/test_rushii.py | awk -v g=$g 'NR % 4 == g {print "testy.test_rushii." $1}')
   ( VIDOMI=1 python3 -m unittest $kl > "$TYM/testy$g.log" 2>&1; echo $? > "$TYM/testy$g.kod" ) &
 done
 ( python3 -m unittest testy.test_chysto > "$TYM/testy_chysto.log" 2>&1; echo $? > "$TYM/testy_chysto.kod" ) &

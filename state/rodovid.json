@@ -606,7 +606,8 @@
         "svanuilda"
       ],
       "para": [
-        "oda"
+        "oda",
+        "para-vdova-brid"
       ],
       "heroi": true,
       "rysy": [
@@ -1608,6 +1609,58 @@
       "shliakh": "січ. 387 нар. у Броді, пологи ніч і день → весна 388 ім'я → жовт. 388 каже дядькові «бо-бо» → черв. 389 суниці з Гайною, пронос, минувся → серп. 389 †; у могилі — синя Одина намистина й мала липова ложка [журнал 266]",
       "prych": "живіт",
       "prych_chomu": "пронос і гарячка, третя доба (кидок смерті літа 389, journal/kydky.md); ознака — пронос у червні"
+    },
+    {
+      "id": "para-vdova-brid",
+      "imya": "Люба",
+      "ryad": 2,
+      "x": 11.5,
+      "stat": "ж",
+      "rid": "dahamund",
+      "lyudy": "Люба",
+      "para": [
+        "hayna"
+      ],
+      "do_pary": true,
+      "rol": "жінка — Гайна",
+      "dzherelo": "state/shliub.json, «vdova-brid» (лют. 390)",
+      "rysy": [
+        "вдова з Одиного роду, Синюхин Брід; тиха, робоча, з дитиною"
+      ],
+      "shliakh": "364 нар. → лют. 390 весілля"
+    },
+    {
+      "id": "para-vdova-brid-d1",
+      "imya": "Євтих",
+      "ryad": 3,
+      "x": 12.0,
+      "stat": "ч",
+      "rid": "dahamund",
+      "lyudy": "Євтих (пасинок; мати Люба)",
+      "bat": [
+        "para-vdova-brid"
+      ],
+      "rol": "не за кров'ю — у дворі з весілля",
+      "dzherelo": "state/shliub.json, «vdova-brid»",
+      "rysy": [],
+      "shliakh": "386 нар. → лют. 390 у дворі"
+    },
+    {
+      "id": "svanila_s2",
+      "imya": "Без імені",
+      "ryad": 3,
+      "x": 7.5,
+      "stat": "ч",
+      "rid": "ansila",
+      "lyudy": "Немовля (хлопчик; мати Сваніла; лип. 390)",
+      "bat": [
+        "svanila",
+        "svanila_ch"
+      ],
+      "rol": "онук Ансіли, Брід; ім'я — після першої зими",
+      "shliakh": "лип. 390 нар.",
+      "dzherelo": "journal/267.md; journal/kydky.md (zdorovya.py)",
+      "rysy": []
     }
   ]
 }

@@ -106,7 +106,7 @@ def plan_dvoru(d, proekty):
     o.append(f'<rect x="{gx - gw / 2:.1f}" y="{gy - gw / 2:.1f}" width="{gw:.1f}" height="{gw:.1f}" fill="{LIS2}" opacity=".28"/>')
     for i in range(12):
         o.append(f'<path d="M{gx - gw / 2 + 3:.1f} {gy - gw / 2 + 4 + i * 5.8:.1f} h{gw - 6:.1f}" stroke="{LIS}" stroke-width=".9" stroke-dasharray="2.5 1.6"/>')
-    o.append(_klik("Город", "≈11 × 11 м, оцінка", "Ріпа, цибуля, часник, горох і боби — те, що в коморі [запис]. Де саме й скільки — не записано; розмір — оцінка [МОДЕЛЬ].",
+    o.append(_klik("Город", "≈11 × 11 м, оцінка", "Цибуля, часник, зелень. Ріпа, горох і боби ростуть на другому, низовому городі — під кручею біля води; його велика вода й заливає (план села). Де саме й скільки — не записано; розмір — оцінка [МОДЕЛЬ].",
                    f'<rect x="{gx - gw / 2:.1f}" y="{gy - gw / 2:.1f}" width="{gw:.1f}" height="{gw:.1f}" fill="transparent"/>'))
     napys(o, gx, gy + 5, "≈ город", 14, kolir=INK)
 

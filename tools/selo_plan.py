@@ -12,7 +12,7 @@ import math
 import random
 import re
 
-from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, POLE, CHERV, ZOL, zhvyvyty, gladko, napys, troiandа, masshtab, obhortka, OSM
+from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, LIS2, POLE, CHERV, ZOL, zhvyvyty, gladko, napys, troiandа, masshtab, obhortka, OSM
 
 e = html.escape
 
@@ -320,6 +320,12 @@ def plan_sela(dv):
     for (x_, y_), sd, kut in zip(nv, (8, 9, 10), (-40, -44, -38)):
         _smuhy(o, random.Random(sd), x_, y_, 8, kut)
     nx0, ny0 = min(x for x, _ in nv) - 30, min(y for _, y in nv) - 30
+    # нижня (заплавна) лука — уздовж Синюхи за нивками [МОДЕЛЬ]
+    LUKA = [px(*m_xy(*q)) for q in ((48.0537, 30.8317), (48.0531, 30.8335), (48.0524, 30.8354))]
+    o.append(f'<path d="{gladko(LUKA)}" fill="none" stroke="{LIS2}" stroke-width="26" stroke-linecap="round" opacity=".3"/>')
+    for lx_, ly_ in LUKA:
+        for _ in range(9):
+            o.append(f'<use href="#KHtr" x="{lx_ + rnd.uniform(-16, 16):.1f}" y="{ly_ + rnd.uniform(-9, 9):.1f}"/>')
     L.zainiaty((nx0, ny0, max(x for x, _ in nv) + 70, max(y for _, y in nv) + 50))
     # перша з трьох балок — «над Синюхою», вгору по ній за дальнім кутом (розд. 7: «вище по Синюсі, за третьою балкою»;
     # розд. 255: волів і отару ховають «у балці над Синюхою»). Збігає до Синюхи з нашого боку. Де саме — [МОДЕЛЬ]
@@ -345,6 +351,11 @@ def plan_sela(dv):
     for _ in range(28):
         o.append(f'<use href="#KHmohyl" x="{kx + rnd.uniform(-24, 24):.1f}" y="{ky + rnd.uniform(-9, 9):.1f}"/>')
     L.zainiaty((kx - 28, ky - 14, kx + 28, ky + 6))
+    # низові городи — під кручею, між обривом і водою; їх заливає велика вода (розд. 254, 255, 265) [МОДЕЛЬ]
+    for s_ in range(860, 1400, 28):
+        q_ = [bp(s_, 66), bp(s_, 90), bp(s_ + 20, 90), bp(s_ + 20, 66)]
+        o.append('<path d="M' + " L".join(f"{x:.1f} {y:.1f}" for x, y in q_) + f' z" fill="{LIS2}" opacity=".55" stroke="{LIS}" stroke-width=".5"/>')
+    hox, hoy = bp(1330, 78)
     # стежки: вулиця вздовж тераси, спуски до води
     vul = [bp(s, 215 + 30 * math.sin(s / 150)) for s in range(400, 1180, 60)]
     o.append(f'<path d="{gladko(zhvyvyty(vul, rnd, 1.5, 10))}" fill="none" stroke="{POLE}" stroke-width="6" stroke-linecap="round" opacity=".6"/>'
@@ -430,8 +441,11 @@ def plan_sela(dv):
         (kx, ky, "поле поховань", 9, ((0, -20), (0, 20)), dict(klas="n2", kolir=INK, bold=True)),
         (kx, ky, "≈500 м від двору Ансіли, на схилі", 7.2, ((0, 18), (-20, 18), (0, -34)), dict(klas="n2", kolir=INK2, ital=True)),
         (cx, cy, "дальній кут", 8.6, ((0, -46), (-66, 0, "end"), (0, 50)), dict(klas="n2", kolir=INK2, ital=True)),
+        (hox, hoy, "низові городи", 8, ((12, 14, "start"), (-24, 0, "end"), (0, 30)), dict(klas="n2", kolir=LIS, ital=True, bold=True, vynoska=True)),
+        (LUKA[1][0], LUKA[1][1], "нижня лука", 8.6, ((0, 3), (0, -16), (0, 20)), dict(klas="n2", kolir=LIS, ital=True, bold=True)),
+        (nv[2][0] + 20, nv[2][1] + 40, "толока за балкою (був пирій)", 7.6, ((0, 0), (0, 14), (0, 30), (0, 60)), dict(klas="n2", kolir=INK, ital=True)),
         (nv[1][0] + 20, nv[1][1] - 6, "нивки громади", 9.5, ((0, 0), (0, -40), (30, 60)), dict(klas="n2", kolir=INK, ital=True)),
-        (BALKA[0][0], BALKA[0][1], "перша балка", 8, ((-6, 10, "end"), (6, 12, "start"), (0, 16)), dict(klas="n2", kolir=INK2, ital=True)),
+        (BALKA[2][0], BALKA[2][1], "перша балка", 8, ((10, 4, "start"), (12, -10, "start"), (12, 14, "start")), dict(klas="n2", kolir=INK2, ital=True)),
         (gx - 40, gy - 2, "плавні, очерет", 8, ((0, 0), (-20, -30), (-30, 24)), dict(klas="n2", kolir=LIS, ital=True)),
     ]
     for x, y, t_, sz, sp, kw in tekst:
@@ -536,9 +550,9 @@ def selo_html(dv):
             + "<figcaption>" + lehenda_sela()
             + "Русла Бугу й Синюхи — нинішні; у IV столітті берег міг іти трохи інакше. "
             "Книга каже: двір Ансіли на краю, за сто кроків від братового; Мерилин при ньому, Гайнин за тином; є дальній кут, двір з-під кручі, "
-            "бугай над річкою, поле поховань над Бугом, за пів версти. Брід, балка, нивки й криниця в книзі теж є, але де саме — поставили ми, як і решту дворів. "
-            "Ланцюжок дворів уздовж берега — звичайний для черняхівських поселень, але саме це село ніхто цілком не копав. "
-            "<b>За краєм плану:</b> угору по Синюсі — ще дві балки, луки, діброва й Синюхин Брід; за Бугом — Кінецьпіль і Кам'яний Міст." + OSM +
+            "бугай над річкою, поле поховань над Бугом, за пів версти. Брід, балка, нивки, толока, нижня лука, низові городи й криниця в книзі теж є, але де саме — поставили ми, як і решту дворів. "
+            "Хати стоять нагорі, над кручею, тож велика вода до них не дістає; вона заливає низові городи під кручею й луку. Ланцюжок дворів уздовж берега — звичайний для черняхівських поселень, але саме це село ніхто цілком не копав. "
+            "<b>За краєм плану:</b> угору по Синюсі — ще дві балки, за третьою, ≈10 км звідси, Ансілина дальня лука (вона на карті «Околиці села»), діброва й Синюхин Брід; за Бугом — Кінецьпіль і Кам'яний Міст." + OSM +
             "</figcaption></figure>"
             + blok_sela(dv)
             + '<p class="de">● — дорослі, • — діти (за тріскою). Імена господарів, яких книга не назвала, кинуто за звичаєм і записано в журнал кидків.</p>')

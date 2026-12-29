@@ -450,6 +450,16 @@ def karta_mistsevist(geo):
         bx, by = syn[j]
         T.append(f'<path d="M{bx:.1f} {by:.1f} q{-pr.km(.9):.1f} {-2 if i % 2 else 2} {-pr.km(1.9):.1f} {pr.km(.5):.1f}" fill="none" stroke="{LIS}" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>')
         napys(T, bx + 6, by + 3, f"≈ балка {i + 1}", 9, "n2", anchor="start", ital=True, kolir=INK2)
+    # дальні луки над Синюхою, з нашого боку: за третьою балкою (розд. 7, 25) і за 11 верст (розд. 116) — [МОДЕЛЬ]
+    luky = []
+    for kmr, nm in ((10.2, "≈ дальня лука"), (13.4, "≈ лука за 11 верст")):
+        d_, j = 0.0, 0
+        while j < len(syn) - 2 and d_ < pr.km(kmr):
+            d_ += math.dist(syn[j], syn[j + 1]); j += 1
+        lx, ly = syn[j][0] - 7, syn[j][1]
+        T.append(f'<ellipse cx="{lx:.1f}" cy="{ly:.1f}" rx="6" ry="4" fill="{LIS}" opacity=".75"/>')
+        L.zainiaty(lx - 6, ly - 4, lx + 6, ly + 4)
+        luky.append((lx, ly, nm))
     ps = _romby(T, L, pr, geo, "1")
     for pid in ("selo", "kinetspil", "kammist", "synbrid", "boleslav"):
         x, y = P_(pid)
@@ -458,6 +468,8 @@ def karta_mistsevist(geo):
     L.napys(*P_("selo"), "СЕЛО (1)", 15, d=12, kudy="r", bold=True, kolir=CHERV)
     for pid, nm, kudy in (("kinetspil", "Кінецьпіль", "l"), ("kammist", "Кам'яний Міст", "r"), ("synbrid", "Синюхин Брід", "r"), ("boleslav", "Болеславчик", "l")):
         L.napys(*P_(pid), nm, 13, kudy=kudy, bold=True)
+    for lx, ly, nm in luky:
+        L.napys(lx, ly, nm, 10, d=8, kudy="l", kolir=LIS, ital=True)
     for t, lon, lat, k in (("Південний Буг", 30.657, 48.113, 27), ("Буг", 31.062, 47.952, 52), ("Синюха", 30.797, 48.183, -84), ("Кодима", 30.735, 47.952, 0), ("Чорний Ташлик", 30.985, 48.206, 3)):
         rika_nazva(T, L, pr, t, lon, lat, k)
     for nm, kudy in (("Вільшанка", "r"), ("Мигія", "t")):
@@ -469,7 +481,7 @@ def karta_mistsevist(geo):
         else:
             kvadrat(T, x, y)
             L.napys(x, y, nm, 11, d=6, kudy=kudy, kolir=INK2)
-    znaky(T, L, pr.W - 158, pr(0, 48.125)[1], ("romb", "romb0"))
+    znaky(T, L, pr.W - 148, pr(0, 48.125)[1], ("romb", "romb0"))
     x, y = pr(30.572, 48.198)
     L.napys(x, y, "← до двору reiks — 5 днів", 11.5, d=0, kudy="r", kolir=CHERV, ital=True)
     x, y = pr(31.108, 47.878)
@@ -490,7 +502,7 @@ def karta_mistsevist(geo):
 # ---------------------------------------------------------------- 2. від села до Дністра
 
 def karta_reiks(geo):
-    pr = Proj(28.62, 31.02, 47.2, 48.5, 360)
+    pr = Proj(28.48, 31.02, 47.2, 48.5, 360)
     rnd = random.Random(362)
     o = pochatok(pr, "Від села до двору reiks над Дністром")
     M = mista(geo)
@@ -504,7 +516,7 @@ def karta_reiks(geo):
         x, y = P_(pid)
         misce(T, x, y, M[pid]["dovir"] == "ПРИПУЩЕННЯ", pid in ("selo", "dvir"))
         L.zainiaty(x - 6, y - 6, x + 6, y + 6)
-    L.napys(*P_("dvir"), "≈ ДВІР", 14, d=13, kudy="l", bold=True, kolir=CHERV)
+    L.napys(*P_("dvir"), "≈ ДВІР", 13, d=10, kudy="l", bold=True, kolir=CHERV)
     L.napys(*P_("selo"), "СЕЛО", 13.5, d=11, kudy="t", bold=True, kolir=CHERV)
     for pid, nm, kudy in (("kodyma_per", "≈ переправа, мито", "b"), ("kambalka", "≈ перша ночівля", "b"), ("brid", "≈ село над бродом", "r"), ("vitimer", "≈ Вітімерові двори", "r")):
         L.napys(*P_(pid), nm, 11.5, kudy=kudy)
@@ -514,7 +526,7 @@ def karta_reiks(geo):
     znaky(T, L, pr.W - 158, pr(0, 47.76)[1], ("romb", "romb0", "pryp"))
     x, y = pr(30.35, 47.47); L.napys(x, y, "ГРЕВТУНГИ", 12, d=0, kudy="c", kolir=INK2, ls=".2em")
     for i, p, x, y in ps:
-        L.napys(x, y, f'{i} {p["nazva"].split(" «")[0]}', 11, d=7, kudy="t" if p["id"] in ("p_danylova", "yevtodiya", "rashkiv") else "tblrRL", kolir=VODA)
+        L.napys(x, y, f'{i} {p["nazva"].split(" «")[0]}', 11, d=7, kudy="t" if p["id"] in ("p_danylova", "yevtodiya", "rashkiv") else "Rtblr", kolir=VODA)
     for nm in ("Рибниця", "Дубоссари", "Балта", "Саврань", "Гайворон", "Ямпіль"):
         c = next(q for q in geo["suchasni"] if q["nazva"] == nm)
         x, y = pr(c["lon"], c["lat"])
@@ -700,7 +712,7 @@ def karty_html(geo=None):
             "Перелік прочитано уривками й не звірено з каталогом Гребенникових.</p>"
             + f"Навколо {_dvoriv()} дворів села — степ, кургани на плато, байраки й заплавний ліс. Сучасні села по прямій від нас: Кінецьпіль — {km('kinetspil')} км, "
             f"Болеславчик — {km('boleslav')}, Кам'яний Міст — {km('kammist')}, Синюхин Брід — {km('synbrid')}. Два останні в книзі ближчі (6 і 8 верст): "
-            "давні селища, мабуть, стояли не там, де нинішні. Дороги й три балки проведено приблизно. "
+            "давні селища, мабуть, стояли не там, де нинішні. Дороги, три балки й дальні луки проведено приблизно: книга каже «за третьою балкою, пів дня ходу» й «одинадцять верст». "
             "Русла Бугу, Синюхи й Кодими — сучасні; греблі й шістнадцять століть могли їх зсунути."
             f"{hz}Це світ Гайни: у Синюхин Брід він ходив до Оди з п'ятнадцяти (розд. 242), у Кінецьпіль — гнати худобу й по сіль. Чи бував далі сам — книга не каже; вважаємо, що ні [МОДЕЛЬ].</span>" + OSM +
             "</figcaption></figure>"

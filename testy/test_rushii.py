@@ -309,6 +309,11 @@ class Rozbir29(unittest.TestCase):
             Y.load, Y.FM = s
         self.assertAlmostEqual(Y.borh_zi_snopiv(json.loads(fm.read_text(encoding="utf-8")), 388), 0.70, delta=0.02)
 
+    def test_slova_chysla(self):
+        import chysla
+        for s, x in (("півтора мішка", 1.5), ("пів міри", 0.5), ("півень є", None), ("−½ мішка", -0.5), ("з літа 383", None), ("≈350,00 копиць", 350), ("300", 300)):
+            self.assertEqual(chysla.chyslo(s), x, s)
+
     def test_pora_po_cherzi(self):
         m = stan()
         with self.assertRaises(SystemExit):

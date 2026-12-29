@@ -3,7 +3,7 @@
 import re
 
 _CH = r"\d+(?:[.,]\d+)?"
-SLOVA = {"½": 0.5, "¼": 0.25, "¾": 0.75, "пів": 0.5, "чверть": 0.25}
+SLOVA = {"½": 0.5, "¼": 0.25, "¾": 0.75, "пів": 0.5, "півтора": 1.5, "півтори": 1.5, "чверть": 0.25}
 _POCH = re.compile(rf"\s*≈?\s*([-−])?\s*({_CH})(?!\d|\s*р\.|\s*рік|\s*року)")
 
 
@@ -16,7 +16,7 @@ def chyslo(s):
     d = re.match(r"\s*≈?\s*(\d+)\s*/\s*(\d+)\b", s)
     if d and int(d.group(2)):
         return int(d.group(1)) / int(d.group(2))
-    d = re.match(r"\s*≈?\s*([-−]?)\s*(½|¼|¾|пів(?=\b|[а-яіїєґ])|чверть\b)", s)
+    d = re.match(r"\s*≈?\s*([-−]?)\s*(½|¼|¾|півтор[аи]\b|пів\b|чверть\b)", s)
     if d:
         return SLOVA[d.group(2)] * (-1 if d.group(1) else 1)
     d = _POCH.match(s)

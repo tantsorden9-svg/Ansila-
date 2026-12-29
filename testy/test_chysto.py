@@ -51,6 +51,8 @@ class Sait(unittest.TestCase):
         import build_book as b
         for f in sorted((KOR / "chapters").glob("*.md")):
             t = re.sub(r"<[^>]+>", "", chysto.rozdil(b.md_to_html(f.read_text(encoding="utf-8"))[2]))
+            self.assertEqual(re.findall(r"(?i)пам.ять стану|\d/10\b|НАСЛІДКИ ЦИКЛУ", t), [], f.name)
+            self.assertGreater(len(t), 900, f.name)
             self.assertEqual(re.findall(r"\[(?!…)[^\]]{0,40}|МОДЕЛЬ|\w+\.(?:md|json)\b", t)[:3], [], f.name)
 
 

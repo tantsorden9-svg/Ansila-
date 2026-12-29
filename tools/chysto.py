@@ -144,10 +144,22 @@ _BLOK = re.compile(r"</?(?:li|p|td|th|h\d|div|br)\b")
 _TABL = re.compile(r"(?:<div class=\"tw\">\s*)?<table\b(?:(?!</table>).)*?на кінець пори(?:(?!</table>).)*</table>(?:\s*</div>)?", re.S)
 
 
+# розділи 1–217: блок «Пам'ять стану» (останній у розділі — самі числа), бал здоров'я й нумерація заголовків — робоче
+_PAMIAT = re.compile(r"<h3\b[^>]*>[^<]*ПАМ.ЯТЬ СТАНУ[^<]*</h3>.*\Z", re.S | re.I)
+_BAL = re.compile(r"\s*Здоров.я \d+/10[^.<]*\.?")
+_NOMER = re.compile(r"(<h3\b[^>]*>)\s*\d+\.\s*([^<]+?)(?=</h3>)")
+
+
+def _zah(m):
+    t = re.sub(r"\s+ЦИКЛУ$", "", m[2].strip(), flags=re.I)
+    return m[1] + (t[:1] + t[1:].lower() if t.isupper() else t)
+
+
 def rozdil(s):
     """Розділ книги: прибрати позначки в дужках і назви файлів із коментаря; самі слова не чіпає."""
     if not s:
         return s
+    s = _NOMER.sub(_zah, _BAL.sub("", _PAMIAT.sub("", s)))
     s = _TABL.sub("", s)  # таблиця рушія в кінці пори — для звірки (tools/check.py), не для читання
     s = _FAIL.sub("", s).replace("ПРИПУЩЕННЯ", "припущення").replace("МОДЕЛЬ", "оцінка") if "`" in s or ".md" in s or "МОДЕЛЬ" in s or "ПРИПУЩ" in s else s
     out, start = [], True

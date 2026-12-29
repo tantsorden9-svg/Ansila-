@@ -391,11 +391,11 @@ def build():
         _md = f.read_text(encoding="utf-8")
         hody = len(re.findall(r"^## (?:Осінь|Зима|Весна|Літо)\b", _md, re.M)) or 1
         chapters.append({"n": n, "num": roman(n), "title": title, "sub": pidpys(sub), "kor": kor, "hody": hody,
-                         "year": (yr.group(0) if yr and n > 0 else ""), "body": body,
-                         "words": len(re.sub(r"<[^>]+>", " ", body).split())})
+                         "year": (yr.group(0) if yr and n > 0 else ""), "body": body})
         c = chapters[-1]
         for k in ("title", "sub", "kor", "body"):
             c[k] = ochystyty(c[k])
+        c["words"] = len(re.sub(r"<[^>]+>", " ", c["body"]).split())  # лічити те, що видно
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))

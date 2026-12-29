@@ -12,16 +12,23 @@ zapusk() {  # назва команда…
   local n=$1; shift
   ( cd "$TYM/k" && "$@" ) > "$TYM/$n.log" 2>&1; echo $? > "$TYM/$n.kod"
 }
-( VIDOMI=1 python3 -m unittest testy.test_rushii > "$TYM/testy.log" 2>&1; echo $? > "$TYM/testy.kod" ) &
+# Тести — трьома гуртами водночас; класи збираються самі, тож новий не загубиться.
+for g in 0 1 2; do
+  kl=$(grep -oP '^class \K\w+(?=\(unittest)' testy/test_rushii.py | awk -v g=$g 'NR % 3 == g {print "testy.test_rushii." $1}')
+  ( VIDOMI=1 python3 -m unittest $kl > "$TYM/testy$g.log" 2>&1; echo $? > "$TYM/testy$g.kod" ) &
+done
 zapusk maino      python3 -I tools/hospodarstvo.py perevir &
 zapusk rushii     python3 -I tools/yadro.py perevir &
 zapusk lykho      python3 -I tools/lykho.py perevir &
 zapusk nahoda     python3 -I tools/nahoda.py perevir &
 zapusk zdorovya   python3 -I tools/zdorovya.py perevir &
+zapusk spadok     python3 -I tools/spadok.py perevir &
+zapusk shliub     python3 -I tools/shliub.py perevir &
 zapusk imena      python3 -I tools/imena.py perevir &
 zapusk pislya     python3 -I tools/pislya_hlavy.py &
 zapusk knyha      python3 -I tools/build_book.py &
 wait
+grep -h "^Ran" "$TYM"/testy*.log
 zle=0
 for f in "$TYM"/*.kod; do
   n=$(basename "$f" .kod)

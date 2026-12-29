@@ -125,7 +125,7 @@ def diyi(m, pora_, n):
     if mozhna("polyuvannia") and _spravna([r for r in _rechi(m, "лук") if r["rich"].lower().startswith("лук")]) and _spravna(_rechi(m, "стріли")):
         o["polyuvannia"] = "лук і стріли в ужитку"
     if mozhna("bort"):
-        b = [r for r in _riadky({"selo": m.get("selo"), "dvir_hayny": m.get("dvir_hayny"), "hayna": m.get("hayna")})
+        b = [r for r in _riadky({"selo": m.get("selo"), "dvir_hayny": m.get("dvir_hayny"), "hayna": m.get("hayna"), "geroi": m.get(m.get("geroi", ""))})
              if r[0].strip().lower().startswith("борть") and _kilkist(r[1]) > 0]
         if b:
             o["bort"] = f"борть: {b[0][1]}"

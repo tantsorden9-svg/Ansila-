@@ -286,7 +286,7 @@ def stado_lint(roky):
 
 
 DUMKY_VID = 265         # з якого розділу міряти думки (Ден, 15.12.2026: «більше думок персонажа»)
-DUMKY_CHASTKA = 0.25    # частка слів у курсивних думках на весь розділ; 356–359 — 43–46 %, 383–387 — 6–13 %
+DUMKY_CHASTKA = 0.33    # частка слів у курсивних думках на весь розділ; 356–359 — 43–46 %, 383–387 — 6–13 %
 DUMKY_NA_MISIATS = 3    # курсивних абзаців думок щонайменше в кожному місяці («## … — місяць» чи пора)
 
 
@@ -295,6 +295,7 @@ def dumky(path, t):
     m = re.match(r"(\d+)", pathlib.Path(path).name)
     if not m or int(m.group(1)) < DUMKY_VID:
         return 0
+    meta = 0.25 if int(m.group(1)) == 265 else DUMKY_CHASTKA  # третина — з 266 (Ден, 29.12.2026)
     bad, vsi, dum = 0, 0, 0
     for chast in re.split(r"(?m)^## ", t)[1:]:
         nazva = chast.splitlines()[0].strip()
@@ -313,8 +314,8 @@ def dumky(path, t):
         if n < DUMKY_NA_MISIATS:
             print(f"{path}: думки: «{nazva}» — {n} курсивних абзаців думок (треба ≥{DUMKY_NA_MISIATS}: рахунок, зважування, кому бути винним, чужі мотиви, наперед)")
             bad += 1
-    if vsi and dum / vsi < DUMKY_CHASTKA:
-        print(f"{path}: думки: {dum / vsi:.0%} слів у думках (мета ≥{DUMKY_CHASTKA:.0%}; 356–359 — 43–46 %)")
+    if vsi and dum / vsi < meta:
+        print(f"{path}: думки: {dum / vsi:.0%} слів у думках (мета ≥{meta:.0%}; 356–359 — 43–46 %)")
         bad += 1
     return bad
 

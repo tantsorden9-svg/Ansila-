@@ -419,6 +419,114 @@ class Naslidky(unittest.TestCase):
         self.assertEqual(NASL.holod(stan(), "«осінь» 388"), 0)
 
 
+class Shliub(unittest.TestCase):
+    """Сватання: нагода — раз на рік кубиком, рішення — персонажа, весілля міняє весь стан."""
+    @classmethod
+    def setUpClass(cls):
+        cls.k = kopiia(TYM / "shliub")
+        cls.vdova = {"id": "vdova", "opys": "вдова", "zvidky": "сусіднє село", "vdova": True, "stat": "ж", "dity_skilky": 1, "znaiomstvo": 3, "stan": "vilna"}
+        cls.fs = cls.k / "state/shliub.json"
+        cls.pysh([cls.vdova])
+
+    @classmethod
+    def pysh(cls, kand):
+        cls.fs.write_text(json.dumps({"kandydaty": kand, "roky": {}, "rishennia": []}, ensure_ascii=False))
+
+    def cmd(self, *a):
+        return subprocess.run([sys.executable, "tools/shliub.py", *map(str, a)], cwd=self.k, capture_output=True, text=True)
+
+    def j(self, n):
+        return json.loads((self.k / "state" / n).read_text(encoding="utf-8"))
+
+    def test_uves_shliakh(self):
+        r = self.cmd("kydok", 389, "--seed", 4)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        k = self.j("shliub.json")["kandydaty"][0]
+        self.assertTrue(k["imya"] and 22 <= 388 - k["nar"] <= 38 and len(k["dity"]) == 1, k)
+        self.assertTrue(all(q["nar"] - k["nar"] >= 17 for q in k["dity"]), k)
+        self.assertIn("не перекидаю", self.cmd("kydok", 389, "--seed", 2).stdout)
+        self.assertEqual(k, self.j("shliub.json")["kandydaty"][0])
+        self.assertEqual(k["stan"], "vilna")
+        self.assertNotEqual(self.cmd("rishennia", "осінь", "--rik", 388, "vesillia", "--khto", "vdova", "--mis", 10, "--chomu", "х").returncode, 0, "без згоди весілля нема")
+        for seed in range(1, 9):  # відмова — теж чесний вихід; далі пробуємо іншого року
+            if self.j("shliub.json")["kandydaty"][0]["stan"] == "zaruchena":
+                break
+            self.cmd("rishennia", "осінь", "--rik", 387 + seed, "svataty", "--khto", "vdova", "--mis", 10, "--chomu", "двір без жінки", "--seed", seed)
+        self.assertEqual(self.j("shliub.json")["kandydaty"][0]["stan"], "zaruchena")
+        r = self.cmd("rishennia", "зима", "--rik", 388, "vesillia", "--khto", "vdova", "--mis", 1, "--chomu", "по святах")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        m, zd = self.j("mayno.json"), self.j("zdorovya.json")["lyudy"]
+        self.assertEqual(m["selo"]["dushi"], 4)
+        z = m["selo"]["yidtsi"][2]
+        self.assertTrue(zd[z].get("zaminya"))
+        self.assertEqual(m["rozbudova"]["ruky"][-1], {"hto": z, "rol": "жінка", "vid": "389-01"})
+        self.assertTrue(any(q[:2] == ["Гайна", z] for q in self.j("stosunky.json")["pary"]))
+        self.assertEqual(self.cmd("perevir").returncode, 0)
+        for c in (["tools/yadro.py", "perevir"], ["tools/zdorovya.py", "perevir"], ["tools/imena.py", "perevir"], ["tools/build_book.py"], ["tools/pislya_hlavy.py"]):
+            (self.k / "docs").mkdir(exist_ok=True)
+            x = subprocess.run([sys.executable, *c], cwd=self.k, capture_output=True, text=True)
+            self.assertEqual(x.returncode, 0, (c, x.stdout[-900:], x.stderr[-600:]))
+        r = self.cmd("kydok", 390, "--seed", 5)
+        self.assertIn("у шлюбі", r.stdout)
+
+
+class Spadok(unittest.TestCase):
+    """Після оповідача: двір і слово — тому, хто успадкував; прямих нема — найближча рідня (Ден, 29.12.2026)."""
+    def setUp(self):
+        self.k = kopiia(TYM / ("spadok-" + self._testMethodName))
+
+    def j(self, n, f=None):
+        p = self.k / "state" / n
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if f:
+            f(d)
+            p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        return d
+
+    def cmd(self, *a):
+        return subprocess.run([sys.executable, "tools/spadok.py", *a], cwd=self.k, capture_output=True, text=True)
+
+    def smert(self, *im):
+        self.j("lyudy.json", lambda d: [x.update(pom=388) for x in d["lyudy"] if x["imya"] in im])
+
+    def dytyna(self, imya, nar, stat):
+        self.j("lyudy.json", lambda d: d["lyudy"].append({"imya": imya, "nar": nar, "mis": 3, "hto": "дитина Гайни", "grupa": "Родина Ансіли"}))
+        self.j("rodovid.json", lambda d: d["osoby"].append({"id": "d" + str(nar), "imya": imya, "stat": stat, "ryad": 3, "x": 1, "bat": ["hayna"], "lyudy": imya}))
+        self.j("mayno.json", lambda d: (d["selo"]["yidtsi"].append(imya), d["selo"].update(dushi=len(d["selo"]["yidtsi"]))))
+
+    def test_bez_ditei_naiblyzhcha_ridnia(self):
+        self.assertIn("Сваніла", self.cmd("hotovnist").stdout)
+        self.assertEqual(self.cmd("perevir").returncode, 0, self.cmd("perevir").stdout)
+        self.smert("Сваніла", "Немовля (хлопчик; мати Сваніла; січ. 387)")
+        self.assertIn("Дагамунд", self.cmd("hotovnist").stdout, "сестри нема — двір дядька")
+
+    def test_dytyna_spadkuie_a_dvorom_pravyt_opikun(self):
+        self.dytyna("Тестила", 385, "ж")
+        t = self.cmd("hotovnist").stdout
+        self.assertIn("слово — Тестила", t)
+        self.assertIn("опікун: Свануільда", t)
+
+    def test_dytyna_poza_rodovodom_ne_zhubytsia(self):
+        self.j("rodovid.json", lambda d: (d["osoby"].append({"id": "zh", "imya": "Зія", "stat": "ж", "ryad": 2, "x": 1, "lyudy": "Зія"}),
+                                          next(x for x in d["osoby"] if x["id"] == "hayna")["para"].append("zh")))
+        self.j("zdorovya.json", lambda d: d["lyudy"].update({"Немовля (хлопчик; мати Зія; січ. 390)": {"maty": "Зія", "nemovlya": True}}))
+        self.assertIn("нема в rodovid.json", self.cmd("perevir").stdout)
+
+    def test_smert_opovidacha(self):
+        self.assertNotEqual(self.cmd("opys").returncode, 0, "живого не ділять")
+        self.smert("Гайна")
+        self.assertEqual(self.cmd("perevir").returncode, 1)
+        self.assertEqual(self.cmd("opys").returncode, 0)
+        d = json.loads((self.k / "journal/spadok/hayna.json").read_text(encoding="utf-8"))
+        self.assertEqual(d["spadkoiemets"], "Сваніла")
+        rozd = {x["rozdil"] for x in d["ryadky"]}
+        self.assertTrue({"двір", "худоба", "борг", "свій двір", "обов'язок", "ціль"} <= rozd, rozd)
+        self.assertTrue(any("Свануільда" in x["shcho"] for x in d["ryadky"]), "стару матір не забути")
+        self.assertIn("не розподілено", self.cmd("perevir").stdout)
+        r = subprocess.run([sys.executable, "tools/pora.py", "kydky", "осінь", "--rik", "388", *([])], cwd=self.k, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0, "без нового оповідача пори не кидати")
+
+
 class Prohin(unittest.TestCase):
     """Цикл рік → чотири пори справжніми командами (testy/progin.py), рішення — скриптом."""
 

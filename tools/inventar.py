@@ -748,7 +748,7 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     a = d.get(hid) or d.get("ansila", {})
     ans, s = d.get("ansila", {}), d.get("selo", {})
     nd = d.get("na_datu", {})
-    imia = VYHLIAD.get(hid, VYHLIAD["ansila"])["imia"]
+    imia = VYHLIAD[hid]["imia"] if hid in VYHLIAD else (a.get("imia") or hid)  # новий оповідач — ім'я в mayno.json → <ключ> → imia
     MITSNIST.clear()
     if yadro and d.get("znos", {}).get("rechi"):
         import rechi as _RECHI

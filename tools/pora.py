@@ -62,6 +62,8 @@ import lykho as LYKHO  # noqa: E402
 import maistry as MAI  # noqa: E402
 import novynky as NOV  # noqa: E402
 import hromada as HROM  # noqa: E402
+import spadok as SPAD  # noqa: E402
+import shliub as SHL  # noqa: E402  сватання: нагода — кубик, рішення — персонажа (29.12.2026)
 
 FH = ROOT / "state" / "pora-hid.json"
 DR = ROOT / "journal" / "rishennia"
@@ -435,6 +437,10 @@ def kydky(p):
         for shcho, i in kydky_pory(p):
             print(f"- {shcho}: journal/kydky.md:{i}")
         return
+    merlyi = SPAD.merlyi_do(ZD.indeks(p.p, p.n))
+    if merlyi:
+        stop(f"оповідач ({merlyi}) помер минулої пори — спершу спадок і новий оповідач:\n"
+             "    python3 tools/spadok.py hotovnist → spadok.py opys → розподілити journal/spadok/<id>.json → стан (geroi, картка, lyudy, rodovid, їдці, руки, борги, цілі) → spadok.py perevir")
     pp = p.poperednia()
     if zn.get("zapysani_pory") and pp.znak not in zn["zapysani_pory"]:
         stop(f"попередню пору {pp.znak} ще не записано (остання — {zn['zapysani_pory'][-1]}). Пори — по черзі.")
@@ -539,6 +545,19 @@ def kydky(p):
         r = run(["tools/hromada.py", "kydok", p.p, "--rik", str(p.n)])
         if r.returncode:
             stop("кидок громади не пройшов — нічого далі не кидаю")
+    # 10. сватання — раз на рік, восени: рік симуляції починається з цієї осені
+    if p.p == "осінь":
+        if SHL.kydok_roku(p.n + 1):
+            print(f"\n9) Сватання {p.n + 1} — уже кинуто (journal/kydky.md:{SHL.ryadok_kydka(p.n + 1)})")
+            SHL.stan()
+        else:
+            print("\n9) Сватання — чи трапилась нагода (рішення — персонажа, ключ «shliub»):")
+            r = run(["tools/shliub.py", "kydok", str(p.n + 1)])
+            if r.returncode:
+                stop("кидок сватання не пройшов — нічого далі не кидаю")
+    if p.p == "осінь":
+        print("\nХто далі, якби оповідач помер цього року (кубика нема, лише нагад — бракує в стані дописати цього року):")
+        SPAD.hotovnist()
     # підсумок фази
     print("\n══ Кидки пори (журнал кидків) ══")
     for shcho, i in kydky_pory(p):
@@ -575,6 +594,8 @@ KARKAS = {
              "раніше події), chomu}; кидок «чи прикриє громада» — раз; втрату — руками в mayno.json і в «inshe» з \"hromada\": id. "
              "nahoda: коли фаза А дала нагоду пори — що персонаж з нею робить: {vybir: id з переліку нагоди, mis (не раніше, "
              "ніж випала), chomu}; числа комори й худоби від нагоди — руками в mayno.json і в «inshe» (худоба — з \"nahoda\": id нагоди). Лихо, громада, нагода й нестача звіряються з mayno.json РАЗОМ: дві втрати — двоє голів, приблуда й данина — нуль; зміну, якої не дали кидки (ягнята, торг, сінокіс, рубка дров, сіль), пиши в «inshe» як {\"vyd\": \"вівці\" (рядок худоби) або зерно|сіно|дрова|сіль, \"zmina\": ±N, \"shcho\", \"mis\", \"chomu\"}; зміна без запису пору не пропустить. "
+             "shliub: восени, коли є до кого свататись, — {vybir: svataty|prydyvytys|ni|vesillia, khto: id зі state/shliub.json, mis, chomu}; "
+             "весілля — лише по згоді, будь-якої пори; викуп худобою — в «inshe». "
              "inshe: що правили руками (комора, стадо) ПІСЛЯ фази А — {shcho, mis, chomu}; для худоби, зерна, сіна, дров і солі — з vyd і zmina. "
              "Коли все вписано — \"hotovo\": true."),
     "hotovo": False,
@@ -584,6 +605,7 @@ KARKAS = {
     "lykho": [],
     "nahoda": [],
     "hromada": [],
+    "shliub": [],
     "inshe": [],
 }
 
@@ -739,6 +761,7 @@ def pomylky_rishen(p, d, m):
     pom += MAI.pomylky_rishen(p.znak, d, m)
     pom += NOV.pomylky_rishen(p.znak, d, m)
     pom += HROM.pomylky_rishen(p.znak, d, m)
+    pom += SHL.pomylky_rishen(p, d, m)
     nah = NAH.nahoda_pory(m, p.znak)
     nd_ = d.get("nahoda", [])
     if nah and nah.get("vypalo") and not nah.get("rishennia") and not nd_:
@@ -821,6 +844,9 @@ def komandy_rishen(p, d):
                   ["tools/lykho.py", "rishennia", p.p, "--rik", str(p.n), x["id"], x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
     for kl_, op_, c_ in HROM.komandy(p.p, p.n, d):
         o.append((kliuch("hromada", kl_), op_, c_))
+    for x in d.get("shliub", []):
+        o.append((kliuch("shliub", x["vybir"], x.get("khto")), f"{MIS[x['mis']]}: сватання → {x['vybir']} {x.get('khto', '')} — {x['chomu']}",
+                  ["tools/shliub.py", "rishennia", p.p, "--rik", str(p.n), x["vybir"], *(["--khto", x["khto"]] if x.get("khto") else []), "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
     for x in d.get("nahoda", [])[:1]:
         o.append((kliuch("nahoda"), f"{MIS[x['mis']]}: нагода пори → {x['vybir']} — {x['chomu']}",
                   ["tools/nahoda.py", "rishennia", p.p, "--rik", str(p.n), x["vybir"], "--mis", str(x["mis"]), "--chomu", x["chomu"]]))
@@ -846,7 +872,8 @@ def zapys(p):
         pidsumok_i_karkas(p)
         return
     if p.znak not in zn.get("rechi_vypadky", []) or p.kod not in ZD.load().get("pory", {}) or not LYKHO.lykho_pory(m, p.znak) \
-            or (p.p == "весна" and m["selo"].get("stado") and str(p.n) not in m["selo"].get("pryplid", {})) or not NAH.nahoda_pory(m, p.znak) or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak):
+            or (p.p == "весна" and m["selo"].get("stado") and str(p.n) not in m["selo"].get("pryplid", {})) or not NAH.nahoda_pory(m, p.znak) or not NOV.kydok_pory(m, p.znak) or not HROM.kydok_pory(m, p.znak) \
+            or (p.p == "осінь" and not SHL.kydok_roku(p.n + 1)):
         stop(f"кидки пори ще не всі (випадки з речами, здоров'я, приплід навесні, лихо двору, нагода, новинки, громада) — спершу: python3 tools/pora.py kydky {p.p} --rik {p.n}")
     z = ZD.load()
     k = ZD.indeks(p.p, p.n)

@@ -580,7 +580,10 @@ def perevir(n, Z, L, R, M, ZD, S, osnovy_imen, osnovy_mists, karta, mali, svit):
     elif o_geroi:
         rr = re.search(r"оповідач з[^\d]*(\d{3})", o_geroi.get("rol", ""))
         if rr and (not roky_hl or max(roky_hl) < int(rr.group(1))):
-            o_geroi = next((o for o in R["osoby"] if o.get("id") == "ansila"), o_geroi)
+            # до його року — той, хто став оповідачем найпізніше перед главою (у ролі «оповідач з … NNN»), а без такого — Ансіла
+            buly = sorted((int(q.group(1)), o["id"]) for o in R["osoby"] if (q := re.search(r"оповідач з[^\d]*(\d{3})", o.get("rol", ""))) and roky_hl and int(q.group(1)) <= max(roky_hl))
+            kol = buly[-1][1] if buly else "ansila"
+            o_geroi = next((o for o in R["osoby"] if o.get("id") == kol), o_geroi)
     geroi_imya = (o_geroi or {}).get("lyudy") or LATYN.get(geroi_id, "")
     rodychi = {}
     if o_geroi:

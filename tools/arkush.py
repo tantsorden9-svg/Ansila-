@@ -198,7 +198,8 @@ def main():
     hdr("9. Цілі людей (state/tsili.md) — 2–3 мають зрушити")
     ts = tekst("tsili.md") or ""
     for blok in re.split(r"\n(?=## )", ts):
-        if re.match(r"## (Ансіла|Свануільда|Гайна|Дагамунд|Мерила)", blok):
+        if re.match(r"## (" + "|".join(["Ансіла", "Свануільда", "Гайна", "Дагамунд", "Мерила"]
+                                       + [re.escape(re.split(r" \(", i)[0]) for i in md.get("selo", {}).get("yidtsi", []) if i[0] != "Н" or not i.startswith("Немовля")]) + r")", blok):
             ryadky = blok.strip().splitlines()
             print("  " + ryadky[0])
             for l in ryadky[1:4]:

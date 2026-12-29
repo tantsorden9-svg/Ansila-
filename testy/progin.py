@@ -107,6 +107,13 @@ def pora_run(p, n, rik, ark, stat):
     for q in H.podii_pory(m, zn):
         v = rr.choice(H.postavy(H.podii_dani()[q["podiia"]], q))
         d["hromada"].append({"podiia": q["podiia"], "postava": v["id"], "mis": M[-1], "chomu": "прогін"})
+    import shliub as SHL
+    ids = [k["id"] for k in SHL.vilni_kandydaty()]
+    if p == "осінь" and ids and SHL.vilnyi(n)[0]:
+        d["shliub"] = [{"vybir": "ni", "mis": M[0], "chomu": "прогін"}] if POL == "bezdii" else [{"vybir": "svataty", "khto": ids[0], "mis": M[0], "chomu": "прогін"}]
+    zar = [k["id"] for k in SHL.vilni_kandydaty() if k["stan"] == "zaruchena"]
+    if p == "зима" and zar and SHL.vilnyi(n)[0]:
+        d["shliub"] = [{"vybir": "vesillia", "khto": zar[0], "mis": 1, "chomu": "прогін"}]; stat["vesillia"] = zar[0]
     # стадо
     if p == "весна":
         ark = a.stdout
@@ -274,7 +281,7 @@ def pora_run(p, n, rik, ark, stat):
         if abs(x - Y.chyslo(r[1])) > 0.06 and zn_d > 4.4: log["masa"].append([zn, r[0], x0, round(x, 2), r[1]])
     rb_ = next((t for t in dn["tysk_zapysu"] if t.startswith("будова: рук бракує")), None)
     if rb_: stat["ruk_brak"] = round(stat.get("ruk_brak", 0) + sum(map(float, re.findall(r"≈(\d+) л-д", rb_))), 1)
-    for nm, c in () if p != "літо" else (("yadro", ["tools/yadro.py", "perevir"]), ("rechi", ["tools/yadro.py", "rechi", "perevir"]), ("hosp", ["tools/hospodarstvo.py", "perevir"]), ("zdor", ["tools/zdorovya.py", "perevir"]), ("lykho", ["tools/lykho.py", "perevir"]), ("nahoda", ["tools/nahoda.py", "perevir"]), ("maistry", ["tools/maistry.py", "perevir"]), ("novynky", ["tools/novynky.py", "perevir"]), ("hromada", ["tools/hromada.py", "perevir"])):
+    for nm, c in () if p != "літо" else (("yadro", ["tools/yadro.py", "perevir"]), ("rechi", ["tools/yadro.py", "rechi", "perevir"]), ("hosp", ["tools/hospodarstvo.py", "perevir"]), ("zdor", ["tools/zdorovya.py", "perevir"]), ("shliub", ["tools/shliub.py", "perevir"]), ("lykho", ["tools/lykho.py", "perevir"]), ("nahoda", ["tools/nahoda.py", "perevir"]), ("maistry", ["tools/maistry.py", "perevir"]), ("novynky", ["tools/novynky.py", "perevir"]), ("hromada", ["tools/hromada.py", "perevir"])):
         x = run(*c)
         if x.returncode: log["perevir"].setdefault(nm, [zn, (x.stdout + x.stderr)[-500:]])
     return None

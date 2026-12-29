@@ -158,7 +158,6 @@ class Zvirka(unittest.TestCase):
     def test_bez_zmin(self):
         self.assertEqual(self.zvirka(lambda m: None), [])
 
-    @vidoma("П1")
     def test_vtrata_i_kupivlia_razom(self):
         """Яма зіпсувала 0,8 міри, того ж листопада купили 2 — записана купівля мусить пройти."""
         def z(m):
@@ -166,11 +165,9 @@ class Zvirka(unittest.TestCase):
         ly = {"vypalo": [{"id": "yama", "nazva": "яма", "vtrata": "зерно −0,8", "mis": 9, "pravka": {"zerno": 0.8}}]}
         self.assertEqual(self.zvirka(z, [{"lykho": "yama", "shcho": "зіпсувалось"}, {"vyd": "зерно", "zmina": 2, "shcho": "купили за вівцю"}], ly, 8), [])
 
-    @vidoma("П2")
     def test_vivtsi_nizvidky(self):
         self.assertTrue(self.zvirka(lambda m: self.vivtsi(m, 50)), "+50 овець без запису пройшли")
 
-    @vidoma("П2")
     def test_zerno_nizvidky(self):
         def z(m):
             next(r for r in m["selo"]["komora"] if r[0] == "зерно")[1] = "≈100,00 міра"

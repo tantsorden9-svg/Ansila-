@@ -199,6 +199,10 @@ def pora_run(p, n, rik, ark, stat):
                 if pr and "; вміщається" in t and "матеріалу бракує" not in t: d["budova"].append({"dija": "zrobyty", "id": pr["id"], "ld": pr["ld"][0], "mis": next((x for x in M if x in pr["misiatsi"]), M[0]), "chomu": "прогін"})
         if not d["budova"]: d["budova"] = [{"dija": "ne", "chomu": "прогін"}]
     if POL != "bezdii" and p == "зима": d["budova"].append({"dija": "zrobyty", "id": "zah_ocheret", "ld": 2, "mis": 1, "chomu": "прогін"})
+    # зміни запасів після фази А — одним записом на запас, як вимагає двостороння звірка
+    for nz in ("зерно", "сіно", "дрова", "сіль"):
+        dz = round(kget(m, nz) - kget(t0, nz), 2)
+        if dz: zap(M[0], f"{nz}: разом за рішеннями пори", vyd=nz, zmina=dz)
     save(m); F = rish_zah(p, n)
     zrobleni_pravky = False
     for sproba in range(30):
@@ -226,13 +230,6 @@ def pora_run(p, n, rik, ark, stat):
                 if pr.get("zerno"): kset(m, "зерно", kget(m, "зерно") - pr["zerno"])
                 d["inshe"].append({"mis": M[-1], "shcho": "громада", "chomu": "х", "hromada": e["id"], **({"bez_zminy": "нема"} if mz_ or pr.get("holovy") and nn < pr["skilky"] else {})})
             save(m); continue
-        # тупик звірки: у пору з утратою зерна (сіна) прибулого зерна (сіна) записати нема як — обхід: правимо знімок початку
-        tp = re.findall(r"(?:^|\n)  ?(зерно|сіно): на початку пори|(купити чи зимівля)", o)
-        if "не зійшлися з mayno.json" in o and tp and zrobleni_pravky:
-            hv = json.loads((ROOT / "state/pora-hid.json").read_text()); m = load()
-            for a_, _ in tp:
-                if a_: hv[zn]["pochatok"][{"зерно": "zerno", "сіно": "sino"}[a_]] = kget(m, a_) + 50; log.setdefault("tupyk", []).append([zn, a_, o.split("тоді zapys знову:")[1].strip()[:170]])
-            (ROOT / "state/pora-hid.json").write_text(json.dumps(hv, ensure_ascii=False, indent=2) + "\n"); continue
         zv = re.search(r"рішення не пройшло: (.*)", o)
         kl = "; ".join(l for l in o.splitlines() if l.startswith("!!!"))[-200:]
         log["pomylky"][f"Б {p}: " + ((zv.group(1)[:60] + " | ") if zv else "") + (kl or o[-300:])[:300]] += 1

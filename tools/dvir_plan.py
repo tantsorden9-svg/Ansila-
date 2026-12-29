@@ -13,9 +13,8 @@ import math
 import random
 import re
 from pathlib import Path
-from types import SimpleNamespace
 
-from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, LIS, LIS2, POLE, CHERV, ZOL, napys, ramka, troiandа, gladko
+from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, LIS, LIS2, POLE, CHERV, ZOL, napys, troiandа, gladko, masshtab, obhortka
 
 KOR = Path(__file__).resolve().parent.parent
 e = html.escape
@@ -41,7 +40,7 @@ def _klik(nazva, q, z, inner, i=""):
 
 
 K = 6.0            # px на метр
-Y0 = 24            # під картуш
+Y0 = 22            # смуга для напрямків угорі
 
 
 def M(xm, ym):
@@ -73,16 +72,16 @@ def plan_dvoru(d, proekty):
     s = d.get("selo", {})
     bud = _budova().budivli_riadky(d)
     rnd = random.Random(356)
-    W, H = int(80 * K), int(Y0 + 56 * K)
-    o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="План двору Ансіли й Гайни в масштабі" xmlns="http://www.w3.org/2000/svg">', DEFS,
-         f'<rect width="{W}" height="{H}" fill="{PAP}"/><rect width="{W}" height="{H}" fill="{PAP}" filter="url(#KHpap)"/>']
+    W, H = int(80 * K), int(Y0 + 58 * K)
+    o = [f'<svg viewBox="0 0 {W} {H}" role="group" aria-label="План двору Ансіли й Гайни в масштабі" xmlns="http://www.w3.org/2000/svg">', DEFS,
+         f'<rect x="-900" y="-900" width="{W + 1800}" height="{H + 1800}" fill="{PAP}"/>']
     # сітка 10 м — ледь видно
     for k in range(10, 80, 10):
         o.append(f'<path d="M{k * K:.0f} {Y0} V{H}" stroke="{INK2}" stroke-width=".25" opacity=".22"/>')
     for k in range(10, 56, 10):
         o.append(f'<path d="M0 {Y0 + k * K:.0f} H{W}" stroke="{INK2}" stroke-width=".25" opacity=".22"/>')
     # трава
-    for _ in range(170):
+    for _ in range(70):
         x, y = rnd.uniform(12, W - 12), rnd.uniform(Y0 + 8, H - 12)
         o.append(f'<use href="#KHtr" x="{x:.1f}" y="{y:.1f}"/>')
     # тин двору ≈ 64 × 46 м
@@ -99,7 +98,7 @@ def plan_dvoru(d, proekty):
     for a_, b_ in ((M(5.4, 24), M(27, 30.5)), (M(33, 30.5), M(52, 31)), (M(33, 30.5), M(30, 42)), (M(30, 23.5), M(44, 16))):
         o.append(f'<path d="M{a_[0]:.1f} {a_[1]:.1f} Q{(a_[0] + b_[0]) / 2:.1f} {(a_[1] + b_[1]) / 2 + 6:.1f} {b_[0]:.1f} {b_[1]:.1f}" fill="none" stroke="{POLE}" stroke-width="5" stroke-linecap="round" opacity=".75"/>')
     o.append(f'<path d="M{vx:.1f} {vy - 9:.1f} v18" stroke="{INK}" stroke-width="2"/><path d="M{vx - 3:.1f} {vy - 9:.1f} l6 18 M{vx + 3:.1f} {vy - 9:.1f} l-6 18" stroke="{INK2}" stroke-width=".6"/>')
-    napys(o, vx + 6, vy - 12, "ворота", 7, kolir=INK2, ital=True, anchor="start")
+    napys(o, vx + 8, vy + 26, "≈ ворота", 13.5, kolir=INK2, ital=True, anchor="start")
 
     # город ≈11 × 11 м — на пн. зх.
     gx, gy = M(22, 16.5)
@@ -109,7 +108,7 @@ def plan_dvoru(d, proekty):
         o.append(f'<path d="M{gx - gw / 2 + 3:.1f} {gy - gw / 2 + 4 + i * 5.8:.1f} h{gw - 6:.1f}" stroke="{LIS}" stroke-width=".9" stroke-dasharray="2.5 1.6"/>')
     o.append(_klik("Город", "≈11 × 11 м, оцінка", "Ріпа, цибуля, часник, горох і боби — те, що в коморі [запис]. Де саме й скільки — не записано; розмір — оцінка [МОДЕЛЬ].",
                    f'<rect x="{gx - gw / 2:.1f}" y="{gy - gw / 2:.1f}" width="{gw:.1f}" height="{gw:.1f}" fill="transparent"/>'))
-    napys(o, gx, gy + gw / 2 + 10, "город", 8.6, kolir=INK)
+    napys(o, gx, gy + 5, "≈ город", 14, kolir=INK)
 
     # хата ≈7,4 × 5,2 м (≈38 м²)
     hw, hh = 7.4 * K, 5.2 * K
@@ -119,21 +118,21 @@ def plan_dvoru(d, proekty):
            + f'<path d="M{hx + hw / 2 - 7:.1f} {hy + hh / 2 - 12:.1f} v-3" stroke="{INK2}" stroke-width="1.4"/>'
            + f'<rect x="{hx - 3:.1f}" y="{hy + hh / 2 - 1:.1f}" width="6" height="3" fill="{INK}"/>')
     o.append(_klik("Хата", rb[1] if rb else "1", (rb[2] if rb else "") + " Розмір ≈7,4 × 5,2 м — середня наземна хата черняхівців, ≈38 м² [МОДЕЛЬ].", hut, "khata"))
-    napys(o, hx + 4, hy - hh / 2 - 15, "хата 356 · ≈7 × 5 м", 8.6, kolir=INK, bold=True)
-    napys(o, hx + hw / 2 - 7, hy + hh / 2 + 9, "піч", 6.6, kolir=CHERV, ital=True)
-    napys(o, hx - hw / 2 + 5, hy - 4, "ларь", 6.6, kolir=INK2, ital=True, anchor="start")
+    napys(o, hx + hw / 2 + 14, hy - 6, "ХАТА", 16, kolir=CHERV, bold=True, anchor="start")
+    napys(o, hx + hw / 2 - 7, hy + hh / 2 + 9, "піч", 6.6, "n2", kolir=CHERV, ital=True)
+    napys(o, hx - hw / 2 + 5, hy - 4, "ларь", 6.6, "n2", kolir=INK2, ital=True, anchor="start")
     # дрова під східною стіною
     for k in range(5):
         o.append(f'<path d="M{hx + hw / 2 + 2:.1f} {hy - 10 + k * 4.2:.1f} h7" stroke="{INK2}" stroke-width="2.6" stroke-linecap="round"/>'
                  f'<circle cx="{hx + hw / 2 + 9:.1f}" cy="{hy - 10 + k * 4.2:.1f}" r="1.3" fill="{POLE}" stroke="{INK2}" stroke-width=".4"/>')
-    napys(o, hx + hw / 2 + 13, hy + 1, "дрова", 6.6, kolir=INK2, ital=True, anchor="start")
+    napys(o, hx + hw / 2 + 13, hy + 9, "дрова", 6.6, "n2", kolir=INK2, ital=True, anchor="start")
 
     # повітка ≈6 × 4 м — на пн. сх. від хати
     px_, py_ = M(46, 14)
     pw, ph = 6 * K, 4 * K
     rb = _bud(bud, "повітка")
     o.append(_klik("Повітка", rb[1] if rb else "1", (rb[2] if rb else "") + " Розмір ≈6 × 4 м — оцінка [МОДЕЛЬ].", _strikha(px_, py_, pw, ph, PAP2)))
-    napys(o, px_, py_ + ph / 2 + 9, "повітка", 8.6, kolir=INK, bold=True)
+    napys(o, px_, py_ + ph / 2 + 14, "≈ повітка", 14, kolir=INK)
 
     # яма громади — за повіткою
     yx, yy = M(46, 7.5)
@@ -143,8 +142,7 @@ def plan_dvoru(d, proekty):
     r_ = .75 * K
     o.append(_klik("Яма громади", yq, yz, f'<circle cx="{yx:.1f}" cy="{yy:.1f}" r="{r_ + 2:.1f}" fill="{POLE}" stroke="{INK}" stroke-width="1"/>'
                    f'<path d="M{yx - r_:.1f} {yy:.1f} h{2 * r_:.1f} M{yx:.1f} {yy - r_:.1f} v{2 * r_:.1f}" stroke="{CHERV}" stroke-width="1.1"/>'))
-    napys(o, yx - 12, yy - 1, "яма громади", 8, kolir=CHERV, bold=True, anchor="end")
-    napys(o, yx - 12, yy + 8, "за повіткою", 6.8, kolir=INK2, ital=True, anchor="end")
+    napys(o, yx - 14, yy + 3, "яма громади", 14, kolir=CHERV, bold=True, anchor="end")
 
     # стіжок ≈5 м у діаметрі
     sx, sy = M(60, 12)
@@ -154,8 +152,14 @@ def plan_dvoru(d, proekty):
           + "".join(f'<path d="M{sx:.1f} {sy:.1f} L{sx + r_ * math.cos(a):.1f} {sy + r_ * math.sin(a):.1f}" stroke="{INK2}" stroke-width=".45" opacity=".6"/>'
                     for a in [i * 6.2832 / 14 for i in range(14)])
           + f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="2" fill="{INK}"/>')
-    o.append(_klik("Стіжок", rb[1] if rb else "1", (rb[2] if rb else "") + " Ширина ≈5 м — оцінка [МОДЕЛЬ].", st))
-    napys(o, sx, sy + r_ + 10, "стіжок", 8.6, kolir=INK, bold=True)
+    ob = _bud(bud, "оборіг")
+    if ob:                                      # чотири стовпи й дах над стіжком
+        q_ = r_ + 1
+        st += (f'<path d="M{sx - q_:.1f} {sy - q_:.1f} L{sx + q_:.1f} {sy + q_:.1f} M{sx + q_:.1f} {sy - q_:.1f} L{sx - q_:.1f} {sy + q_:.1f}" stroke="{INK}" stroke-width=".8"/>'
+               f'<rect x="{sx - q_:.1f}" y="{sy - q_:.1f}" width="{2 * q_:.1f}" height="{2 * q_:.1f}" fill="none" stroke="{INK}" stroke-width="1.4"/>'
+               + "".join(f'<circle cx="{sx + a_ * q_:.1f}" cy="{sy + b_ * q_:.1f}" r="2.4" fill="{INK}"/>' for a_ in (-1, 1) for b_ in (-1, 1)))
+    o.append(_klik("Оборіг над стіжком" if ob else "Стіжок", (ob or rb or ("", "1"))[1], (ob[2] if ob and len(ob) > 2 else "") + " " + (rb[2] if rb else "") + " Ширина ≈5 м — оцінка [МОДЕЛЬ].", st))
+    napys(o, sx, sy + r_ + 15, "≈ оборіг" if ob else "≈ стіжок", 14, kolir=INK)
 
     # загорода ≈12 × 9 м з худобою
     zx, zy = M(60, 31)
@@ -165,7 +169,7 @@ def plan_dvoru(d, proekty):
     for k, (dx, dy, sc, kl) in enumerate(((-18, -8, 1.15, INK), (-2, -10, 1.15, INK), (14, -2, 1, INK2), (-14, 8, 1, INK2), (6, 10, .8, INK2), (20, 12, .8, INK2))):
         zg += _vil(zx + dx, zy + dy, sc, kl)
     o.append(_klik("Загорода", rb[1] if rb else "1", (rb[2] if rb else "") + " Розмір ≈12 × 9 м — оцінка [МОДЕЛЬ]. Худоба — за статтю й віком вище на сторінці.", zg))
-    napys(o, zx, zy + 4.5 * K + 11, "загорода", 8.6, kolir=INK, bold=True)
+    napys(o, zx, zy + 4.5 * K + 15, "≈ загорода", 14, kolir=INK)
 
     # зернові ями (три), ≈1,3 м у діаметрі
     rb = _bud(bud, "ями")
@@ -174,7 +178,7 @@ def plan_dvoru(d, proekty):
     pits = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r_ + 1.2:.1f}" fill="{POLE}" stroke="{INK}" stroke-width=".9"/>'
                    f'<path d="M{x - r_:.1f} {y:.1f} h{2 * r_:.1f}" stroke="{INK2}" stroke-width="1.4"/>' for x, y in jamy)
     o.append(_klik("Зернові ями", rb[1] if rb else "3", (rb[2] if rb else "") + " Кожна ≈1,3 м завширшки [МОДЕЛЬ].", pits))
-    napys(o, jamy[1][0], jamy[1][1] + 15, "зернові ями ×3", 8.2, kolir=INK, bold=True)
+    napys(o, jamy[1][0], jamy[1][1] + 20, "≈ три ями", 14, kolir=INK)
 
     # курник — стара землянка ≈4,5 × 3,5 м, на пд., з боку Мерилиного двору
     kx, ky = M(27, 45)
@@ -188,18 +192,18 @@ def plan_dvoru(d, proekty):
         kur += (f'<g transform="translate({x_:.1f} {y_:.1f})"><ellipse rx="2" ry="1.4" fill="{PAP}" stroke="{INK}" stroke-width=".5"/>'
                 f'<circle cx="1.9" cy="-1.3" r=".9" fill="{PAP}" stroke="{INK}" stroke-width=".4"/><path d="M2.6 -1.6 l.9 .2" stroke="{CHERV}" stroke-width=".5"/></g>')
     o.append(_klik("Курник — стара землянка", rb[1] if rb else "1", (rb[2] if rb else "") + " Перша Ансілина хата (355–356). Розмір ≈4,5 × 3,5 м [МОДЕЛЬ].", kur))
-    napys(o, kx - kw / 2 - 5, ky - 1, "курник", 8.4, kolir=INK, bold=True, anchor="end")
-    napys(o, kx - kw / 2 - 5, ky + 8, "стара землянка", 6.8, kolir=INK2, ital=True, anchor="end")
+    napys(o, kx - kw / 2 - 5, ky - 3, "курник", 14, kolir=INK, anchor="end")
+    napys(o, kx - kw / 2 - 5, ky + 7, "стара землянка", 7, "n2", kolir=INK2, ital=True, anchor="end")
 
     # сусіди й напрямки (відстані — як на плані села)
     # 14.12.2026 (рецензія): напрямки й метри — з плану села (selo_plan.vid_dvoru_ansily), не вписані окремо
     from selo_plan import vid_dvoru_ansily
     v = vid_dvoru_ansily()
-    napys(o, 14, Y0 + 24, f"{v['dahamund'][0]} до Дагамунда ≈{v['dahamund'][1]} м (сто кроків)", 7.6, kolir=INK2, ital=True, anchor="start")
-    napys(o, W - 14, Y0 + 150, f"Гайнин двір, за тином, ≈{v['hayna'][1]} м {v['hayna'][0]}", 7.6, kolir=CHERV, ital=True, bold=True, anchor="end")
-    napys(o, W - 74, H - 14, f"{v['meryla'][0]} Мерилин двір ≈{v['meryla'][1]} м", 7.6, kolir=INK2, ital=True, anchor="middle")
-    napys(o, 14, H - 14, f"{v['kruch'][0]} до кручі ≈{v['kruch'][1]} м · до Бугу ≈{v['bug'][1]} м", 7.6, kolir=VODA, ital=True, anchor="start")
-    napys(o, 14, Y0 + 36, f"{v['kryn'][0]} до криниці коло Дагамундового двору ≈{v['kryn'][1]} м", 7.6, kolir=INK2, ital=True, anchor="start")
+    napys(o, 8, 16, f"{v['dahamund'][0]} брат Дагамунд, {v['dahamund'][1]} м", 13.5, kolir=INK2, ital=True, anchor="start")
+    x_ = W - 7
+    napys(o, x_, Y0 + 25 * K, f"Гайнин двір, {v['hayna'][1]} м {v['hayna'][0]}", 13.5, kolir=CHERV, ital=True, anchor="middle", kut=-90)
+    napys(o, W * .62, H - 7, f"{v['meryla'][0]} двір Мерили, {v['meryla'][1]} м", 13.5, kolir=INK2, ital=True, anchor="start")
+    napys(o, W - 8, H - 32, f"{v['bug'][0]} Буг, {v['bug'][1]} м", 13.5, kolir=VODA, ital=True, anchor="end")
 
     # проєкти — пунктиром і номером, прив'язані до будівель
     kotvy = {1: (hx - hw / 2 + 4, hy - hh / 2 - 2, None), 2: (sx + 16, sy - 15, (sx, sy, 2.5 * K + 5)),
@@ -211,7 +215,7 @@ def plan_dvoru(d, proekty):
         kotvy[n_] = kotvy[1]
     kotvy[16] = (hx + 6, hy + 2, None)
     kotvy[18] = (px_ + pw / 2 + 4, py_ - ph / 2 - 2, None)
-    kotvy[19] = (W - 24, Y0 + 136, None)
+    kotvy[19] = (W - 14, Y0 + 62, None)
     zaniato = {}
     for p in proekty:
         if p["n"] not in kotvy:
@@ -219,7 +223,7 @@ def plan_dvoru(d, proekty):
         x, y, kolo = kotvy[p["n"]]
         k_ = zaniato.get((x, y), 0)  # кілька робіт на одній будівлі — номери рядком
         zaniato[(x, y)] = k_ + 1
-        x += 14 * k_
+        x += 20 * k_
         kol = CHERV if p["status"] == "треба" else ZOL
         z = f'{p["status"]}. Праця: {p["pratsia"]}; коли: {p["koly"]}. Матеріал: {p["material"]}. Дасть: {p["dast"]}. Ризик: {p["ryzyk"]}. {p["chomu"]}'
         ring = ""
@@ -231,24 +235,13 @@ def plan_dvoru(d, proekty):
             ring = f'<rect x="{kx + kw / 2 + 4:.1f}" y="{ky - 6:.1f}" width="12" height="12" fill="none" stroke="{kol}" stroke-width="1.1" stroke-dasharray="3 2.5"/>'
         elif kolo:
             ring = f'<circle cx="{kolo[0]:.1f}" cy="{kolo[1]:.1f}" r="{kolo[2]:.1f}" fill="none" stroke="{kol}" stroke-width="1.1" stroke-dasharray="3 2.5"/>'
-        badge = (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6.4" fill="{kol}" stroke="{PAP}" stroke-width="1"/>'
-                 f'<text x="{x:.1f}" y="{y + 3:.1f}" text-anchor="middle" font-family="Georgia,serif" font-size="8" font-weight="bold" fill="{PAP}">{p["n"]}</text>')
+        badge = (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9.5" fill="{kol}" stroke="{PAP}" stroke-width="1.2"/>'
+                 f'<text x="{x:.1f}" y="{y + 4.6:.1f}" text-anchor="middle" class="b" style="--s:13;--f:1;fill:{PAP}">{p["n"]}</text>')
         o.append(_klik(f'{p["n"]}. {p["nazva"]}', p["status"], z, ring + badge))
 
-    # рамка, картуш, троянда, масштаб, легенда
-    ramka(o, SimpleNamespace(W=W, H=H), "ДВІР АНСІЛИ", "тепер Гайнин · план у масштабі")
-    troiandа(o, W - 30, 66, 12)
-    mx0, my0 = W - 150, H - 44
-    for i in range(2):
-        o.append(f'<rect x="{mx0 + i * 10 * K:.1f}" y="{my0}" width="{10 * K:.1f}" height="3.5" fill="{INK if i == 0 else PAP}" stroke="{INK}" stroke-width=".5"/>')
-    for v in (0, 10, 20):
-        o.append(f'<text x="{mx0 + v * K:.1f}" y="{my0 - 3}" text-anchor="middle" font-family="Georgia,serif" font-size="7.4" fill="{INK}">{v}</text>')
-    o.append(f'<text x="{mx0 + 20 * K + 5:.1f}" y="{my0 + 4}" font-family="Georgia,serif" font-size="7.6" fill="{INK}">м</text>'
-             f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="6.6" font-style="italic" fill="{INK2}">клітинка — 10 м</text>')
-    o.append(f'<g transform="translate({W - 150} {H - 74})"><circle r="5" fill="{CHERV}"/><text x="9" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">треба</text>'
-             f'<circle cx="44" r="5" fill="{ZOL}"/><text x="53" y="3" font-family="Georgia,serif" font-size="7.6" fill="{INK}">можна</text>'
-             f'<text x="0" y="15" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">номер — зі списку нижче</text></g>')
-    o.append(f'<rect width="{W}" height="{H}" fill="url(#KHvin)" pointer-events="none"/></svg>')
+    troiandа(o, W - 20, 18, 14, 14)
+    masshtab(o, 10, H - 10, "10 м", 10 * K, 14)
+    o.append("</svg>")
     return "".join(o)
 
 
@@ -348,10 +341,13 @@ def proekty_z_rushiia(d):
 
 def dvir_plan_html(d):
     pora, pr = proekty_z_rushiia(d)
-    return ('<h4>План двору</h4><p class="de">У масштабі: клітинка — 10 м. Що стоїть — з книги; що де — як книга каже («за повіткою», '
-            '«з боку старої землянки», «за тином», брат за сто кроків) і як на плані села; розміри будівель — оцінка за розкопками черняхівців [МОДЕЛЬ]. '
-            'Хата ≈7 × 5 м, город ≈11 × 11 м, увесь двір у тину ≈64 × 45 м. Торкни будівлю чи номер — побачиш, звідки.</p>'
-            f'<figure class="khk">{plan_dvoru(d, pr)}</figure>'
+    sn = (list(d.get("pidsumky_por", {})) or [""])[-1].replace("«", "").replace("»", "")
+    kr = lambda kol: f'<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7.5" fill="{kol}"/></svg>'
+    return ('<figure class="khk">' + obhortka(plan_dvoru(d, pr), "План двору", f"Ансілин, тепер Гайнин · {sn} року · клітинка — 10 м")
+            + f'<figcaption><div class="kzl"><span>{kr(CHERV)}треба зробити</span><span>{kr(ZOL)}можна зробити</span></div>'
+            'Що стоїть — з книги. «≈» — де саме воно стоїть, книга не каже, поставили ми; без «≈» місце підказує книга: яма громади — за повіткою, '
+            'курник — у старій землянці, з боку Мерили, Гайнин двір — за тином. Розміри — оцінка за розкопками черняхівців [МОДЕЛЬ]: '
+            'хата ≈7 × 5 м, город ≈11 × 11 м, увесь двір у тину ≈64 × 45 м. Торкни будівлю чи номер — побачиш, звідки.</figcaption></figure>'
             f'<h4>Що треба й можна збудувати — {e(pora)}</h4><p class="de">Це рахує рушій симуляції на наступну пору: скільки вільних рук '
             'лишається у двору за місяцями після поля, сіна, худоби, дров і хати, скільки років будівлям, який є матеріал. «Треба» — '
             'бо зносилось, постаріло чи недокрито; «можна» — розвиток, коли для нього є причина. Як робили черняхівці: дуб рубали '

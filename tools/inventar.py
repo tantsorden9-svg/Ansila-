@@ -14,6 +14,8 @@ import html, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kalendar  # noqa: E402  спільний календар (місяці)
 
+from maliunky import ZNAHIDKY  # noqa: E402  «річ → знахідка» для шторки
+
 e = html.escape
 
 # ---------------------------------------------------------------- іконки: кольорові малюнки 32×32 у стилі фігури
@@ -56,18 +58,19 @@ CHERV, KIST = "#A8423A", "#E6DCC4"
 
 I = {
  # одяг
- "kozhukh": P("M11 5 6 8 4 21l4 1 1-7v13h14V15l1 7 4-1-2-13-5-3q-2 3-5 3t-5-3Z", OVCH)
-            + P("M10.5 5.5Q12 10 16 10t5.5-4.5L23 6.5Q20 12 16 12T9 6.5Z", HUTRO)
-            + R(15, 11, 2, 17, HUTRO) + R(8.5, 25.5, 15, 2.5, HUTRO, 1)
-            + P("M4 20l4 1-.4 2.2-4-1Z", HUTRO) + P("M28 20l-4 1 .4 2.2 4-1Z", HUTRO)
-            + L("M11 15q1 4 0 8M21 15q-1 4 0 8", "#6E5236", 1),
- "sorochka": P("M11 5 6 8 4 15l4 1 1-4v15h14V12l1 4 4-1-2-7-5-3q-5 4-10 0Z", LON)
-             + R(17, 18, 4.5, 4.5, "#B8AE96") + L("M17.6 18.6h3.3v3.3h-3.3z", "#6b6250", .7, ' stroke-dasharray="1 .8"')
-             + L("M16 9v5", "#8E866F", 1),
- "sorochka_sv": P("M11 5 6 8 4 15l4 1 1-4v15h14V12l1 4 4-1-2-7-5-3q-5 4-10 0Z", LON2)
-                + R(9, 22.5, 14, 3, CHERV) + L("M9.5 24l1.6-1.2 1.6 1.2 1.6-1.2 1.6 1.2 1.6-1.2 1.6 1.2 1.6-1.2 1.6 1.2", ZOL, .8)
-                + P("M4.4 13.6 8 14.5l-.3 1.5-3.6-1Z", CHERV) + P("M27.6 13.6 24 14.5l.3 1.5 3.6-1Z", CHERV)
-                + L("M11.4 5.6q4.6 3.4 9.2 0", CHERV, 1.6),
+ "kozhukh": P("M11.5 5 6 8 2 20l4.4 1.6L9.5 15 7 29h18l-2.5-14 3.1 6.6L30 20 26 8l-5.5-3Q16 8 11.5 5Z", OVCH)
+            + P("M10.8 5.4Q12 10 16 10t5.2-4.6L23 6.6Q20.5 12.4 16 12.4T9 6.6Z", HUTRO)
+            + R(14.8, 12, 2.4, 15.2, HUTRO) + R(6.6, 26.6, 18.8, 2.8, HUTRO, 1)
+            + P("M2.4 18.8 6.8 20.6l-.9 2.2-4.4-1.8Z", HUTRO) + P("M29.6 18.8 25.2 20.6l.9 2.2 4.4-1.8Z", HUTRO)
+            + L("M10.8 16q.8 4-.4 9M21.2 16q-.8 4 .4 9", "#6E5236", .9),
+ "sorochka": P("M12 5 6 7.6 1.8 20l3.8 1.5L9.6 14 8 28.5q8 1.6 16 0L22.4 14l4 7.5 3.8-1.5L26 7.6 20 5q-4 2.6-8 0Z", LON)
+             + L("M16 6.6v6", "#6b6250", 1) + L("M9.2 26.6q6.8 1.4 13.6 0", "#A89E84", .7)
+             + "".join(R(x, 13.4, 3.4, 3.6, "#B8AE96") + L(f"M{x + .6} 14h2.2v2.4h-2.2z", "#6b6250", .6, ' stroke-dasharray=".8 .7"') for x in (4.1, 24.5)),
+ "sorochka_sv": P("M12 5 6 7.6 1.8 20l3.8 1.5L9.6 14 8 28.5q8 1.6 16 0L22.4 14l4 7.5 3.8-1.5L26 7.6 20 5q-4 2.6-8 0Z", LON2)
+                + P("M8.4 24.4q7.6 1.5 15.2 0l.4 3.4q-8 1.6-16 0Z", CHERV)
+                + "".join(P(f"m{x} 24.8 1.2 1.4-1.2 1.4-1.2-1.4Z", "#E9E3D2").replace("/>", ' stroke-width=".5"/>') for x in (10.6, 14.2, 17.8, 21.4))
+                + P("M2.5 18 6.6 19.6l-.9 2L1.6 20Z", CHERV) + P("M29.5 18 25.4 19.6l.9 2 4.1-1.6Z", CHERV)
+                + L("M12 5.2q4 2.8 8 0M16 7.2v5", CHERV, 1.5),
  "shtany": P("M10 4h12l2 23h-6l-2-14-2 14H8Z", VOVNA) + R(10, 4, 12, 3, "#8B7B63") + L("M16 7v5", "#8B7B63", 1),
  "onuchi": P("M9 5h6v21H9Z", VOVNA2) + P("M17 5h6v21h-6Z", VOVNA2)
            + L("M9 9l6 3M9 14l6 3M9 19l6 3M17 12l6-3M17 17l6-3M17 22l6-3", "#3E3A33", 1.4)
@@ -75,18 +78,25 @@ I = {
  "poyas": R(2, 13, 28, 6, SHK2) + L("M4 16h3M25 16h3", "#8A6240", 1, ' stroke-dasharray="1 1"')
           + E(16, 16, 4.3, 3.8, "none").replace('fill="none"', 'fill="none" stroke="#9AA0A4" stroke-width="2.2"')
           + L("M16 12.2v7.6", ZAL, 1.8),
- "choboty": P("M11 4h7v15l8 3q2 1 1 5H11Z", SHK2) + R(10.6, 26, 16.6, 2.2, "#2e2016") + L("M11 8h7", "#8A6240", 1),
- "postoly": P("M4 24q0-5 6-5h12q6 1 6 5l-1 2H5Z", SHK) + L("M11 19l2-6 2 6 2-6 2 6 2-6", "#3B2818", 1.3)
-            + L("M6 22q10 2 20 0", "#B08A5E", .8),
+ "choboty": P("M10.5 4q4-1.4 8 0l-.3 13q.6 3 4.4 4.4 4.6 1.6 4.4 6.1H10.8q-1.8-5 .2-9Z", SHK2)
+             + L("M10.8 27.6h16.2", "#B08A5E", 1.2) + L("M10.8 15.4q4 1.4 7.6 0M11 18q4 1.6 7.8-.2", "#B08A5E", 1.2) + L("M18.4 16.6l3.2 1.6M18.6 17.6l2 3", "#B08A5E", 1)
+             + L("M13 5v9", "#7A5638", .8),
+ "postoly": L("M8 19.5Q7 9 11.5 5M13 18.6Q17 11 15 5M9 14q3.4 1.4 6-.6M9.4 9.6q3 1.2 5.8-.4", "#B08A5E", 1.3)
+            + P("M3.5 26.5q-1.4-5.4 3-7.4 3-1 6 0 2.6 1 6 .2 6.4-1.2 9.4 3 1.6 3-.8 4.6-11.8 1.6-23.6-.4Z", SHK)
+            + P("M6 19.6q3.4-1.8 6.8 0-.6 2.6-3.6 2.6T6 19.6Z", "#2e2016")
+            + L("M18.4 19.4q.6 2.4 0 4.2M21 19q1 2.2.8 4M23.6 19.4q1.2 1.8 1.2 3.4M26 20.8q.8 1 1 2.4", "#3B2818", .9)
+            + L("M14.6 19.6q6 3.4 11.8 2.6", "#D8B98A", .9),
  "rukavytsia": P("M11 28V14q0-8 6-8t6 8v14Z", "#C7B79A") + P("M11 18q-5 0-4.5-6 1-2.5 4.5-.5Z", "#C7B79A")
                + R(10.5, 23, 13, 5, "#A89A80"),
  "shapka": P("M6 21q0-12 10-12t10 12Z", "#6E6556") + R(5, 19.5, 22, 5, "#D9CFBA", 2)
            + L("M9 22h.1M13 22.5h.1M17 22h.1M21 22.5h.1", "#A89A80", 1.6),
  "plashch": P("M16 4 7 8 4 28h24L25 8Z", "#7A6A55") + L("M16 5v23M11 9l-3 18M21 9l3 18", "#5E5040", .9)
             + C(10, 9.5, 2.6, BRONZ) + C(10, 9.5, 1, "#8E7230"),
- "fibula": P("M6 18Q10.5 6 19 11l8 5-1.2 2-7.2-4.2Q12 10 8.3 19Z", BRONZ)
-           + R(22, 15, 5.5, 5, "#A88A3E", 1) + C(5, 18.5, 2.4, "#A88A3E") + C(5, 18.5, .9, "#6E5A28")
-           + L("M6 21H26", ZAL, 1.4),
+ "fibula": L("M6 11.6H25", BRONZ, 1.3) + L("M6.4 9.4Q9 2.6 14 3.4q5 .8 7 6.8", "#1b1b1b", 4.2) + L("M6.4 9.4Q9 2.6 14 3.4q5 .8 7 6.8", BRONZ, 2.8)
+           + P("M20 9.4h9.6v3.4H23q-1.6 0-3-1.6Z", BRONZ) + C(6.2, 10, 2.6, "#A88A3E") + C(6.2, 10, .9, "#5E4A1C")
+           + L("M17.6 6.2l3-1.4M18.4 7.8l3.2-1.5M19 9.4l3.2-1.4", "#5E4A1C", .8)
+           + P("M9 21.4q6-1.2 9 1l11 .4v2.4l-11 .4q-3 2.2-9 1Z", BRONZ) + R(4, 17, 5, 14, "#A88A3E", 1.2)
+           + L("M4 19.2h5M4 21.4h5M4 26.6h5M4 28.8h5", "#5E4A1C", .8) + L("M17.6 21.8v4.4M19.2 22v4M20.8 22.2v3.6", "#5E4A1C", .8),
  # зброя
  "spys": L("M5 28 22 11", DER, 2.4) + P("M20.5 12.5 28 4l-2 9.5-3.2-.8Z", ZAL) + L("M20 13.5l2.5 2.5", "#2e2a25", 2),
  "shchyt": C(16, 16, 12.5, DER) + L("M10 5.5v21M16 3.5v25M22 5.5v21", DER3, .9) + L("M16 16m-12.5 0a12.5 12.5 0 1 0 25 0 12.5 12.5 0 1 0-25 0", "#3B2818", 1.8)
@@ -99,15 +109,16 @@ I = {
  # знаряддя
  "nizh": P("m14 18 12-12q1.5 4.5-2 7.5l-8 6.5Z", ZAL2) + L("M15.5 17.5l9-9", "#8A9094", .7)
          + P("m14 18 2 2-7 7.5q-2.5.5-2.5-2Z", "#CDB58C") + L("M10 24l-1-1M12 22l-1-1", "#8E7A58", .8),
- "kresalo": L("M6 14q0-4.5 4.5-4.5h11q4.5 0 4.5 4.5M6 14q0 3 3 3M26 14q0 3-3 3", ZAL, 2.4)
-            + P("m11 20 7-1.5 2.5 5.5-7 2.5Z", "#9C9A8E") + L("M22 20.5l3-1.5M21.5 23.5l3 1.5M20 18l1.5-3", "#E3B23C", 1.2),
+ "kresalo": L("M5.4 7.6Q12 1 19 5t9 1", "#A0784E", 1.3) + L("M6 10.4a2.6 2.6 0 1 1 .1 0L19 20.6", "#1b1b1b", 4) + L("M6 10.4a2.6 2.6 0 1 1 .1 0L19 20.6", ZAL, 2.4)
+            + P("m10 22 6.4-1.6 5 3.6-2.4 5-7.4.6Z", "#8E8A7C") + L("m10 22 5 2.4 6.4-.4M15 24.4l-1 5", "#C9C5B6", .8)
+            + L("M23 18.4l3.4-1.8M23.4 21l3.8.4M21.4 16.6l1.6-3.4", "#E3B23C", 1.2),
  "pysalo": P("M8 26 23 8l2.2 1.8L10.2 27.8Z", KIST) + E(25.7, 6.4, 2.8, 1.6, KIST, "-50")
            + L("M8 26l-2.4 3", "#8E866F", 1.4) + L("M12 23.5l1.5 1.2M15 20l1.5 1.2", "#A89A80", .7),
  "horshchyk": P("M9 10h14q3.5 4 2.2 10-1.2 7-9.2 7t-9.2-7Q5.5 14 9 10Z", SIRYI) + R(8, 7.5, 16, 2.8, "#5E6266", 1)
               + L("M9.5 15l2 2 2-2 2 2 2-2 2 2 2-2 2 2", "#A3A7A9", 1) + L("M10 20q6 2 12 0", "#8A8E90", .8),
- "horshchyky": P("M4 13h12q3 3 2 9-1 6-8 6t-8-6Q2 16 4 13Z", SIRYI) + R(3.4, 11, 13.2, 2.4, "#5E6266", 1)
-               + L("M5 17l1.6 1.6 1.6-1.6 1.6 1.6 1.6-1.6 1.6 1.6 1.6-1.6", "#A3A7A9", .9)
-               + P("M19 17h9q2 2.5 1.2 6.5-.8 4.5-5.7 4.5t-5.7-4.5Q17 19.5 19 17Z", GLYNA) + R(18.6, 15.4, 9.8, 2, "#7E4E36", 1),
+ "horshchyky": P("M4.6 9.6Q6.6 12.4 4 15.6q-2 4.4 1.2 9 .8 3.6 5.8 3.6t5.8-3.6q3.2-4.6 1.2-9-2.6-3.2-.6-6Q11 12 4.6 9.6Z", "#80604A")
+               + E(11, 9.8, 6.4, 1.8, "#3B2A20") + P("M5.4 24.4q5.6 1.8 11.2 0-.8 3.6-5.6 3.6t-5.6-3.6Z", "#3A302A") + L("M6 15.2q1.4 1 2.6.2M12.4 16.4q1.6.8 3-.2M7.6 20q1.6.8 3 0", "#A07E66", .9)
+               + P("M20.4 18.4q1.2 1.6-.2 3.4-1.4 3.4 1 5.2.8 1.2 3.8 1.2t3.8-1.2q2.4-1.8 1-5.2-1.4-1.8-.2-3.4Z", "#8A6A52") + P("M19.6 18.2q5.4-3.4 10.8 0-5.4 1.6-10.8 0Z", DER2) + R(24, 14.6, 2, 2, DER2, .6),
  "mishok": P("M10 8q-2-2 0-4l2 2 4-2 4 2 2-2q2 2 0 4 6 6 5 14-1 6-11 6T5 22q-1-8 5-14Z", "#B8A77F")
            + R(18, 16, 5, 5, "#9C8B66") + L("M10 8h12", "#6B5A3A", 1.8) + L("M8 21q2 2 1 5", "#9C8B66", .8),
  "versha": P("M4 9v14l22-4q3-3 0-6Z", "#C9A878") + L("M9 10v12M14 11v10M19 12v8M4 13l22 2M4 19l22-2", "#7A5A3A", .9)
@@ -125,14 +136,20 @@ I = {
  "nasinnia": P("M9 11q-1.5-2 0-3.5l2 1.5 3.5-1.5 3.5 1.5 2-1.5q1.5 1.5 0 3.5 5 4.5 4.5 11-1 5-10 5t-10-5Q4 15.5 9 11Z", "#B8A77F")
              + L("M9 11h12", "#6B5A3A", 1.6) + "".join(C(x, y, 1.1, ZOL) for x, y in [(22, 27), (25, 28), (24, 25.5), (27, 26.5)])
              + L("M15 9V4", ZELEN, 1.4) + P("M15 5q-3-2-4 0 2 2 4 0Z", ZELEN) + P("M15 4q3-2 4 0-2 2-4 0Z", ZELEN),
- "lar": R(5, 14, 22, 14, DER) + L("M5 18.5h22M5 23h22", DER3, .9) + R(4, 9.5, 24, 4.5, DER2) + R(14.5, 15, 3, 4, ZAL),
+ "lar": R(5, 12, 22, 14.4, DER) + L("M5 16.8h22M5 21.6h22", DER3, .9) + R(4, 10.4, 3.2, 18.2, DER2) + R(24.8, 10.4, 3.2, 18.2, DER2) + R(3, 7.4, 26, 3.4, DER2)
+        + L("M12 9.1h.1M20 9.1h.1M5.6 14.4h.1M26.4 14.4h.1M5.6 24h.1M26.4 24h.1", DER3, 1.4),
  "horokh": P("M4 20q12-14 24-8-10 12-24 8Z", ZELEN2) + "".join(C(x, y, 2.1, "#B5CC7A") for x, y in [(10.5, 17.5), (15.5, 15.6), (20.5, 14)])
            + L("M28 12q2-3 0-6", ZELEN, 1.3) + E(9, 26, 2.6, 1.7, "#7A4A2E") + E(14.5, 27, 2.6, 1.7, "#8E5A3A"),
  "ripa": P("M16 29q-8-6-7.5-12.5T16 10t7.5 6.5T16 29Z", "#EDE3D6") + P("M8.6 15.5Q9.5 10 16 10t7.4 5.5Q16 18 8.6 15.5Z", "#8E5B8C")
          + P("M16 10q-4-7-8-5 2 4 8 5Z", ZELEN) + P("M16 10q3-8 8-6-2 5-8 6Z", ZELEN) + L("M16 10V4", ZELEN, 1.2),
- "myska": P("M4 15h24q-1 9-12 9T4 15Z", SIRYI) + R(3, 13.6, 26, 2.2, "#5E6266", 1) + L("M8 18.5q8 3 16 0", "#A3A7A9", .8),
- "hlechyk": P("M12 8h8l-1 4q5 3 4 9-1 6-7 6t-7-6q-1-6 4-9Z", GLYNA) + R(11.5, 6, 9, 2.4, "#7E4E36", 1)
-            + L("M21.5 13q4.5 1 3 6.5-1 2.5-3 2.5", "#7E4E36", 1.6) + L("M11 18q5 2 10 0", "#C08A6A", .8),
+ "myska": R(11.4, 23.6, 9.2, 3.4, "#5E6266", 1) + P("M3.6 9.6h24.8q-1.6 2.6-.6 5.4L20.6 24h-9.2L4.2 15q1-2.8-.6-5.4Z", SIRYI)
+          + E(16, 9.6, 12.4, 2.2, "#4A4E52") + L("M4.4 15.2q11.6 2.8 23.2 0", "#3E4245", 1)
+          + L("M6 13.6l1.8-1 1.8 1.4 1.8-1.2 1.8 1.4 1.8-1.2 1.8 1.4 1.8-1.4 1.8 1.2 1.8-1.4 1.8 1.2 1.8-1.4", "#B9BEC2", .8)
+          + L("M9.4 19l4 4M22.6 19l-4 4M16 18.4v5", "#8E9397", .7),
+ "hlechyk": L("M20 7.4q6.4.6 5.2 8.2", "#1b1b1b", 4) + L("M20 7.4q6.4.6 5.2 8.2", "#5E6266", 2.4)
+            + R(11.6, 26, 8.4, 2.8, "#5E6266", 1) + P("M12 5h7.6l-.6 6.4q6.4 2.4 7 6.6-1.4 5.4-6.4 8.4h-7.6Q7 23.4 5.6 18q.6-4.2 7-6.6Z", SIRYI)
+            + E(15.8, 5, 4, 1.3, "#3E4245") + L("M13.9 7v3.6M15.8 7v3.8M17.7 7v3.6", "#A3A7A9", .7) + L("M5.8 18q10 2.6 20.2 0", "#3E4245", .9)
+            + L("M8.4 16l1.9-1.8 1.9 1.8 1.9-1.8 1.9 1.8 1.9-1.8 1.9 1.8 1.9-1.8 1.7 1.6", "#B9BEC2", .8) + L("M9.6 20.4l2.4 5M15.8 20.8v5M22 20.4l-2.4 5", "#8E9397", .7),
  "dizhka": P("M7 12h18l-1.5 15h-15Z", "#A07A50") + L("M11 12.5l.6 14M16 12.5v14.5M21 12.5l-.6 14", "#7A5A3A", .7)
            + L("M6.5 15.5h19M7.6 23.5h16.8", ZAL, 1.1) + L("M2 7q14-5 28 0", DER3, 1.8) + L("M9 7.5v4.5M23 7.5v4.5", DER3, .8),
  "koryto": P("M3 14h26l-3 9q-10 3-20 0Z", DER) + P("M6 15h20l-2.4 6.5q-7.6 2-15.2 0Z", "#6FA3C0") + L("M3 14h26", DER3, 1),
@@ -176,11 +193,15 @@ I = {
          + L("M24 29 29 7", DER, 1.8) + L("M27 6l1.5-4M29 7l2.5-3.5M28 6.5l.5-4.5", ZAL, 1.1),
  "stizhok": P("M6 28q0-14 10-22 10 8 10 22Z", "#C9B062") + P("M10 13q6-6 12 0-6-3-12 0Z", "#9E8A44")
             + L("M16 6V1", DER, 1.8) + L("M7.5 21q8.5 3 17 0M9 16q7 2.5 14 0", "#8C7A3A", 1.1),
+ "oborih": L("M7 30V3M25 30V3", DER, 2) + P("M8 29.4q-1.4-9 2-14h12q3.4 5 2 14Z", "#C9B062") + L("M10 25.4q6 2 12 0M10.4 20.6q5.6 2 11.2 0", "#8C7A3A", .9)
+           + P("M2.6 15.4 14 6.6q2-1.2 4 0l11.4 8.8Q16 17.6 2.6 15.4Z", SOLOMA) + L("M8 14.6l5-6M13.4 15.4l1.8-8M18.6 15.4 16.8 7.4M24 14.6l-5-6", "#9E8A44", .8)
+           + L("M7 5.4h.1M7 9h.1M25 5.4h.1M25 9h.1", "#E7DCC6", 1.3) + L("M2 30h28", ZEMLIA, 1.3),
  "drova": "".join(C(x, y, 4, DER) for x, y in [(8, 23), (16, 23), (24, 23), (12, 15.5), (20, 15.5), (16, 8)])
           + "".join(C(x, y, 2.6, "#C9A878") for x, y in [(8, 23), (16, 23), (24, 23), (12, 15.5), (20, 15.5), (16, 8)])
           + "".join(L(f"M{x} {y}m-1 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0", "#8B6B45", .7) for x, y in [(8, 23), (16, 23), (24, 23), (12, 15.5), (20, 15.5), (16, 8)]),
- "kizyak": E(10, 25, 6, 3, "#6E5A3A") + E(22, 25, 6, 3, "#5E4C31") + E(16, 19.5, 6, 3, "#6E5A3A")
-           + P("M8 16q3-12 8-12t8 12q-4-4-8-4t-8 4Z", SOLOMA) + L("M12 9l1 3M16 6v5M20 9l-1 3", "#9E8A44", .9),
+ "kizyak": "".join(R(x, y, 9, 5, f, 1) + L(f"M{x + 1.6} {y + 1.6}l1.8.8M{x + 4.6} {y + 3.2}l1.8-1M{x + 6.8} {y + 1.4}l1 .6", SOLOMA, .7) for x, y, f in
+                   [(1.6, 23, "#6E5A3A"), (11.4, 23, "#5E4C31"), (21.2, 23, "#6E5A3A"), (6.4, 17.4, "#5E4C31"), (16.2, 17.4, "#6E5A3A"), (11.4, 11.8, "#66543A")])
+           + L("M5 11.6 14 4M9 12.4 15 3.4M12.6 11 17 3M20 11 17.6 3.4", SOLOMA, 1.2),
  "sil": P("M4 26h24q-2 4-12 4T4 26Z", GLYNA) + P("M5 26 16 9l11 17Z", "#F2F0EA") + L("M12 20l2-2M18 22l2-3M15 14l1.5-1.5", "#C9CDD0", 1)
         + P("m16 3 1.6 1.6L16 6.2l-1.6-1.6Z", "#F2F0EA") + P("m9.5 7 1.2 1.2L9.5 9.4 8.3 8.2Z", "#F2F0EA") + P("m22.5 7 1.2 1.2-1.2 1.2-1.2-1.2Z", "#F2F0EA"),
  # худоба (профіль, голова праворуч)
@@ -188,10 +209,9 @@ I = {
            + R(5, 11, 18, 9, "#8E5E3C", 3) + P("M9 11h6q1 4-2 7-4 1-4-3Z", "#EDE6D6") + P("M13 20q1.5 3 3 0Z", "#D9A49A")
            + P("M22.5 11l2-1.5", "#8E5E3C") + E(26, 13.5, 3.2, 3.8, "#8E5E3C") + E(26.6, 16.4, 2, 1.4, "#D9A49A")
            + L("M24.3 10.2q-.6-2.2-2.2-2.4M27.7 10.2q.6-2.2 2.2-2.4", "#E7DCC6", 1.4) + C(27, 12.6, .6, "#1b1b1b"),
- "vil": L("M4 12q-3 2-2 7", "#3B2818", 1.3) + L("M7 20v7M10 20v7M18 20v7M21 20v7", "#3B2818", 2.2)
-        + R(4, 10, 19, 10.5, "#6E5038", 3) + E(26, 13.5, 3.2, 4, "#6E5038") + E(26.6, 16.6, 2, 1.4, "#B08A78")
-        + L("M24.5 10.5q-2.5-4.5-6-3.5M27.5 10.5q2.5-4.5 4.5-3", "#E7DCC6", 1.6) + C(27, 12.6, .6, "#1b1b1b")
-        + P("M20 10h3v-2h-3Z", DER2),
+ "vil": L("M4 12q-3 2-2 8", "#3B2818", 1.3) + P("M5 19h3.4v8.6H5.4ZM9.4 19.4h3v8.2h-2.6ZM17 19.4h3v8.2h-2.6ZM20.4 19h3v8.6h-2.6Z", "#5A402C")
+        + P("M4 12q1-2.6 5-2 5 .8 9-.8 4-1.6 6.4 1l-.6 8q-1.6 2.6-6 2.4H7.6Q4 20 4 16Z", "#6E5038") + P("M22.8 10.4q3-2 6 0l-.4 5.6q-.2 2.6-2.4 2.6t-2.4-2.6Z", "#7E5E44")
+        + E(26, 17.4, 2, 1.4, "#B08A78") + L("M23.4 10.4q-2.6-1-2.4-4.4M28.4 10.4q2.6-1 2.4-4.4", "#E7DCC6", 1.5) + L("M24.4 13.2h.1M27.6 13.2h.1", "#1b1b1b", 1.2),
  "telia": L("M8 15q-2 1-2 5", "#7A4E2E", 1.1) + L("M10 21v6M13 21v6M17 21v6M20 21v6", "#7A4E2E", 1.8)
           + R(8, 14, 13, 7.5, "#B07A4E", 2.5) + E(23.5, 14.5, 2.6, 3.1, "#B07A4E") + C(24.2, 13.6, .5, "#1b1b1b")
           + L("M22 11.8l-1.4-1.4", "#B07A4E", 1.4),
@@ -211,16 +231,19 @@ I = {
         + P("M10 12 9 5.5l4 4h2l4-4-1 6.5q0 4-4 4t-4-4Z", "#7E7A72") + L("M9 21q2 1 4 0M10 24q2 1 4 0", "#5E5A54", 1)
         + C(12.2, 11, .7, "#C7A65A") + C(16, 11, .7, "#C7A65A"),
  # двір
- "khata": R(6, 16, 20, 12, "#D9D2C0") + P("M13 28v-7.5h5V28Z", DER) + R(20, 19, 3.5, 3, "#3A332C")
-          + P("M2.5 17.5 16 4.5l13.5 13Z", SOLOMA) + L("M7 14l3-4M13 15.5l4-9M19 15l3-5M24 16l2-2", "#9E8A44", .9)
-          + L("M22 5v-3", "#9A958A", 1.2, ' stroke-dasharray="1 1"'),
+ "khata": R(4.6, 16, 22.8, 11, "#C9B896") + L("M8.6 16v11M23.4 16v11", DER, 1.8) + L("M20 17.4l1.8 1M10.6 24.6l2-.8M20 23.8l1.6 1", "#9C8B66", .8)
+          + P("M13.2 27v-7.6h5.2V27Z", "#3B2A20") + L("M13.2 27v-7.6h5.2V27", DER3, 1.4)
+          + P("M1 18.4 7.6 6.8q8.4-1.6 16.8 0L31 18.4q-15 1.8-30 0Z", SOLOMA) + L("M5 17l3.6-7M9.4 17.8 12 8.4M14 18l.8-10.6M18.4 18l-.6-10.6M22.8 17.8 20 8.4M27.2 17l-3.8-7", "#9E8A44", .8)
+          + L("M7.6 6.8q8.4-1.6 16.8 0", "#7E6A34", 1.8) + L("M11 5q-1.6-1.6 0-3.4M19.6 4.8q1.8-1.4.2-3.4", "#9A958A", 1) + L("M1 27.6h30", ZEMLIA, 1.3),
  "povitka": P("M3 12 29 7v4L3 16Z", SOLOMA) + L("M6 15v13M26 12v16", DER, 2) + L("M3 28h26", ZEMLIA, 1.2)
             + P("M8 28q0-6 7-6t7 6Z", "#C9B062"),
  "zahoroda": L("M5 8v20M12 8v20M19 8v20M26 8v20", DER, 2) + L("M3 13q4 2 8 0t8 0 8 0M3 18q4 2 8 0t8 0 8 0M3 23q4 2 8 0t8 0 8 0", DER2, 1.6),
  "kurnyk": P("M3 26q2-12 13-12t13 12Z", "#7A6248") + P("M6 18Q8 10 16 9.5T26 18q-5-4-10-4T6 18Z", SOLOMA)
            + P("M13 26v-5h6v5Z", "#2e2a25") + L("M1 26.5h30", ZEMLIA, 1.4) + E(23, 24.5, 1.8, 1.3, "#C98A3A"),
- "yama": P("M2 11h28v4H2Z", ZEMLIA) + P("M7 15q-3 12 9 14 12-2 9-14Z", "#4E3B26") + P("M9 20q7 3 14 0-1 7-7 7t-7-7Z", ZOL)
-         + R(5, 9, 22, 3.6, DER) + L("M12 9v3.6M20 9v3.6", DER3, .9),
+ "yama": P("M1.6 9.4h28.8V30.4H1.6Z", ZEMLIA) + L("M4 14h2.4M3.6 20.4h1.8M26 13.4h2.6M27.4 21h1.6", "#8E6E4A", .9)
+         + P("M12 9.4h8q.6 4.6 3.6 8.6 3 5-.4 10.2H8.8Q5.4 23 8.4 18 11.4 14 12 9.4Z", "#B8694A") + P("M13.2 10h5.6q.8 4.6 3.6 8.6 2.6 4.4 0 8.4H9.6q-2.6-4 0-8.4 2.8-4 3.6-8.6Z", "#2e2416")
+         + P("M9 20.4q7-2.6 14 0 1.4 3.6-.6 6.6H9.6q-2-3-.6-6.6Z", ZOL) + L("M11.6 22.6h.1M14.6 21.8h.1M17.6 23h.1M20.4 22h.1M13 25h.1M16.2 25.2h.1M19.4 25h.1", "#9C7A22", 1.2)
+         + R(9.4, 6.4, 13.2, 3.2, DER2) + L("M13.6 6.4v3.2M18.2 6.4v3.2", DER3, .8),
  "smuhy": P("M3 27 9 6h4l-6 21Z", ZEMLIA) + P("M7 27l6-21h4l-6 21Z", ZOL) + P("M11 27l6-21h4l-6 21Z", "#7C9A5A")
           + P("M15 27l6-21h4l-6 21Z", ZEMLIA) + P("M19 27l6-21h4l-6 21Z", ZOL),
  "luh": P("M2 27q14-6 28 0v3H2Z", "#7C9A5A") + L("M6 26q0-6-2-9M6 26q1-6 4-8M15 25q0-7-2-10M15 25q1-6 4-9M24 26q0-5-2-8M24 26q1-5 3-7", "#5E7E42", 1.3)
@@ -232,9 +255,8 @@ I = {
  "dynarii": C(16, 16, 11.5, "#C9CCCF") + C(16, 16, 8.5, "#B3B7BA") + P("M12.5 21q-1.5-6 3-8.5 4.5 1 3.5 4.5l-2 1 1 3Z", "#8E9296")
             + L("M16 4.8v1.6M16 25.6v1.6M4.8 16h1.6M25.6 16h1.6", "#8E9296", .9),
  "ralo": L("M4 25 18 17 28 4", DER, 2.4) + L("M18 17l-5-6M13 11l-2.5-2", DER2, 2) + P("m3 25.5 7-3.5-2.2 6.5Z", ZAL),
- "viz": P("M3 13h22l2-3h2v4H3Z", DER) + L("M3 15h24", DER3, 1) + L("M27 12 31 9", DER2, 1.6)
-          + C(9, 21, 5.5, DER3) + C(9, 21, 3.6, DER2) + C(9, 21, 1.2, DER3)
-          + C(21, 21, 5.5, DER3) + C(21, 21, 3.6, DER2) + C(21, 21, 1.2, DER3),
+ "viz": L("M25 16.6 31.4 14", DER2, 1.8) + P("M2.6 8h22.8l-1.6 9H4.4Z", DER) + L("M3.2 11h21.6M3.8 14h20.6", DER3, .8) + L("M6.4 6.4v10.2M11.4 6.4v10.2M16.6 6.4v10.2M21.6 6.4v10.2", DER2, 1.3)
+          + "".join(C(x, 22.6, 6.2, DER3) + C(x, 22.6, 4.6, "#2e2416") + L(f"M{x} 17.8v9.6M{x - 4.2} 20.2l8.4 4.8M{x - 4.2} 25l8.4-4.8", DER2, 1.2) + C(x, 22.6, 1.5, DER) for x in (8.4, 22)),
  "yarmo": P("M3 9q13-5.5 26 0v3q-13-5.5-26 0Z", DER) + L("M7.5 11.5q0 9.5 3 9.5t3-9.5M18.5 11.5q0 9.5 3 9.5t3-9.5", DER2, 1.8)
           + C(16, 8.5, 1.2, ZAL),
  "serp": P("M13 20q-8-8 0-14 10-5 14 5-6-5-11-1-4 4-1 10Z", ZAL2) + P("m13 20-6 7.5 2 1.4 6.2-7.4Z", DER),
@@ -242,22 +264,33 @@ I = {
  "zhorna": P("M5 22q0-3 11-3t11 3v4q0 3-11 3T5 26Z", "#8C8C88") + E(16, 22, 11, 2.8, "#A5A5A0")
            + P("M7 15q0-3 9-3t9 3v3q0 2-9 2t-9-2Z", "#9A9A95") + E(16, 15, 9, 2.4, "#B5B5B0") + C(16, 15, 1.4, "#5E5E5A")
            + L("M21 14l3-9", DER, 2),
- "verstat": L("M6 3v26M26 3v26", DER, 2.2) + R(4, 3.5, 24, 3, DER2) + L("M9 6.5v15M12 6.5v15M15 6.5v15M18 6.5v15M21 6.5v15M24 6.5v15", "#E2D8C3", .9)
-            + R(8.5, 9, 15.5, 6, "#A8423A") + "".join(C(x, y, 1.6, GLYNA) for x, y in [(9, 23), (15, 23), (21, 23), (12, 25.5), (18, 25.5), (24, 25.5)]),
+ "verstat": L("M6.4 30 7.6 2.6M25.6 30 24.4 2.6", DER, 2.2) + L("M4 5.4h24", "#1b1b1b", 4.4) + L("M4 5.4h24", DER2, 3) + P("M8.6 6.6h14.8v7.4H8.6Z", VOVNA)
+            + L("M9 8.6l2-1.6M9 11l5-4M9.6 13.6l8-6.6M13 13.6l8-6.6M16.4 13.6l6.6-5.4M19.8 13.6l3.2-2.6", VOVNA2, .6)
+            + L("M9.4 14v9M11.6 14v9M13.8 14v9M16 14v9M18.2 14v9M20.4 14v9M22.6 14v9", "#EDE6D6", .8) + L("M5.4 18.4h21.2", DER3, 1.6)
+            + "".join(P(f"M{x - .9} 22.8h1.8l.7 5.4h-3.2Z", GLYNA) + L(f"M{x} 24.4h.1", "#3B2818", 1.1) for x in (9.6, 13.9, 18.2, 22.5)),
  "pryaslytsia": L("M16 3v26", DER2, 1.8) + P("M9 18q0-6 7-6t7 6Z", GLYNA) + L("M10.5 16.5h11", "#7E4E36", .8)
                 + P("M16 3q-3 2 0 4 3-2 0-4Z", "#E2D8C3"),
- "skrynia": R(4, 13, 24, 14, DER) + P("M4 13q0-6 12-6t12 6Z", DER2) + L("M9 7.6V27M23 7.6V27", "#5E6266", 2)
-            + R(14.5, 14.5, 3, 4, ZAL),
- "posah": R(6, 20, 20, 7, LON2, 1.5) + R(7, 14, 18, 6, CHERV, 1.5) + R(8, 8.5, 16, 5.5, "#E6DFCF", 1.5)
-          + L("M16 8.5V27", ZOL, 1.4) + P("M16 8q-4-4-5 0Zm0 0q4-4 5 0Z", ZOL),
+ "skrynia": R(6, 12, 20, 13, DER) + L("M6 18.4h20", DER3, 1) + L("M9 15q5-1 9 0t7 0M8.4 22q5-1 9 .2t7-.2", "#6E5236", .6) + R(3.6, 11, 4, 18, DER2) + R(24.4, 11, 4, 18, DER2)
+            + R(2.4, 7, 27.2, 4.4, DER2) + L("M5 9q8 .8 22 0", "#8B6B45", .7) + R(14.6, 6.4, 2.8, 9.4, ZAL) + L("M16 8.6h.1M16 13.6h.1", "#3E4245", 1.4),
+ "posah": P("M4 20.5q0-2 2-2h20q2 0 2 2V28H4Z", LON) + L("M4.6 23h22.8M4.6 25.4h22.8", "#A89E84", .7) + P("M22 18.5h3.4V28H22Z", CHERV)
+          + P("M6 13.4q0-1.6 1.6-1.6h16.8q1.6 0 1.6 1.6v5.1H6Z", VOVNA2) + L("M6.4 15.2h19.2", "#6b665c", .7)
+          + "".join(P(f"M{x - 1.5} 4.6h3l-.5 3.4.4 3.4h-2.8l.4-3.4Z", BRONZ) + R(x - 3, 2.6, 6, 2.2, "#A88A3E", .8) + L(f"M{x - 1} 8.2h2M{x - 1} 9.4h2", "#5E4A1C", .6) for x in (9.6, 22.4)) + L("M10.4 10.6Q16 14 21.6 10.6", "#8E866F", .6)
+          + "".join(C(x, y, 1, f) for x, y, f in [(12.4, 11.3, "#C9803A"), (14.4, 12.1, "#5E8E9A"), (16.6, 12.2, "#C9803A"), (18.8, 11.6, "#5E8E9A")]),
  "lozhka": E(10.5, 10.5, 6, 7.5, DER, "-45") + E(10.8, 10.2, 3.8, 5.2, DER2, "-45")
            + P("M14 14.5 27 27.5l-1.6 1.6L12.5 16Z", DER)
            + P("M19.5 21.5q1.6-1.2 3 .3-1.3 1.5-3 .2Zm3 .3 1.3-1-.1 2.2Z", DER3),
- "hrebin": P("M5 18q0-12 11-12t11 12Z", KIST) + R(4.5, 15.5, 23, 3, "#CDBF9E")
-           + L("M7 18v7M10 18v7M13 18v7M16 18v7M19 18v7M22 18v7M25 18v7", KIST, 1.6)
-           + L("M8 17h.1M16 17h.1M24 17h.1", "#7A6A55", 1.3) + L("M10 12q6-4 12 0", "#B8AE96", .8),
- "bort": P("M10 30V2h12v28Z", "#6E5A3A") + L("M12 4v24M20 4v24", "#55452C", .8) + E(16, 14, 2.6, 4.2, "#2e2416")
-         + L("M14 21l2 2 2-2", ZOL, 1.3) + "".join(C(x, y, .9, "#E3B23C") for x, y in [(25, 9), (27, 12.5), (24.5, 6)]) + L("M4 30h24", ZEMLIA, 1.4),
+ "hrebin": P("M3.6 17.6V14Q5.4 3.4 16 3.4T28.4 14v3.6l-.6 11h-2.6l-.4-7H7.2l-.4 7H4.2Z", KIST)
+           + "".join(L(f"M{6.6 + i * 1.25:.2f} 19v9.2", KIST, .75) for i in range(16))
+           + P("M3.6 18.4V14Q5.4 3.4 16 3.4T28.4 14v4.4Z", "#D9CCA8") + L("M4 16.2h24", "#8E7A52", .7)
+           + "".join(C(x, y, .85, BRONZ).replace("/>", ' stroke-width=".5"/>') for x, y in [(5.8, 17.2), (10.9, 17.2), (16, 17.2), (21.1, 17.2), (26.2, 17.2), (16, 5.6)])
+           + "".join(L(f"M{x} {y}m-1.7 0a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0M{x} {y}h.1", "#6B5836", .8) for x, y in [(10, 11.6), (16, 10.6), (22, 11.6)]),
+ "hrebin_l": P("M4.4 17Q3 9.4 9 6.4q7-3.4 13.6.2 5.6 3 5.4 10.4l-1 11h-2.2L24 20.4h-1.4l-.4 7.6H20l-.6-7.6H18l-.3 7.8h-2.3l-.4-7.8h-1.4l-.4 7.6H11l-.4-7.6H9.2L8.6 28H6.4Z", "#DCCB9E")
+             + L("M7.4 17.6q8.6 1.4 17.4 0M9.4 9.4q5.6-2.8 11.6-.4", "#A8935E", .8)
+             + "".join(L(f"M{x} {y}m-1.6 0a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M{x} {y}h.1", "#6B5836", .8) for x, y in [(11, 13.6), (16, 12.6), (21, 13.6)]),
+ "bort": P("M8.6 30.6q3-3.6 2.4-10L10 2h12.4l-1 18.6q-.4 6.6 3 10Z", "#6E5A3A") + L("M13 3l.6 9M13.4 22l-.8 7M19.6 3l-.4 7M19.4 21l.6 8M16.4 24v5", "#4E3F28", .9)
+         + L("M22 6q3.6-1.2 5.6-4.4", "#6E5A3A", 2) + P("M26 2q3.4-1.4 5 .8-1.4 2.8-4.6 1.8Z", ZELEN) + P("M23.6 6.4q3.4.4 3.6 3-2.8 1-4.4-1Z", ZELEN)
+         + R(13.4, 8.4, 5.6, 11.8, DER2, .8) + L("M16.2 10.4v7.6", "#1b1b1b", 1.7) + L("M14.6 21.8l1.6 1.6 1.6-1.6", ZOL, 1.2)
+         + "".join(E(x, y, 1.3, .9, "#E3B23C") for x, y in [(6.6, 12), (4.4, 16), (25.4, 14.4)]) + L("M4 30.4h24", ZEMLIA, 1.3),
  "visk": R(6, 11, 20, 13, "#E4C66A", 2) + L("M12 15l2 1.2v2.4l-2 1.2-2-1.2v-2.4ZM18 15l2 1.2v2.4l-2 1.2-2-1.2v-2.4ZM15 20l2 1.2", "#B8973C", 1),
  "vovna": P("M5 18h22l-3 10H8Z", DER2) + L("M8 21h16M9 24.5h14", "#8B6B45", .9)
           + P("M5 18q-2-5 3-6 1-4 6-3 3-3 6 0 5-1 6 3 4 2 1 6Z", "#EEE8DA") + L("M10 14q2-1 3 0M17 12q2-1 3 0", "#C9C1AE", .9),
@@ -279,7 +312,7 @@ I.update({
            + L("M10 11h12M10 14h10M10 17h12M10 20h8", "#5A3D25", .9),
  "sahaidak": P("M10 8h8l1 20h-10Z", SHK) + L("M11 8 8 2M14 8V2M17 8l3-6", DER2, 1.2)
              + P("M6.5 1 8 3.5 9.5 1.6ZM12.8 1h2.4L14 3.4ZM18.6 1.6 20 3.5 21.4 1Z", "#C0453A") + L("M10 14h9M10 22h9", SHK2, .9),
- "kosa": L("M24 3 10 29", DER, 2.2) + P("M24 3q-12-2-20 6 10-3 19-3Z", ZAL2) + L("M15 18h5", DER, 1.6),
+ "kosa": L("M12 30Q15 21 7.6 14.4", DER, 2.4) + L("M13.4 22.6l5-1.4", DER, 1.8) + P("M5.6 14.6Q12 4.4 30 5.4 16.4 8.4 9.4 17Z", ZAL2) + L("M9 13.6Q15 7.8 24 6.6", "#7E8488", .8) + L("M6.6 13.6l4 3", "#5A3D25", 1.6),
  "baran": L("M10 21v6M14 22v5M19 22v5M23 21v6", "#3A332C", 1.8)
           + P("M7 13q0-3 3-3 1-2 4-1 2-2 5 0 3-1 4 2 3 1 2 4 1 3-2 4-1 3-4 2-2 2-5 0-3 1-4-1-3 0-3-3-2-2 0-4Z", "#D9D0BC")
           + E(26.5, 12, 2.8, 2.1, "#3A332C", "25") + L("M24.5 10.5q-4-1.5-2.5-5 3-2 4.5 1 .5 2.5-1.8 2.6", "#B8A684", 1.9),
@@ -313,7 +346,7 @@ MATCH = [
  (r"насінн", "nasinnia"), (r"пиво", "pyvo"), (r"горох|боб", "horokh"), (r"квашен", "kadka"), (r"ріп", "ripa"),
  (r"цибул|часник", "tsybulia"), (r"солонин", "solonyna"), (r"гриб", "hryb"), (r"риб", "ryba"), (r"м'яс", "miaso"),
  (r"лій|масло", "lii"), (r"сир", "syr"), (r"груш|терен", "plody"), (r"горіх", "horikh"),
- (r"жолуд", "zholud"), (r"мед", "med"), (r"стіж", "stizhok"), (r"сіно", "sino"), (r"дров", "drova"), (r"кізяк|солом", "kizyak"),
+ (r"жолуд", "zholud"), (r"мед", "med"), (r"оборіг|оборог", "oborih"), (r"стіж", "stizhok"), (r"сіно", "sino"), (r"дров", "drova"), (r"кізяк|солом", "kizyak"),
  (r"сіль", "sil"), (r"\bям", "yama"), (r"зерн|ячмін|жито|просо|пшени", "zerno"),
  (r"коров", "korova"), (r"віл|вол[иі]", "vil"), (r"молодняк|тел[яи]", "telia"), (r"вівц|ягн", "vivtsia"),
  (r"курник", "kurnyk"), (r"кур", "kurka"), (r"гус", "huska"), (r"собак|пес", "pes"), (r"кіт|кішк", "kit"),
@@ -326,8 +359,10 @@ MATCH = [
 ]
 
 
-def ikona(nazva):
+def ikona(nazva, prymitka=""):
     n = nazva.lower()
+    if "гребін" in n and "лопатк" in str(prymitka).lower():
+        return "hrebin_l"  # саморобний, суцільний із лопатки корови (розд. 252) — не тришаровий роговий
     for rx, i in MATCH:
         if re.search(rx, n):
             return i
@@ -368,6 +403,11 @@ def mitka(z):
     if "МОДЕЛЬ" in z or "ПРИПУЩЕННЯ" in z:
         return "m"
     return ""
+
+
+def data_slovom(t):
+    """«кінець серпня 388 (цикл 265, … — записано)» → «кінець серпня 388»: службове в дужках — не для читача."""
+    return re.sub(r"\s*\((?=[^)]*(?:цикл|рушій|запис))[^)]*\)", "", str(t))
 
 
 def koroto(q):
@@ -428,7 +468,8 @@ def figura(odyah_imena, vik="", hto="ansila"):
         p.append('<path d="M96 360Q100 368 98 376H78Q70 374 73 366Q75 360 81 360ZM104 360Q100 368 102 376H122Q130 374 127 366Q125 360 119 360Z" fill="#6E4C2E" stroke="#1b1b1b" stroke-width="1.5"/>')
         p.append('<path d="M82 362l4-10 4 10 4-10M106 362l4-10 4 10 4-10" stroke="#3B2818" stroke-width="1.3" fill="none"/>')
     else:
-        p.append('<path d="M79 330H98V376H72Q70 366 79 362ZM102 330H121V362Q130 366 128 376H102Z" fill="#5A3D25" stroke="#1b1b1b" stroke-width="1.5"/>')
+        p.append('<path d="M79 330H98L97 376H74Q69 368 79 360ZM102 330H121V360Q131 368 126 376H103Z" fill="#5A3D25" stroke="#1b1b1b" stroke-width="1.5"/>'
+                 '<path d="M79 352q9 4 18 0M103 352q9 4 18 0M75 374H97M103 374H125" stroke="#B08A5E" stroke-width="1.6" fill="none"/>')
     # сорочка (льон)
     p.append('<path d="M68 122Q100 110 132 122L136 232H64Z" fill="#CFC6B0" stroke="#1b1b1b" stroke-width="1.5"/>')
     p.append('<path d="M68 124 52 200l10 5 16-54M132 124l16 76-10 5-16-54" fill="#CFC6B0" stroke="#1b1b1b" stroke-width="1.5"/>')
@@ -462,7 +503,9 @@ def figura(odyah_imena, vik="", hto="ansila"):
             p.append('<path d="M52.5 206.5l8.5 5" stroke="#8A3B2E" stroke-width="1.6" stroke-linecap="round"/>')
     p.append('<circle cx="143" cy="209" r="7" fill="#C8A585" stroke="#1b1b1b" stroke-width="1.3"/>')
     if plashch:
-        p.append('<circle cx="76" cy="124" r="6" fill="none" stroke="#C7A65A" stroke-width="2.6"/>')
+        # дужкова фібула з підв'язаною ніжкою: пружина вгорі, ніжка донизу (не кільце)
+        p.append('<g stroke="#1b1b1b" stroke-width="1"><rect x="68" y="113" width="17" height="5" rx="2" fill="#A88A3E"/>'
+                 '<path d="M73.5 118h6l-1.4 7 1 9h-5.2l1-9Z" fill="#C7A65A"/><path d="M74.6 124.5h3.8M74.6 127h3.8" stroke="#5E4A1C"/></g>')
     if v["dovha"]:
         p.append(f'<path d="M83 100q-2 10-5 16M117 100q2 10 5 16M86 96q-1 10-4 18" stroke="{v["pasmo"]}" stroke-width="1.1" fill="none"/>')
     # шия, обличчя, борода
@@ -508,7 +551,7 @@ def mitsnist_tekst(nazva):
 
 def kl(nazva, q, z="", *zayve, mala=False, cls="", dod=None):
     """Одна клітинка інвентаря; торк показує примітку знизу. 4-те поле рядка — як носить (або доля речі)."""
-    i = ikona(nazva)
+    i = ikona(nazva, z)
     m = mitka(z)
     sire = " off" if nema(q) else ""
     if dod is None and zayve and zayve[0]:
@@ -637,7 +680,7 @@ def hudoba_za_stattiu(d, yadro):
             ryady.setdefault(stat, []).append((sg, v, sd.get("nazva") if sd else "", "; ".join(dod), nar, ob))
     # півень серед курей, гусака нема
     kur = next((k for k in st.get("kohorty", []) if k.get("stat") == "кури"), None)
-    o = [f'<h3>Худоба за статтю й віком <span class="age">на {e(d.get("na_datu", {}).get("selo", ""))}</span></h3>'
+    o = [f'<h3>Худоба за статтю й віком <span class="age">на {e(data_slovom(d.get("na_datu", {}).get("selo", "")))}</span></h3>'
          '<p class="de">♀ — самиці, ♂ — самці; під картинкою — вік у веснах (+1 щоберезня). Торкни — звідки голова й що з нею.</p><div class="hud">']
     for stat in ("корова", "телиця", "віл", "бичок", "вівці", "ярки", "баран", "баранчики", "кури", "гуски", "пес", "кіт"):
         hol = ryady.get(stat, [])
@@ -703,7 +746,8 @@ def derevo_html(d):
 
 
 LYST = ('<div id="lyst" class="lyst" hidden><div class="lyst-in"><button class="zakr" aria-label="Закрити">×</button>'
-        '<svg class="ik big"><use href=""/></svg><h4></h4><p class="lq"></p><p class="lz"></p></div></div>')
+        '<svg class="ik big"><use href=""/></svg><h4></h4><p class="lq"></p>'
+        '<p class="lzn" hidden></p><a class="lkn" hidden></a><p class="lz"></p></div></div>')
 
 
 def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
@@ -765,12 +809,9 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
     # що Гайні — у Гайни з підписом «Ансілин», що у двір — у «Одяг і дрібне в хаті», що в могилі й кому — у картці Ансіли в дереві
     # --- комора (+ сіль із речей, як рахує рушій)
     kom = [r for r in s.get("komora", []) if not r[0].startswith("_")]
-    kom0 = [r for r in s.get("komora", []) if r[0].startswith("_")]
     sil = [r for r in s.get("rechi", []) if r[0].strip().lower() == "сіль"]
     if kom or sil:
-        o.append(f'<h3>Комора <span class="age">{e(nd.get("selo", ""))}</span></h3>')
-        if kom0:
-            o.append(f'<p class="de">{e(kom0[0][2])}</p>')
+        o.append(f'<h3>Комора <span class="age">{e(data_slovom(nd.get("selo", "")))}</span></h3>')
         shk = []
         for n, q, z, *_ in kom:
             tr, na = potreba(z)
@@ -867,20 +908,20 @@ def rechi_page(d, yadro=None, epokha=EPOKHA_IV, derevo_okremo=False):
 
 
 CSS = r"""__ROD__
-details.tabl{margin:.5rem 0 1rem}details.tabl summary{cursor:pointer;color:var(--notch);font-size:.92rem}
+details.tabl{margin:.5rem 0 1rem}details.tabl summary{padding:.6rem 0;cursor:pointer;color:var(--notch);font-size:.92rem}
 ul.ruh{font-size:.88rem;line-height:1.45;padding-left:1.1rem}ul.ruh li{margin:.3rem 0}
-.geroi{display:grid;grid-template-columns:4.6rem 1fr 4.6rem;gap:.5rem;align-items:start;margin:1rem 0 .6rem}
+.geroi{display:grid;grid-template-columns:5rem 1fr 5rem;gap:.5rem;align-items:start;margin:1rem 0 .6rem}
 .geroi .col{display:flex;flex-direction:column;gap:.5rem}
 .geroi .mid{text-align:center}
 svg.fig{width:100%;max-width:13rem;height:auto;display:block;margin:0 auto}
 .hto{margin:.2rem 0 0;font-size:.95rem}.hto span{color:var(--notch);font-size:.85rem}
 button.slot,button.kl,button.hr,button.zn{font:inherit;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:8px;cursor:pointer;text-align:center;position:relative;padding:.3rem .2rem .35rem}
 button.slot{display:flex;flex-direction:column;align-items:center;min-height:5.2rem;border-color:color-mix(in srgb,var(--notch) 55%,var(--rule))}
-.slot .sl{font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--notch)}
+.slot .sl{font-size:.7rem;letter-spacing:.02em;text-transform:uppercase;color:var(--notch)}
 .slot .ik{width:2.5rem;height:2.5rem;margin:.15rem 0}
-.slot .nz{font-size:.68rem;line-height:1.15;color:var(--soot-2)}
+.slot .nz{font-size:.75rem;line-height:1.15;color:var(--soot-2)}
 .slot.pust{border-style:dashed;border-color:var(--rule);background:transparent;justify-content:center}
-.slot.pust .pusto{color:var(--soot-2);opacity:.8;font-size:.7rem}
+.slot.pust .pusto{color:var(--soot-2);font-size:.75rem}
 .plus{position:absolute;top:.15rem;right:.25rem;font-style:normal;font-size:.62rem;color:var(--notch)}
 .mk{position:absolute;top:.15rem;left:.3rem;font-style:normal;font-size:.7rem;color:var(--soot-2)}
 .legend .mk{position:static}
@@ -891,14 +932,14 @@ p.tilo{font-size:.88rem;color:var(--soot-2);line-height:1.45;margin:.3rem 0}
 p.tilo b{color:var(--soot)}
 .sitka{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.9rem,1fr));gap:.45rem;margin:.5rem 0 1.2rem}
 button.kl{display:flex;flex-direction:column;align-items:center;min-height:6rem}
-.kl .ik{width:2.6rem;height:2.6rem;margin:.2rem 0 .15rem}
-.kl .nz{font-size:.7rem;line-height:1.15}
+.kl .ik{width:3rem;height:3rem;margin:.2rem 0 .15rem}
+.kl .nz{font-size:.78rem;line-height:1.18}
 .mb{display:block;width:70%;height:4px;margin:.25rem auto 0;border-radius:2px;background:color-mix(in srgb,var(--notch) 25%,transparent);overflow:hidden}
 .mb>span{display:block;height:100%;background:#6f8f4e}
 .mb.lo>span{background:#b4442f}
 .slot .mb{width:60%}
-.kl .qq{font-size:.68rem;line-height:1.15;color:var(--notch);margin-top:.15rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-button.off{opacity:.42}button.off .nz{text-decoration:line-through}
+.kl .qq{font-size:.75rem;line-height:1.15;color:var(--notch);margin-top:.15rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+button.off{background:transparent;border-style:dashed}button.off .ik{opacity:.4}button.off .nz,button.off .qq{color:var(--soot-2)}button.off .nz{text-decoration:line-through}
 .hud{display:flex;flex-direction:column;gap:.4rem;margin:.5rem 0 1.2rem}
 button.hr{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.4rem .55rem}
 .hr .hn{font-size:.8rem}.hr .hn b{color:var(--notch)}
@@ -909,14 +950,14 @@ svg.mi{width:1.75rem;height:1.75rem}
 .shk{margin:.35rem 0 .5rem;font-size:.8rem}.shk b{font-weight:600}
 .shk-b{height:.45rem;background:var(--rule);border-radius:4px;overflow:hidden;margin-top:.2rem}
 .shk-b span{display:block;height:100%;background:var(--notch)}
-.shk.bida .shk-b span{background:#C4664F}
+.shk.bida .shk-b span{background:var(--ruda)}
 .znos{display:flex;flex-direction:column;gap:.35rem;margin:.4rem 0 1.2rem}
-button.zn{display:grid;grid-template-columns:7.2rem 1fr 2rem;align-items:center;gap:.5rem;padding:.35rem .55rem;text-align:left}
+button.zn{min-height:2.75rem;display:grid;grid-template-columns:7.2rem 1fr 2rem;align-items:center;gap:.5rem;padding:.35rem .55rem;text-align:left}
 .zn .zt{font-size:.78rem}.zn .zv{font-size:.78rem;color:var(--notch);text-align:right}
 .zn .zb{position:relative;height:.45rem;background:var(--rule);border-radius:4px}
 .zn .zb span{position:absolute;left:0;top:0;bottom:0;background:var(--river);border-radius:4px}
 .zn .zb i{position:absolute;top:-.2rem;bottom:-.2rem;width:2px;background:var(--soot-2)}
-.zn.bida .zb span{background:#C4664F}.zn.bida .zv{color:#C4664F}
+.zn.bida .zb span{background:var(--ruda)}.zn.bida .zv{color:var(--ruda)}
 p.de{font-size:.85rem;color:var(--soot-2);margin:.2rem 0}
 .lyst{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:9}
 .lyst[hidden]{display:none}
@@ -924,18 +965,18 @@ p.de{font-size:.85rem;color:var(--soot-2);margin:.2rem 0}
 .lyst-in .big{width:3.6rem;height:3.6rem;float:left;margin:0 .8rem .3rem 0}
 .lyst-in h4{margin:.2rem 0;color:var(--notch);font-size:1.05rem}
 .lyst-in .lq{margin:.1rem 0 .5rem;font-weight:600}
-.lyst-in .lz{clear:both;font-size:.9rem;color:var(--soot-2);white-space:pre-line;line-height:1.5}
+.lyst-in .lz{text-indent:0!important;clear:both;font-size:.9rem;color:var(--soot-2);white-space:pre-line;line-height:1.5}
 .nos{display:flex;flex-direction:column;gap:.3rem;margin:.4rem 0 1.2rem}
 button.ns{font:inherit;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:.55rem;text-align:left;padding:.3rem .55rem;font-size:.82rem;line-height:1.3}
 button.ns b{color:var(--notch);font-weight:600}
 .hr2{display:flex;flex-direction:column;gap:.2rem;background:var(--daub-2);border:1px solid var(--rule);border-radius:8px;padding:.4rem .55rem}
 .hr2 .hn{font-size:.82rem}.hr2 .hn b{color:var(--notch)}
 .hr2 .hi{display:flex;flex-wrap:wrap;gap:.3rem}
-button.hk{font:inherit;color:var(--soot);background:transparent;border:1px solid var(--rule);border-radius:6px;cursor:pointer;position:relative;display:flex;flex-direction:column;align-items:center;padding:.15rem .25rem 0;min-width:2.6rem}
-button.hk span{font-size:.62rem;color:var(--soot-2)}
+button.hk{font:inherit;color:var(--soot);background:transparent;border:1px solid var(--rule);border-radius:6px;cursor:pointer;position:relative;display:flex;flex-direction:column;align-items:center;padding:.15rem .25rem 0;min-width:2.75rem;min-height:2.75rem}
+button.hk span{font-size:.7rem;color:var(--soot-2)}
 .hk .st{position:absolute;top:0;right:.15rem;font-style:normal;font-size:.7rem;color:var(--notch)}
 .hr2 .nema{font-size:.75rem;color:var(--soot-2);font-style:italic}
-button.kl.nul{opacity:.55}
+button.kl.nul .ik{opacity:.4}
 .lyudy{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.45rem;margin:.5rem 0 1.2rem}
 button.ld{font:inherit;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:10px;cursor:pointer;display:grid;grid-template-columns:2.2rem 1fr;grid-template-rows:auto auto;column-gap:.5rem;text-align:left;padding:.45rem .5rem}
 .ld .lit{grid-row:1/3;width:2.2rem;height:2.2rem;border-radius:50%;background:color-mix(in srgb,var(--notch) 30%,var(--daub));display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--notch)}
@@ -943,8 +984,10 @@ button.ld{font:inherit;color:var(--soot);background:var(--daub-2);border:1px sol
 ul.borhy{list-style:none;padding:0;margin:.4rem 0 1.2rem;font-size:.85rem}
 ul.borhy li{padding:.35rem .55rem;border-left:3px solid var(--notch);background:var(--daub-2);margin-bottom:.3rem;border-radius:0 6px 6px 0}
 ul.borhy li span{color:var(--soot-2);font-size:.78rem}
-ul.borhy li.zkr{opacity:.5;border-left-color:var(--rule)}
-.zakr{position:absolute;top:.4rem;right:.6rem;font-size:1.6rem;background:none;border:0;color:var(--soot-2);cursor:pointer}
+ul.borhy li.zkr{color:var(--soot-2);background:transparent;border-left-color:var(--rule)}
+.lyst-in .lzn{clear:both;font-size:.9rem;line-height:1.5;margin:.3rem 0 0;text-indent:0!important}.lyst-in .lzn b{color:var(--notch)}
+.lyst-in .lkn:not([hidden]){display:flex;border-bottom:1px solid var(--rule);margin-bottom:.6rem;text-decoration:none;align-items:center;min-height:2.75rem;font-size:.9rem}
+.zakr{position:absolute;top:.2rem;right:.3rem;width:2.75rem;height:2.75rem;font-size:1.6rem;background:none;border:0;color:var(--soot-2);cursor:pointer}
 """
 try:
     from rodovid_page import CSS as _ROD_CSS
@@ -957,7 +1000,7 @@ for _m in ("karty_hud", "selo_plan", "dvir_plan"):
     except ImportError:
         pass
 
-JS = r"""
+JS = "const ZN = " + json.dumps(ZNAHIDKY, ensure_ascii=False) + r""";
 (function(){
   // #lyst шукаємо під час кліку: у книзі сторінку малює route() уже після завантаження
   document.addEventListener('click',ev=>{
@@ -969,9 +1012,13 @@ JS = r"""
       l.querySelector('.lz').textContent=b.dataset.z||'';
       const u=l.querySelector('use'), i=b.dataset.i;
       u.setAttribute('href', i ? '#i-'+i : ''); const g=l.querySelector('.big'); g.style.display = i ? '' : 'none'; g.classList.toggle('pryvyd', b.classList.contains('pust'));
+      // річ → малюнок → знахідка → де в книзі (tools/maliunky.py → ZNAHIDKY)
+      const z=ZN[i], pz=l.querySelector('.lzn'), kn=l.querySelector('.lkn');
+      pz.hidden=kn.hidden=!z;
+      if(z){ pz.innerHTML='<b>У землі.</b> '; pz.append(z[0]); kn.href='#shukaty='+encodeURIComponent(z[1]); kn.textContent='Де це в книзі →'; }
       l.hidden=false; return;
     }
-    if(ev.target===l || ev.target.closest('.zakr')) l.hidden=true;
+    if(ev.target===l || ev.target.closest('.zakr,.lkn')) l.hidden=true;
   });
   document.addEventListener('keydown',ev=>{ const l=document.getElementById('lyst'); if(l && ev.key==='Escape') l.hidden=true;
     const b=(ev.key==='Enter'||ev.key===' ') && ev.target.closest && ev.target.closest('[data-n][role="button"]');
@@ -979,13 +1026,17 @@ JS = r"""
 })();
 """
 
+try:
+    JS += __import__("karty_hud").JS  # карти: два пальці, на весь екран
+except (ImportError, AttributeError):
+    pass
+
 STOR = """<!doctype html>
 <html lang="uk" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ансіла — речі й двір (макет)</title>
-<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
 <style>
-:root{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#9A958A;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;color-scheme:dark}
+:root{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#A5A095;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;--zel:#86B378;--ruda:#D98A6C;color-scheme:dark}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--daub);color:var(--soot);font-family:"Literata",Georgia,serif;font-size:1.125rem;line-height:1.6}
 .wrap{max-width:36rem;margin:0 auto;padding:1.5rem .8rem 5rem}

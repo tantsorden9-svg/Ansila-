@@ -828,7 +828,7 @@ def zagalne(Z, L, R, ZD, M):
         for mi in geo.get("mistsya", []):
             if mi.get("id") and not re.search(r"[\"']" + re.escape(mi["id"]) + r"[\"']", kod_kart):
                 Z.dodaj("Карти", f"«{mi.get('nazva', mi['id'])}» є в heohrafiya.json, але жодна карта його не малює",
-                        "tools/build_book.py → ids потрібної карти (svg_map) або karty_hud.py", porada=True)
+                        "tools/karty_hud.py → потрібна карта", porada=True)
     except Exception as e:  # noqa: BLE001
         Z.dodaj("Карти", f"не прочитав карти: {e}", "—", porada=True)
 

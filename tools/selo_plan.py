@@ -12,7 +12,7 @@ import math
 import random
 import re
 
-from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, POLE, CHERV, ZOL, zhvyvyty, gladko, napys, troiandа
+from karty_hud import DEFS, PAP, PAP2, INK, INK2, VODA, VODA2, LIS, POLE, CHERV, ZOL, zhvyvyty, gladko, napys, troiandа, masshtab, obhortka, OSM
 
 e = html.escape
 
@@ -84,6 +84,11 @@ MISTSE_M = {8: (20, 330), 14: (90, 425), 6: (60, 190), 5: (130, 255), 7: (175, 3
 # Гайнин (Сванилин) — за тином ≈55 м на схід, Мерилин — ≈45 м на південь; Буг і круча — на пд. сх.
 
 
+# Де книга сама каже, де двір (край, «за сто кроків», «при ньому», «за тином», дальній кут, «з-під кручі», «над річкою»);
+# решта — поставлено нами, на плані їхній кружок з пунктирним краєм.
+VIDOMO = {1, 2, 3, 4, 5, 6, 7, 8, 14, 10, 11}
+
+
 def kryn():
     """Криниця — коло Дагамундового (батьківського) двору, на пн. зх. від нього [МОДЕЛЬ]."""
     x, y = mistse(2)
@@ -140,8 +145,8 @@ def hata(o, x, y, n, st, holovna=False, rnd=None):
              f'<path d="M5 -9 v-5 h2.4 v3" fill="{INK2}" stroke="{INK}" stroke-width=".5"/></g>')
     bx, by = x + 9 * s + 5, y - 9 * s - 4
     r = 6.4 if holovna else 5.4
-    o.append(f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{r}" fill="{PAP}" stroke="{CHERV if holovna else INK}" stroke-width=".8"/>'
-             f'<text x="{bx:.1f}" y="{by + r * .42:.1f}" text-anchor="middle" font-family="Georgia,serif" font-size="{r * 1.15:.1f}" font-weight="bold" fill="{INK}">{n}</text>')
+    o.append(f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{r}" fill="{PAP}" stroke="{CHERV if holovna else INK}" stroke-width="{.8 if n in VIDOMO else 1.1}"{"" if n in VIDOMO else ' stroke-dasharray="1.8 1.4"'}/>'
+             f'<text x="{bx:.1f}" y="{by + r * .4:.1f}" text-anchor="middle" class="b" style="--s:{r * 1.25:.1f}">{n}</text>')
     return (x - 15 * s - 6, min(y - 12 * s - 6, by - r - 1), bx + r + 1, y + 9 * s + 4)
 
 
@@ -245,7 +250,7 @@ class _Mists:
                             self.boxes.append(b)
                             ex, ey = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
                             l = math.dist((x, y), (ex, ey))
-                            self.o.append(f'<path d="M{x + (ex - x) * 5 / l:.1f} {y + (ey - y) * 5 / l:.1f} L{x + dx - (ex - x) * 3 / l:.1f} {y + dy - 3 - (ey - y) * 3 / l:.1f}" '
+                            self.o.append(f'<path class="n2" d="M{x + (ex - x) * 5 / l:.1f} {y + (ey - y) * 5 / l:.1f} L{x + dx - (ex - x) * 3 / l:.1f} {y + dy - 3 - (ey - y) * 3 / l:.1f}" '
                                           f'stroke="{INK2}" stroke-width=".5" opacity=".8"/>')
                             napys(self.o, x + dx, y + dy, t, sz, anchor=a_, **kw)
                             return x + dx, y + dy, b
@@ -267,7 +272,7 @@ def _smuhy(o, rnd, x0, y0, n, kut):
         w = rnd.uniform(4.5, 9)
         h = rnd.uniform(70, 110)
         y = y0 + rnd.uniform(-6, 6)
-        kol = (POLE, PAP2, "#D9C48E", POLE)[j % 4]
+        kol = (POLE, PAP2, POLE, PAP2)[j % 4]
         o.append(f'<path d="M{x:.1f} {y:.1f} l{w:.1f} {rnd.uniform(-2, 2):.1f} l{rnd.uniform(-1, 1):.1f} {h:.1f} l{-w:.1f} {rnd.uniform(-2, 2):.1f} z" '
                  f'fill="{kol}" opacity="{rnd.uniform(.45, .75):.2f}" stroke="{INK2}" stroke-width=".35"/>')
         if j % 4 != 1:
@@ -282,17 +287,17 @@ def _smuhy(o, rnd, x0, y0, n, kut):
 
 def plan_sela(dv):
     W, H = W_S, H_S
+    VX, VY, VW, VH = 28, 96, 590, 700          # що видно: без порожніх країв полотна
     rnd = random.Random(21)
     rr = {r["n"]: r for r in dv.get("riadky", [])}
     M = {n: mistse(n) for n in MISTSE_M}
-    o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="План села в масштабі" xmlns="http://www.w3.org/2000/svg" class="selosvg">', DEFS,
-         f'<rect width="{W}" height="{H}" fill="{PAP}"/><rect width="{W}" height="{H}" fill="{PAP}" filter="url(#KHpap)"/>']
+    o = [f'<svg viewBox="{VX} {VY} {VW} {VH}" role="group" aria-label="План села в масштабі" xmlns="http://www.w3.org/2000/svg" class="selosvg">', DEFS,
+         f'<rect x="-900" y="-900" width="{W + 1800}" height="{H + 1800}" fill="{PAP}"/>']
     L = _Mists(o, W, H)
-    L.zainiaty((W - 64, 70, W - 14, 122))   # троянда вітрів
     # сітка 100 м — ледь видно, щоб міряти на око
     for k in range(100, 1800, 100):
-        o.append(f'<path d="M{k * KPX:.0f} 0 V{H}" stroke="{INK2}" stroke-width=".25" opacity=".2"/>')
-    for k in range(100, 1400, 100):
+        o.append(f'<path d="M{k * KPX:.0f} 0 V{H}" stroke="{INK2}" stroke-width=".25" opacity=".35"/>')
+    for k in range(100, 2000, 100):
         o.append(f'<path d="M0 {k * KPX:.0f} H{W}" stroke="{INK2}" stroke-width=".25" opacity=".2"/>')
     ryky = _rusla([], random.Random(5))
     B, S_ = ryky["Буг"], ryky["Синюха"]
@@ -302,7 +307,7 @@ def plan_sela(dv):
         (x1, y1), (x2, y2) = B[i], B[i + 1]
         return (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1) > 0   # True — правий (пд. зх.) берег
     # заплавний ліс на правому березі; на лівому — степова трава
-    for _ in range(900):
+    for _ in range(620):
         x, y = rnd.uniform(6, W - 6), rnd.uniform(6, H - 6)
         db, ds = _vid(B, x, y), _vid(S_, x, y)
         if bik(x, y):
@@ -351,13 +356,16 @@ def plan_sela(dv):
     kut = [M[n] for n in (5, 6, 7, 8, 14)]
     cx, cy = sum(x for x, _ in kut) / 5, sum(y for _, y in kut) / 5
     o.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="62" ry="40" fill="{INK2}" opacity=".05" stroke="{INK2}" stroke-width=".7" stroke-dasharray="3 3"/>')
+    # тин між двором Ансіли й Гайниним
+    (x1, y1), (x3, y3) = M[1], M[3]
+    o.append(f'<path d="M{(x1 + x3) / 2:.1f} {(y1 + y3) / 2 - 12:.1f} q3 7 0 14 t0 14" fill="none" stroke="{INK}" stroke-width="1" stroke-dasharray="1 1.5"/>')
     # хати
     for n, (x, y) in sorted(M.items(), key=lambda q: q[1][1]):
         r = rr.get(n)
         if not r:
             continue
         holovna = n in (1, 3)
-        o.append(f'<g class="sh" data-n="Двір {n}: {e(r["dvir"])}" data-q="статок {r.get("statok")} з 5 · {e(STATOK.get(r.get("statok"), ("?",))[0])}" '
+        o.append(f'<g class="sh n2" data-n="Двір {n}: {e(r["dvir"])}" data-q="статок {r.get("statok")} з 5 · {e(STATOK.get(r.get("statok"), ("?",))[0])}" '
                  f'data-z="{e(z_ryadka(r))}" data-i="khata" tabindex="0" role="button">'
                  f'<rect x="{x - 14:.1f}" y="{y - 14:.1f}" width="28" height="24" fill="transparent"/>')
         L.zainiaty(hata(o, round(x, 1), round(y, 1), n, r.get("statok"), holovna, rnd))
@@ -385,11 +393,8 @@ def plan_sela(dv):
     o.append(f'<path d="M{b1[0]:.1f} {b1[1]:.1f} L{b2[0]:.1f} {b2[1]:.1f}" stroke="{PAP2}" stroke-width="5" opacity=".75" stroke-linecap="round"/>'
              + "".join(f'<circle cx="{b1[0] + (b2[0] - b1[0]) * t:.1f}" cy="{b1[1] + (b2[1] - b1[1]) * t:.1f}" r="1.5" fill="{INK2}" opacity=".7"/>' for t in (.12, .3, .48, .66, .84)))
     L.zainiaty((min(b1[0], b2[0]) - 3, min(b1[1], b2[1]) - 3, max(b1[0], b2[0]) + 3, max(b1[1], b2[1]) + 3))
-    # тин між двором Ансіли й Гайниним
-    (x1, y1), (x3, y3) = M[1], M[3]
-    o.append(f'<path d="M{(x1 + x3) / 2:.1f} {(y1 + y3) / 2 - 12:.1f} q3 7 0 14 t0 14" fill="none" stroke="{INK}" stroke-width="1" stroke-dasharray="1 1.5"/>')
     # ───── підписи: спершу криниці (маленька, її легко затулити), тоді дворів, тоді решти
-    L.napys(kr[0], kr[1], "криниця", 7.2, ((7, 4, "start"), (5, 13, "start"), (0, 13), (-8, 10, "end")), kolir=INK2, ital=True, vynoska=True)
+    L.napys(kr[0], kr[1], "криниця", 7.2, ((7, 4, "start"), (5, 13, "start"), (0, 13), (-8, 10, "end")), klas="n2", kolir=INK2, ital=True, vynoska=True)
     SPR = ((0, 17), (0, -18), (21, 4, "start"), (-21, 3, "end"), (0, 25), (0, -26), (20, 13, "start"), (-20, 13, "end"), (22, -10, "start"), (-20, -10, "end"),
            (24, -4, "start"), (-24, -4, "end"), (16, 20, "start"), (-16, 20, "end"), (16, -20, "start"), (-16, -20, "end"))
     for n, (x, y) in sorted(M.items(), key=lambda q: (q[0] not in (1, 3, 2, 4), q[1][1])):
@@ -408,84 +413,73 @@ def plan_sela(dv):
             return all(vlas * 1.15 < math.dist((cx_, cy_), q) for m, q in M.items() if m != n and m in rr) and not any(
                 b[0] - 4 < q[0] < b[2] + 4 and b[1] - 6 < q[1] < b[3] + 6 for m, q in M.items() if m != n)
         if holovna:                             # двори Ансіли й Гайни підписані завжди — червоним, їх не сплутати
-            L.napys(x, y, korotko(r.get("dvir", "")), 9, SPR + ((-26, 10, "end"), (-30, -2, "end"), (0, 40), (-30, 30, "end")), dobre=svii, kolir=CHERV, bold=True) \
-                or L.napys(x, y, korotko(r.get("dvir", "")), 9, ((-26, 10, "end"), (-30, -2, "end"), (0, 40)), kolir=CHERV, bold=True, vynoska=True)
+            L.napys(x, y, korotko(r.get("dvir", "")), 9, SPR + ((-26, 10, "end"), (-30, -2, "end"), (0, 40), (-30, 30, "end")), dobre=svii, klas="n2", kolir=CHERV, bold=True) \
+                or L.napys(x, y, korotko(r.get("dvir", "")), 9, ((-26, 10, "end"), (-30, -2, "end"), (0, 40)), klas="n2", kolir=CHERV, bold=True, vynoska=True)
         else:                                   # тісно — дрібніше, але біля своєї хати
-            L.napys(x, y, korotko(r.get("dvir", "")), 7.8, SPR, dobre=svii, kolir=INK) \
-                or L.napys(x, y, korotko(r.get("dvir", "")), 6.6, SPR + ((0, -30), (30, -16, "start"), (-30, -16, "end"), (0, 34)), dobre=svii, kolir=INK) \
+            L.napys(x, y, korotko(r.get("dvir", "")), 7.8, SPR, dobre=svii, klas="n2", kolir=INK) \
+                or L.napys(x, y, korotko(r.get("dvir", "")), 6.6, SPR + ((0, -30), (30, -16, "start"), (-30, -16, "end"), (0, 34)), dobre=svii, klas="n2", kolir=INK) \
                 or L.napys(x, y, korotko(r.get("dvir", "")), 6.0, tuple((dx, dy, an) for dy in (-22, -14, -6, 6, 14, 22) for dx, an in ((12, "start"), (-12, "end")))
-                           + ((0, 15), (0, -16), (0, 22), (0, -23)), dobre=svii, kolir=INK) \
-                or L.napys(x, y, korotko(r.get("dvir", "")), 6.6, (), dobre=lambda b: False, dobre_vyn=blyzhche, kolir=INK, vynoska=True)
+                           + ((0, 15), (0, -16), (0, 22), (0, -23)), dobre=svii, klas="n2", kolir=INK) \
+                or L.napys(x, y, korotko(r.get("dvir", "")), 6.6, (), dobre=lambda b: False, dobre_vyn=blyzhche, klas="n2", kolir=INK, vynoska=True)
             # тісно — з виноскою, але лише туди, де підпис ближче до своєї хати, ніж до чужих; ні — лишається номер
     tekst = [
-        (yx, yy, "яма громади", 7.2, ((-6, 3, "end"), (0, 12), (-6, 10, "end"), (6, 10, "start"), (-6, -4, "end"), (0, 20), (-4, 20, "end"), (0, 26), (12, 20, "start"), (-8, 28, "end")), dict(kolir=CHERV, ital=True, bold=True, vynoska=True)),
-        (bx + 14, by - 13, "бугай", 6.8, ((8, 3, "start"), (0, -9), (0, 9)), dict(kolir=INK2, ital=True)),
-        (chx, chy, "череда громади", 7.6, ((0, -12), (0, 20)), dict(kolir=INK2, ital=True)),
-        ((b1[0] + b2[0]) / 2, (b1[1] + b2[1]) / 2, "брід", 8, ((-14, 0, "end"), (14, 4, "start"), (0, -12)), dict(kolir=INK, ital=True, bold=True)),
-        (kx, ky, "поле поховань", 9, ((0, -20), (0, 20)), dict(kolir=INK, bold=True)),
-        (kx, ky, "≈500 м від двору Ансіли, на схилі", 7.2, ((0, 18), (-20, 18), (0, -34)), dict(kolir=INK2, ital=True)),
-        (cx, cy, "дальній кут", 8.6, ((0, -46), (-66, 0, "end"), (0, 50)), dict(kolir=INK2, ital=True)),
-        (nv[1][0] + 20, nv[1][1] - 6, "нивки громади", 9.5, ((0, 0), (0, -40), (30, 60)), dict(kolir=INK, ital=True)),
-        (BALKA[0][0], BALKA[0][1], "перша балка", 8, ((-6, 10, "end"), (6, 12, "start"), (0, 16)), dict(kolir=INK2, ital=True)),
-        (gx - 40, gy - 2, "плавні, очерет", 8, ((0, 0), (-20, -30), (-30, 24)), dict(kolir=LIS, ital=True)),
+        (yx, yy, "яма громади", 7.2, ((-6, 3, "end"), (0, 12), (-6, 10, "end"), (6, 10, "start"), (-6, -4, "end"), (0, 20), (-4, 20, "end"), (0, 26), (12, 20, "start"), (-8, 28, "end")), dict(klas="n2", kolir=CHERV, ital=True, bold=True, vynoska=True)),
+        (bx + 14, by - 13, "бугай", 6.8, ((8, 3, "start"), (0, -9), (0, 9)), dict(klas="n2", kolir=INK2, ital=True)),
+        (chx, chy, "череда громади", 7.6, ((0, -12), (0, 20)), dict(klas="n2", kolir=INK2, ital=True)),
+        ((b1[0] + b2[0]) / 2, (b1[1] + b2[1]) / 2, "брід", 8, ((-14, 0, "end"), (14, 4, "start"), (0, -12)), dict(klas="n2", kolir=INK, ital=True, bold=True)),
+        (kx, ky, "поле поховань", 9, ((0, -20), (0, 20)), dict(klas="n2", kolir=INK, bold=True)),
+        (kx, ky, "≈500 м від двору Ансіли, на схилі", 7.2, ((0, 18), (-20, 18), (0, -34)), dict(klas="n2", kolir=INK2, ital=True)),
+        (cx, cy, "дальній кут", 8.6, ((0, -46), (-66, 0, "end"), (0, 50)), dict(klas="n2", kolir=INK2, ital=True)),
+        (nv[1][0] + 20, nv[1][1] - 6, "нивки громади", 9.5, ((0, 0), (0, -40), (30, 60)), dict(klas="n2", kolir=INK, ital=True)),
+        (BALKA[0][0], BALKA[0][1], "перша балка", 8, ((-6, 10, "end"), (6, 12, "start"), (0, 16)), dict(klas="n2", kolir=INK2, ital=True)),
+        (gx - 40, gy - 2, "плавні, очерет", 8, ((0, 0), (-20, -30), (-30, 24)), dict(klas="n2", kolir=LIS, ital=True)),
     ]
     for x, y, t_, sz, sp, kw in tekst:
         L.napys(x, y, t_, sz, sp, **kw)
     # «круча» — на самому обриві (98–124 м від води), на суші, не на воді: перше вільне місце вздовж
     for s_ in list(range(1180, 1420, 40)) + list(range(420, 1180, 40)):
         kx2, ky2 = bp(s_, 112)
-        if L.napys(kx2, ky2, "круча", 8.6, ((0, 0),), dobre=lambda b_: True, kolir=INK, ital=True):
+        if L.napys(kx2, ky2, "круча", 8.6, ((0, 0),), dobre=lambda b_: True, klas="n2", kolir=INK, ital=True):
             break
-    # назви рік — уздовж русла
-    for t_, s_, d_, kut, sz, ls in (("Південний Буг", 930, 0, -54, 15, ".35em"),):
-        x_, y_ = bp(s_, d_)
-        for st in (f'fill="none" stroke="{VODA2}" stroke-width="3.5" stroke-linejoin="round"', f'fill="{INK}" opacity=".62"'):
-            o.append(f'<text font-family="Georgia,serif" font-size="{sz}" {st} font-style="italic" letter-spacing="{ls}" text-anchor="middle" '
-                     f'transform="translate({x_:.0f} {y_ + 4:.0f}) rotate({kut})">{t_}</text>')
-    sx, sy = 150, 113
-    o.append(f'<text font-family="Georgia,serif" font-size="11" fill="{INK}" opacity=".62" font-style="italic" letter-spacing=".3em" text-anchor="middle" '
-             f'transform="translate({sx} {sy}) rotate(20)">Синюха</text>')
-    L.zainiaty((sx - 40, sy - 22, sx + 40, sy + 14))
-    # стрілки за межі плану (відстані — з книги)
-    L.napys(16, 30, "↖ угору по Синюсі: Синюхин Брід — 8 верст, розд. 28", 8, ((0, 0, "start"),), kolir=INK2, ital=True)
-    L.napys(16, 166, "← друга й третя балка, луки, діброва — далі вгору по Синюсі", 8, ((0, 0, "start"),), kolir=INK2, ital=True)
-    L.napys(258, H - 82, "↙ Кінецьпіль, при гирлі Кодими — 7 верст угору по Бугу", 7.6, ((0, 0, "start"),), kolir=INK2, ital=True)
-    L.napys(258, H - 70, "↓ Кам'яний Міст, на Кодимі — 6 верст, розд. 205", 7.6, ((0, 0, "start"),), kolir=INK2, ital=True)
-    L.napys(560, 520, "правий берег Бугу · заплавний ліс і лозняк", 8.4, ((0, 0), (0, 40), (0, -40), (0, 80)), kolir=LIS, ital=True)
-    L.napys(340, 236, "лівий берег Бугу · степова тераса між ріками", 8.4, ((0, 0), (0, 20), (0, -20)), kolir=INK2, ital=True)
-    L.napys(W - 150, 104, "за Синюхою", 8.4, ((0, 0), (0, 20), (-40, 0)), kolir=INK2, ital=True)
-    # рамка з поділками по 100 м
-    o.append(f'<rect x="3" y="3" width="{W - 6}" height="{H - 6}" fill="none" stroke="{INK}" stroke-width="1.6"/>'
-             f'<rect x="7" y="7" width="{W - 14}" height="{H - 14}" fill="none" stroke="{INK}" stroke-width=".5"/>')
-    for k in range(100, 1800, 100):
-        h_ = 9 if k % 500 == 0 else 5
-        o.append(f'<path d="M{k * KPX:.0f} 3 v{h_} M{k * KPX:.0f} {H - 3} v-{h_}" stroke="{INK}" stroke-width=".6"/>')
-    for k in range(100, 1400, 100):
-        h_ = 9 if k % 500 == 0 else 5
-        o.append(f'<path d="M3 {k * KPX:.0f} h{h_} M{W - 3} {k * KPX:.0f} h-{h_}" stroke="{INK}" stroke-width=".6"/>')
-    # картуш
-    o.append(f'<g transform="translate({W / 2 + 120:.0f} 26)"><path d="M-160 -14 h320 l-8 18 l8 18 h-320 l8 -18 z" fill="{PAP}" stroke="{INK}" stroke-width=".9"/>'
-             f'<text y="3" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="{INK}" letter-spacing=".08em">СЕЛО НАД ГИРЛОМ СИНЮХИ</text>'
-             f'<text y="16" text-anchor="middle" font-family="Georgia,serif" font-size="8.4" font-style="italic" fill="{INK2}">лівий берег Бугу, в куті при гирлі Синюхи · зима 385/86</text></g>')
-    # масштаб: метри й кроки — на папірці внизу посередині
-    mx0, my0 = 256, H - 34
-    o.append(f'<rect x="{mx0 - 10}" y="{my0 - 20}" width="232" height="38" fill="{PAP}" stroke="{INK}" stroke-width=".6" opacity=".94"/>')
-    for i, v in enumerate((0, 100, 200, 300, 400, 500)):
-        if i < 5:
-            o.append(f'<rect x="{mx0 + v * KPX:.1f}" y="{my0}" width="{100 * KPX:.1f}" height="4" fill="{INK if i % 2 == 0 else PAP}" stroke="{INK}" stroke-width=".5"/>')
-        o.append(f'<text x="{mx0 + v * KPX:.1f}" y="{my0 - 4}" text-anchor="middle" font-family="Georgia,serif" font-size="7.6" fill="{INK}">{v}</text>')
-    o.append(f'<text x="{mx0 + 500 * KPX + 5:.1f}" y="{my0 + 4}" font-family="Georgia,serif" font-size="8" fill="{INK}">м</text>')
-    o.append(f'<text x="{mx0}" y="{my0 + 13}" font-family="Georgia,serif" font-size="7" font-style="italic" fill="{INK2}">хати намальовано в 2–3 рази більшими за масштаб</text>')
-    # легенда статку
-    lx, ly = W - 112, H - 128
-    o.append(f'<rect x="{lx - 8}" y="{ly - 14}" width="108" height="90" fill="{PAP}" stroke="{INK}" stroke-width=".7" opacity=".94"/>')
-    napys(o, lx, ly, "статок двору", 8.2, kolir=INK, bold=True, anchor="start", halo=False)
-    for i, (k, (nz, kol)) in enumerate(sorted(STATOK.items(), reverse=True)):
-        o.append(f'<rect x="{lx}" y="{ly + 7 + i * 13}" width="12" height="9" fill="{kol}" stroke="{INK}" stroke-width=".5"/>')
-        napys(o, lx + 18, ly + 15 + i * 13, f"{k} — {nz}", 7.8, kolir=INK, anchor="start", halo=False)
-    troiandа(o, 664, 96, 16)
-    o.append(f'<text x="{W - 12}" y="{H - 10}" text-anchor="end" font-family="Georgia,serif" font-size="6.2" fill="{INK2}">русла рік — © учасники OpenStreetMap</text>')
-    o.append(f'<rect width="{W}" height="{H}" fill="url(#KHvin)" pointer-events="none"/></svg>')
+    # ───── вигляд здалеку (n1): кружок з номером на кожен двір, великі підписи. Кружки, що злиплися б, розсунуто на кілька метрів
+    pol = {n: [x, y] for n, (x, y) in M.items() if n in rr}
+    R1 = 11.5
+    for _ in range(60):
+        for a1 in pol:
+            for b1_ in pol:
+                if a1 < b1_:
+                    p_, q_ = pol[a1], pol[b1_]
+                    d_ = math.dist(p_, q_) or .1
+                    if d_ < 2 * R1 + 1:
+                        zs = (2 * R1 + 1 - d_) / 2 / d_
+                        dx, dy = (q_[0] - p_[0]) * zs, (q_[1] - p_[1]) * zs
+                        p_[0] -= dx; p_[1] -= dy; q_[0] += dx; q_[1] += dy
+    for n, (x, y) in pol.items():
+        r = rr[n]
+        kol = STATOK.get(r.get("statok"), ("?", "#999"))[1]
+        o.append(f'<g class="sh n1" data-n="Двір {n}: {e(r["dvir"])}" data-q="статок {r.get("statok")} з 5 · {e(STATOK.get(r.get("statok"), ("?",))[0])}" '
+                 f'data-z="{e(z_ryadka(r))}" data-i="khata" tabindex="0" role="button">'
+                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="16" fill="transparent"/>'
+                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{R1}" fill="{kol}" stroke="{CHERV if n in (1, 3) else INK}" stroke-width="{2.6 if n in (1, 3) else 1.5}"'
+                 + ("" if n in VIDOMO else ' stroke-dasharray="3 2.4"') + '/>'
+                 f'<text x="{x:.1f}" y="{y + 5.6:.1f}" text-anchor="middle" class="b" style="--s:16;--f:1;fill:{"#fff" if r.get("statok") in (1, 5) else "#1E1A15"}">{n}</text></g>')
+    (a_x, a_y) = pol.get(1, M[1])
+    for x, y, t_, sz, an, kw in (
+            (a_x - 24, a_y + 12, "двори Ансіли", 18, "end", dict(kolir=CHERV, bold=True)), (a_x - 24, a_y + 31, "й Гайни", 18, "end", dict(kolir=CHERV, bold=True)),
+            (kx + 6, ky - 18, "поле поховань", 17, "middle", {}), (cx - 4, cy - 56, "дальній кут", 17, "middle", dict(ital=True, kolir=INK2)),
+            (nv[1][0] + 26, nv[0][1] - 40, "≈ нивки громади", 17, "middle", dict(ital=True, kolir=INK2)),
+            (BALKA[3][0] + 14, BALKA[3][1] + 50, "≈ балка", 17, "start", dict(ital=True, kolir=INK2)),
+            ((b1[0] + b2[0]) / 2 + 26, (b1[1] + b2[1]) / 2 + 22, "≈ брід", 17, "start", dict(ital=True))):
+        napys(o, x, y, t_, sz, "n1", anchor=an, **kw)
+    # назви рік — на воді
+    x_, y_ = bp(720, 0)
+    napys(o, x_ + 6, y_ + 6, "Південний Буг", 22, kolir=INK, ital=True, kut=-53, ls=".08em", halo=False)
+    napys(o, 330, 189, "Синюха", 17, kolir=INK, ital=True, kut=15, ls=".06em", halo=False)
+    napys(o, 508, 520, "правий берег", 17, "n1", kolir=INK2, ital=True)
+    napys(o, 508, 540, "≈ ліс і лозняк", 17, "n1", kolir=INK2, ital=True)
+    masshtab(o, VX + VW - 150, VY + VH - 16, "200 м", 200 * KPX, 17)
+    troiandа(o, VX + VW - 26, VY + 28, 17, 17)
+    o.append("</svg>")
     return "".join(o)
 
 
@@ -521,6 +515,13 @@ def blok_sela(dv):
     return "".join(o)
 
 
+def lehenda_sela():
+    """Статок — кольором, певність місця — краєм кружка."""
+    k = lambda kol, dash="": (f'<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7" fill="{kol}" stroke="{INK}" stroke-width="1.6"{dash}/></svg>')
+    return ('<div class="kzl">' + "".join(f"<span>{k(kol)}{n} — {e(nz)}</span>" for n, (nz, kol) in sorted(STATOK.items(), reverse=True))
+            + f"<span>{k(PAP)}місце каже книга</span><span>{k(PAP, chr(32) + 'stroke-dasharray=\"3 2.4\"')}місце поставили ми</span></div>")
+
+
 def selo_html(dv):
     if not dv or not dv.get("riadky"):
         return ""
@@ -530,19 +531,21 @@ def selo_html(dv):
     zved = " · ".join(f"{STATOK[k][0]} {c[k]}" for k in sorted(c) if k in STATOK)
     return (f"<h3>Село — {len(rr)} дворів</h3>"
             f'<p class="de">Кожна хата й хто в ній. Колір хати — статок двору ({e(zved)}). Торкни хату чи картку — усе, що відомо. '
-            "План у масштабі: русла Бугу й Синюхи — справжні, з OpenStreetMap; село — на лівому березі Бугу, в куті між Бугом і Синюхою "
-            "при самому гирлі (нині це бік Богополя). "
-            "Що де — як каже книга: двір Ансіли на краю, за сто кроків від братового, Мерилин — при ньому, Гайнин — за тином, "
-            "є «дальній кут», двір «з-під кручі» й бугай «над річкою», брід на Бугу, поле поховань «над Бугом» — за пів версти (≈500 м), "
-            "балки, діброва й луки — «над Синюхою». "
-            "Решту хат, криницю, нивки й напрямки поставлено так, щоб читалось [МОДЕЛЬ]; самі хати намальовано в 2–3 рази більшими, ніж у масштабі.</p>"
-            f'<figure class="khk">{plan_sela(dv)}</figure>'
+            "</p>"
+            '<figure class="khk">' + obhortka(plan_sela(dv), "План села", "у масштабі: клітинка — 100 м · збільш, щоб побачити хати й імена")
+            + "<figcaption>" + lehenda_sela()
+            + "Русла Бугу й Синюхи — нинішні; у IV столітті берег міг іти трохи інакше. "
+            "Книга каже: двір Ансіли на краю, за сто кроків від братового; Мерилин при ньому, Гайнин за тином; є дальній кут, двір з-під кручі, "
+            "бугай над річкою, поле поховань над Бугом, за пів версти. Брід, балка, нивки й криниця в книзі теж є, але де саме — поставили ми, як і решту дворів. "
+            "Ланцюжок дворів уздовж берега — звичайний для черняхівських поселень, але саме це село ніхто цілком не копав. "
+            "<b>За краєм плану:</b> угору по Синюсі — ще дві балки, луки, діброва й Синюхин Брід; за Бугом — Кінецьпіль і Кам'яний Міст." + OSM +
+            "</figcaption></figure>"
             + blok_sela(dv)
             + '<p class="de">● — дорослі, • — діти (за тріскою). Імена господарів, яких книга не назвала, кинуто за звичаєм і записано в журнал кидків.</p>')
 
 
 CSS = """
-.selosvg .sh{cursor:pointer}.selosvg .sh:focus-visible{outline:2px solid var(--notch)}.selosvg .sh:hover path:first-of-type{filter:brightness(1.08)}
+.kzw svg .sh.n1{cursor:pointer}.selosvg .sh{cursor:pointer}.selosvg .sh:focus-visible{outline:2px solid var(--notch)}.selosvg .sh:hover path:first-of-type{filter:brightness(1.08)}
 .selob{display:grid;grid-template-columns:repeat(auto-fill,minmax(14.5rem,1fr));gap:.45rem;margin:.6rem 0}
 .selob .sb{display:flex;gap:.55rem;align-items:flex-start;text-align:left;background:var(--daub-2);border:1px solid var(--rule);
   border-radius:8px;padding:.45rem .55rem;color:var(--soot);font:inherit;font-size:.8rem;line-height:1.35;cursor:pointer}

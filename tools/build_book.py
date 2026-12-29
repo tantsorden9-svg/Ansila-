@@ -7,6 +7,8 @@ import html, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kalendar  # noqa: E402  вік (рік додається в березні)
 from inventar import rechi_page, derevo_html, data_pory, MISN, LYST, CSS as INV_CSS, JS as INV_JS  # картинки для сторінки «Двір і господарство» (tools/inventar.py)
+from inventar import data_slovom  # noqa: E402
+from maliunky import SPRITE as ZAST, ANSILA as GOTH, CSS as ZAST_CSS  # заставки пір, фриз, ім'я готськими літерами
 from poznachky import ochystyty, dlia_chytacha, CSS as MK_CSS, JS as MK_JS, LEGENDA as MK_LEG  # позначки без [дужок] на сайті
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -27,13 +29,14 @@ SLUZHBOVE = re.compile(r"^<!--|^[-*] |\bДен(?:а|ові|ом)?\b|в кана�
 
 
 def lichylnyk(kod):
-    """Розмітка лічильника; кожен розділ — окрема сторінка (на сайті вони перемикаються за #номером)."""
+    """Розмітка лічильника; кожен розділ — окрема сторінка (на сайті вони перемикаються за #номером);
+    що читач шукав і на якому абзаці став, у лічильник не йде."""
     if not kod:
         return ""
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", kod):
         sys.exit(f"LICHYLNYK: «{kod}» — не код GoatCounter")
     return ('<script>window.goatcounter={no_onload:true};'
-            'function lich(){const g=window.goatcounter;if(g&&g.count)g.count({path:"/"+(location.hash.slice(1)||"zmist"),title:document.title,event:false})}'
+            'function lich(){const g=window.goatcounter;if(g&&g.count)g.count({path:"/"+((location.hash.match(/^#[a-z0-9]+/)||[""])[0].slice(1)||"zmist"),title:document.title,event:false})}'
             'addEventListener("hashchange",lich)</script>\n'
             f'<script data-goatcounter="https://{kod}.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="lich()"></script>\n')
 
@@ -124,139 +127,6 @@ def md_to_html(md):
             para.append(s)
     flush()
     return title, sub, "\n".join(parts)
-
-
-GEO = ROOT / "state" / "heohrafiya.json"
-
-
-def svg_map(geo, lon0, lon1, lat0, lat1, W, ids=None, modern=True, title="", uid="m"):
-    """Карта в дусі епохи: згладжені ріки (Catmull-Rom → Безьє), назви вздовж русла,
-    підписи земель, стрілка півночі. ids — які місця підписувати (None = всі)."""
-    import math
-    cx = math.cos(math.radians((lat0 + lat1) / 2))
-    k = W / ((lon1 - lon0) * cx)
-    H = (lat1 - lat0) * k
-
-    def xy(lon, lat):
-        return ((lon - lon0) * cx * k, (lat1 - lat) * k)
-
-    def smooth(pts, close=False):
-        P = [xy(*p) for p in pts]
-        if len(P) < 3:
-            return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in P)
-        d = f"M{P[0][0]:.1f},{P[0][1]:.1f}"
-        for i in range(len(P) - 1):
-            p0 = P[i - 1] if i > 0 else P[i]
-            p1, p2 = P[i], P[i + 1]
-            p3 = P[i + 2] if i + 2 < len(P) else p2
-            c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-            c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-            d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
-        return d
-
-    o = [f'<svg viewBox="0 0 {W} {H:.0f}" class="map" role="img" aria-label="{html.escape(title)}">',
-         f'<defs><pattern id="{uid}hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">'
-         '<path d="M0,0 v6" class="hatch"/></pattern></defs>',
-         f'<rect x="0" y="0" width="{W}" height="{H:.0f}" class="land"/>']
-    sea = geo["uzberezhzhya"]
-    o.append(f'<path d="{smooth(sea)} L{xy(lon1 + 5, lat0 - 5)[0]:.0f},{xy(lon1 + 5, lat0 - 5)[1]:.0f} '
-             f'L{xy(lon1 + 5, sea[0][1])[0]:.0f},{xy(lon1 + 5, sea[0][1])[1]:.0f} Z" class="sea" fill="url(#{uid}hatch)"/>')
-    o.append(f'<path d="{smooth(sea)}" class="coast"/>')
-    for n in geo.get("napysy", []):
-        if uid not in n.get("karty", [uid]):
-            continue
-        x, y = xy(n["lon"], n["lat"])
-        if 0 < x < W and 0 < y < H:
-            half = len(n["tekst"]) * (5.5 if n["klas"] == "zemlya" else 4.2)
-            x = min(max(x, half + 6), W - half - 6)
-            o.append(f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" class="{n["klas"]}">{html.escape(n["tekst"])}</text>')
-    for ri, r in enumerate(geo["riky"]):
-        d = smooth(r["tochky"])
-        rid = f"{uid}r{ri}"
-        o.append(f'<path id="{rid}" d="{d}" class="river" style="stroke-width:{r.get("shyryna", 2):.1f}"/>')
-        # підпис уздовж русла — лише на найдовшій видимій ділянці, зліва направо
-        m = 0.03 * (lon1 - lon0)
-        runs, cur = [], []
-        for pt in r["tochky"]:
-            if lon0 + m < pt[0] < lon1 - m and lat0 + m < pt[1] < lat1 - m:
-                cur.append(pt)
-            else:
-                if cur: runs.append(cur)
-                cur = []
-        if cur: runs.append(cur)
-        def plen(pts):
-            P = [xy(*q) for q in pts]
-            return sum(math.dist(P[i], P[i + 1]) for i in range(len(P) - 1))
-        if runs:
-            run = max(runs, key=plen)
-            if len(run) >= 2 and plen(run) > len(r["nazva"]) * 7.5:
-                if xy(*run[0])[0] > xy(*run[-1])[0]:
-                    run = run[::-1]
-                lid = f"{rid}l"
-                o.append(f'<path id="{lid}" d="{smooth(run)}" fill="none" stroke="none"/>')
-                o.append(f'<text class="rname" dy="-4"><textPath href="#{lid}" startOffset="50%" '
-                         f'text-anchor="middle">{html.escape(r["nazva"])}</textPath></text>')
-    if modern:
-        for m in geo["suchasni"]:
-            x, y = xy(m["lon"], m["lat"])
-            if 0 < x < W and 0 < y < H:
-                wl = len(m["nazva"]) * 5.6
-                tx, anc = (x - 4, "end") if x + 4 + wl > W - 4 else (x + 4, "start")
-                ty = y + 10 if y + 12 < H else y - 4
-                o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" class="mod"/>'
-                         f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="mname">{html.escape(m["nazva"])}</text>')
-    for p in geo["mistsya"]:
-        if (ids is not None and p["id"] not in ids) or p.get("tilky_tablytsya"):
-            continue
-        x, y = xy(p["lon"], p["lat"])
-        if not (0 < x < W and 0 < y < H):
-            continue
-        cls = "sim" if p["typ"] == "sim" else "ist"
-        mark = "≈ " if p["dovir"] == "ПРИПУЩЕННЯ" else ""
-        if cls == "sim":
-            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" class="psim"/><circle cx="{x:.1f}" cy="{y:.1f}" r="1.6" class="psim-c"/>')
-        else:
-            o.append(f'<rect x="{x-4:.1f}" y="{y-4:.1f}" width="8" height="8" transform="rotate(45 {x:.1f} {y:.1f})" class="pist"/>')
-        pos = p.get("pos", "r")
-        lab = p.get("kor", p["nazva"])
-        wl = (len(lab) + len(mark)) * 7.0
-        if pos == "r" and x + 8 + wl > W - 4: pos = "l"
-        if pos == "l" and x - 8 - wl < 4: pos = "r"
-        tx, ty, anc = {"l": (x - 8, y - 6, "end"), "b": (x, y + 18, "middle"), "t": (x, y - 10, "middle")}.get(pos, (x + 8, y - 6, "start"))
-        o.append(f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="{anc}" class="{cls}n">{mark}{html.escape(p.get("kor", p["nazva"]))}</text>')
-    km = 10 if (lon1 - lon0) < 2 else (50 if (lon1 - lon0) < 6 else 200)
-    dx = km / (111.32 * cx) * cx * k
-    o.append(f'<g class="scale"><path d="M14,24 h{dx:.1f} M14,20 v8 M{14+dx:.1f},20 v8"/><text x="14" y="15">{km} км</text></g>')
-    o.append(f'<g class="north" transform="translate({W-22},{30})"><path d="M0,-14 L6,6 L0,2 L-6,6 Z"/><text y="18" text-anchor="middle">Пн</text></g>')
-    o.append(f'<rect x="2" y="2" width="{W-4}" height="{H-4:.0f}" class="frame"/>')
-    o.append("</svg>")
-    return "".join(o)
-
-
-def map_page():
-    """Точні карти (колись окрема сторінка «Карта» #mapa) — з 14.12.2026 у «Картах» сторінки двору."""
-    if not GEO.exists():
-        return ""
-    geo = json.loads(GEO.read_text(encoding="utf-8"))
-    near = {"kinetspil", "kammist", "synbrid", "boleslav"}
-    court = {"dvir", "rashkiv", "kambalka", "brid", "vitimer", "yevtodiya"}
-    big = svg_map(geo, 27.6, 31.95, 46.45, 48.75, 420, ids={"selo", "kodyma_per", "dvir", "brid", "tira", "olviya"},
-                  title="Побужжя й Подністров'я", uid="a")
-    dvir = svg_map(geo, 28.55, 29.85, 47.38, 48.08, 420, ids=court, title="Околиці двору reiks", uid="d")
-    home = svg_map(geo, 30.55, 31.2, 47.85, 48.30, 420, ids=near | {"selo"}, title="Околиці села", uid="b")
-    over = svg_map(geo, 23.6, 32.0, 43.5, 48.9, 420, modern=False,
-                   ids={"selo", "dvir", "tira", "olviya", "noviodun", "dafne", "sukidava", "olt"},
-                   title="Шлях до Дунаю", uid="c")
-    rows = "".join(
-        f'<tr><td>{html.escape(p["nazva"])}</td><td>{html.escape(p["suchasne"])}</td><td>{html.escape(p["dovir"])}</td></tr>'
-        for p in geo["mistsya"])
-    return (f'<h4>Побужжя й Подністров\'я</h4>{big}'
-            '<p class="legend"><span class="ls">●</span> місця симуляції · <span class="li">◆</span> історичні місця · '
-            '<span class="lm">•</span> сучасні міста для орієнтиру · «≈» — розміщено нами, точного місця наука не знає</p>'
-            f'<h4>Околиці двору reiks (середній Дністер)</h4>{dvir}'
-            f'<h4>Околиці села (гирло Синюхи)</h4>{home}'
-            f'<h4>Шлях до Дунаю (360–362)</h4>{over}'
-            f'<h4 id="dnes">Де це сьогодні</h4><table class="geo"><tr><th>У книзі</th><th>Сьогодні</th><th>Певність</th></tr>{rows}</table>')
 
 
 def dvir_reiks_html():
@@ -396,7 +266,7 @@ def hosp_page():
     a, s, r = d.get("ansila", {}), d.get("selo", {}), d.get("dvir_reiks", {})
     o = ['<p class="legend">' + MK_LEG + ' Числа змінюються після кожного розділу.</p>']
     # --- 1. Зараз
-    o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(nd.get("selo", ""))}</span></h2>')
+    o.append(f'<h2 class="rozdil">Зараз <span class="age">{e(data_slovom(nd.get("selo", "")))}</span></h2>')
     o.append(rechi_html())
     # борги: відкриті — наперед, закриті — сірим (розбір «від зерна до кінця», 13.12.2026)
     bh = s.get("borhy") or []
@@ -443,9 +313,8 @@ def hosp_page():
     # --- карти (13.12.2026, п. 11): місцевість, двір reiks, шлях Ансіли в масштабі
     try:
         import karty_hud
-        # точні карти з колишньої сторінки «Карта» — тут, поки карти не переробили на точні з художніми елементами (14.12.2026)
-        o.append('<h2 class="rozdil" id="karty">Карти</h2>' + karty_hud.karty_html()
-                 + '<h3 id="tochni">Точні карти — із сучасними назвами</h3><div class="mapwrap">' + map_page() + '</div>')
+        # 29.12.2026: «художні» й «точні» карти злито — одна карта на місце, із сучасними назвами й пам'ятками
+        o.append('<h2 class="rozdil" id="karty">Карти</h2>' + karty_hud.karty_html())
     except (ImportError, FileNotFoundError):
         pass
     # --- 3. Історія
@@ -517,11 +386,20 @@ def rodovid_storinka():
         return ""
     t = derevo_html(json.loads(f.read_text(encoding="utf-8")))
     t = re.sub(r"^<h3>Родове дерево</h3>", "", t)
+    # спершу дерево, пояснення — під згорткою (на телефоні вони відсували дерево на пів екрана)
+    t = re.sub(r'<p class="de">.*?</p>', lambda m: f'<details class="tabl"><summary>Як читати дерево</summary>{m[0]}</details>', t, count=1, flags=re.S)
     # на всю ширину екрана, збільшення двома пальцями / кнопками — векторне, без втрати якості (14.12.2026)
     kn = ('<div class="rodzum"><button data-z="-">−</button><button data-z="fit">Усе дерево</button>'
           '<button data-z="1">Звичайний розмір</button><button data-z="+">+</button></div>')
     t = t.replace('<div class="rodwrap">', kn + '<div class="rodwrap rodfull">', 1)
     return t + '<p class="maplink"><a href="#dvir">← Двір і господарство</a></p>' + LYST
+
+
+def pidpys(sub):
+    """Підпис розділу без службового: «Цикл 1 — кінець березня 355 р. Ансілі 27.» → «Кінець березня 355 р. Ансілі 27.»"""
+    t = re.sub(r"^Цикл\s+\d+\s*[—–-]\s*|^Рік:\s*", "", sub)
+    t = re.sub(r"\s*\(крок:[^)]*\)", "", t)
+    return t[:1].upper() + t[1:]
 
 
 def build():
@@ -551,7 +429,7 @@ def build():
         # Хід = частина: пора («## Осінь 383», «## Зима 384/85 — грудень»); розділ без пір (старі, вузли) — 1 хід
         _md = f.read_text(encoding="utf-8")
         hody = len(re.findall(r"^## (?:Осінь|Зима|Весна|Літо)\b", _md, re.M)) or 1
-        chapters.append({"n": n, "num": roman(n), "title": title, "sub": sub, "kor": kor, "hody": hody,
+        chapters.append({"n": n, "num": roman(n), "title": title, "sub": pidpys(sub), "kor": kor, "hody": hody,
                          "year": (yr.group(0) if yr and n > 0 else ""), "body": body,
                          "words": len(re.sub(r"<[^>]+>", " ", body).split())})
         c = chapters[-1]
@@ -560,15 +438,30 @@ def build():
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:  # LF і на Windows, щоб git не бачив змін
         f.write(TEMPLATE.replace("__DATA__", json.dumps(chapters, ensure_ascii=False))
-                .replace("__MAP__", '""')  # окремої сторінки «Карта» нема з 14.12.2026 — карти на сторінці двору
+                .replace("__ZAST__", ZAST).replace("__GOTH__", GOTH)
                 .replace("__PEOPLE__", json.dumps(ochystyty(people_page(chapters)), ensure_ascii=False))
                 .replace("__HOSP__", json.dumps(ochystyty(dlia_chytacha(hosp_page())), ensure_ascii=False))
                 .replace("__ROD__", json.dumps(ochystyty(rodovid_storinka()), ensure_ascii=False))
                 .replace("__DVIR_SUB__", json.dumps(ochystyty(dlia_chytacha(dvir_sub())), ensure_ascii=False))
-                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS)
+                .replace("/*__INV_CSS__*/", INV_CSS + MK_CSS + ZAST_CSS).replace("/*__INV_JS__*/", INV_JS + MK_JS)
                 .replace("<!--__LICH__-->\n", lichylnyk(LICHYLNYK)))
+    # без мережі: сторінка, раз відкрита з сайту, лишається в телефоні; з мережею — завжди свіжа
+    (OUT.parent / "sw.js").write_text(SW, encoding="utf-8", newline="\n")
     print(f"Книга зібрана: {len(chapters)} розділів → {OUT.relative_to(ROOT)}")
 
+
+SW = """// сторінка для читання без мережі: спершу мережа, нема її — те, що збережено минулого разу
+const K = "ansila";
+addEventListener("install", () => skipWaiting());
+addEventListener("activate", e => e.waitUntil(clients.claim()));
+addEventListener("fetch", e => {
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).then(r => {
+    if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(K).then(k => k.put("knyha", c))); }
+    return r;
+  }).catch(() => caches.match("knyha").then(r => r || Response.error())));
+});
+"""
 
 TEMPLATE = r"""<!doctype html>
 <html lang="uk" data-theme="dark">
@@ -580,109 +473,130 @@ TEMPLATE = r"""<!doctype html>
 <meta name="apple-mobile-web-app-title" content="Ансіла">
 <meta name="theme-color" content="#1E2022">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Noto+Sans+Gothic&display=swap" rel="stylesheet">
+<script>
+// вигляд, вибраний читачем (кнопка «Аа»); без вибору — темна (рішення 27.11.2026)
+var VYH = {s:1, t:"dark"};
+try{ Object.assign(VYH, JSON.parse(localStorage.getItem("ansila-vyhliad") || "{}")); }catch(e){}
+document.documentElement.dataset.theme = VYH.t;
+document.documentElement.style.fontSize = (VYH.s * 100) + "%";
+</script>
 <style>
 :root{
   --daub:#D9D6CC;      /* глиняна обмазка, побілена */
   --daub-2:#CFCBBF;
   --soot:#26241F;      /* сажа з печі */
-  --soot-2:#5B574D;
-  --river:#3D5C56;     /* вода Бугу під кручею */
-  --notch:#8E6F28;     /* свіжа насічка на дереві */
+  --soot-2:#4F4B42;
+  --river:#335049;     /* вода Бугу під кручею */
+  --notch:#6A4F16;     /* насічка на дереві */
+  --zel:#3F6233;
+  --ruda:#8A3F26;
   --rule:#B8B3A5;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --daub:#1E2022;      /* сірий лощений посуд */
-  --daub-2:#26292B;
-  --soot:#D6D1C4;
-  --soot-2:#9A958A;
-  --river:#8FB0A6;
-  --notch:#C7A65A;
-  --rule:#3A3D3F;
-  color-scheme:dark;
-}}
-:root[data-theme="dark"]{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#9A958A;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;color-scheme:dark}
+:root[data-theme="dark"]{--daub:#1E2022;--daub-2:#26292B;--soot:#D6D1C4;--soot-2:#A5A095;--river:#8FB0A6;--notch:#C7A65A;--rule:#3A3D3F;--zel:#86B378;--ruda:#D98A6C;color-scheme:dark} /* сірий лощений посуд */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--daub);color:var(--soot);
-  font-family:"Literata",Georgia,serif;font-optical-sizing:auto;
+  font-family:"Literata",ui-serif,"New York",Georgia,"Noto Serif",serif;font-optical-sizing:auto;
   font-size:1.125rem;line-height:1.68}
-.wrap{max-width:36rem;margin:0 auto;padding:2.5rem 1rem 5rem}
+.wrap{max-width:36rem;margin:0 auto;padding:.4rem 1.15rem calc(4rem + env(safe-area-inset-bottom))}
+/* Верхня смужка: зміст, де я, пошук, вигляд. Ховається, коли читаєш униз */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;margin:0 -1.15rem;padding:env(safe-area-inset-top) .4rem 0;
+  background:var(--daub);border-bottom:1px solid var(--rule);transition:transform .2s;font-size:.9rem}
+.bar.skh{transform:translateY(-110%)}
+.bar a,.bar button{display:inline-flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:0 .6rem;font:inherit;
+  color:var(--river);background:none;border:0;text-decoration:none;cursor:pointer}
+.bar .de-ia{flex:1;min-width:0;text-align:center;color:var(--soot-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar svg{width:1.2rem;height:1.2rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.bar i{position:absolute;left:0;bottom:-1px;height:2px;background:var(--notch);width:0}
+.vyh{position:sticky;top:calc(2.8rem + env(safe-area-inset-top));z-index:4;display:flex;flex-wrap:wrap;gap:.5rem;margin:0 -1.15rem;padding:.6rem 1.15rem;background:var(--daub-2);border-bottom:1px solid var(--rule)}
+.vyh[hidden]{display:none}
+.vyh button,.rodzum button{min-height:2.75rem}
+.vyh button{flex:1;font:inherit;font-size:.95rem;color:var(--soot);background:var(--daub);border:1px solid var(--rule);border-radius:8px;cursor:pointer}
+.vyh button[aria-pressed="true"]{border-color:var(--notch);color:var(--notch)}
+/* Пошук */
+.shuk{display:flex;gap:.5rem;margin:1rem 0}
+.shuk input{flex:1;min-width:0;min-height:2.75rem;font:inherit;font-size:1rem;color:var(--soot);background:var(--daub-2);border:1px solid var(--rule);border-radius:8px;padding:0 .8rem}
+.shuk button{font:inherit;font-size:.95rem;min-height:2.75rem;color:var(--notch);background:none;border:1px solid var(--notch);border-radius:8px;padding:0 .9rem;cursor:pointer}
+.znai{list-style:none;padding:0;margin:0}
+.znai a{display:block;padding:.7rem 0;border-bottom:1px solid var(--rule);text-decoration:none;color:var(--soot);font-size:.95rem;line-height:1.5}
+.znai a>b{display:block;font-weight:600;color:var(--river);font-size:.88rem}
+mark{background:color-mix(in srgb,var(--notch) 38%,transparent);color:inherit;border-radius:3px}
+.blym{background:color-mix(in srgb,var(--notch) 18%,transparent);transition:background 2s}
+/* Місяці розділу — один рядок, гортається вбік */
+.pory{display:flex;gap:.4rem;overflow-x:auto;margin:1.2rem -1.15rem 0;padding:0 1.15rem;scrollbar-width:none}
+.pory::-webkit-scrollbar{display:none}
+.pory a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .8rem;border:1px solid var(--rule);border-radius:8px;text-decoration:none;font-size:.88rem;color:var(--soot-2)}
+.vpered{font-size:.92rem;color:var(--soot-2);margin:1rem 0 0}.vpered a{display:inline-flex;min-height:2.75rem;align-items:center}
+details.torik{margin:1rem 0 0;font-size:.92rem;color:var(--soot-2);line-height:1.55}
+details.torik summary,details.zm summary{cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--river);font-size:.95rem}
+details.zm a{display:flex;align-items:center;min-height:2.75rem;text-decoration:none;border-bottom:1px solid var(--rule);font-size:.95rem}
+details.zm a.g{color:var(--notch);font-weight:600}
+h2,h3,h4{scroll-margin-top:3.6rem}
 a{color:var(--river)}
 a:focus-visible,button:focus-visible{outline:2px solid var(--notch);outline-offset:3px}
 
 /* Обкладинка */
-.mast{margin:1.5rem 0 3rem}
-.goth{font-family:"Noto Sans Gothic",serif;font-size:clamp(2.6rem,13vw,4.2rem);
-  line-height:1;color:var(--river);letter-spacing:.04em;margin:0}
-.mast h1{font-size:1.05rem;font-weight:600;margin:.9rem 0 .2rem;letter-spacing:.01em}
+.mast{margin:1.4rem 0 1.2rem}
+.mast h1{font-size:1.35rem;line-height:1.3;font-weight:600;margin:1rem 0 .4rem}
 .mast p{margin:0;color:var(--soot-2);font-size:.95rem;line-height:1.5}
 
 /* Зміст */
 .year{margin:2.2rem 0 .4rem;font-size:.9rem;color:var(--notch);font-weight:600;
   border-bottom:1px solid var(--rule);padding-bottom:.3rem}
 .toc{list-style:none;margin:0;padding:0}
-.go{display:flex;flex-direction:column;gap:.5rem;margin:1.4rem 0 .4rem}
+.go{display:flex;flex-direction:column;gap:.5rem;margin:1.2rem 0 .4rem}
+.go .btn small{display:block;font-weight:400;font-size:.88rem;line-height:1.45;color:var(--soot-2);margin-top:.15rem}
 .go .btn{display:block;padding:.8rem 1rem;border:1px solid var(--notch);border-radius:8px;color:var(--notch);text-decoration:none;font-weight:600}
 .go .btn.ghost{border-color:var(--rule);color:var(--soot-2);font-weight:400}
 .roky{display:flex;flex-wrap:wrap;gap:.4rem}
 details.rik{flex:0 0 auto}
 details.rik[open]{flex:1 1 100%;order:0}
-details.rik summary{list-style:none;cursor:pointer;padding:.35rem .6rem;border:1px solid var(--rule);border-radius:6px;font-size:.9rem;color:var(--soot)}
+details.rik summary{list-style:none;cursor:pointer;min-height:2.75rem;display:flex;align-items:center;padding:0 .7rem;border:1px solid var(--rule);border-radius:6px;font-size:.9rem;color:var(--soot)}
 details.rik summary::-webkit-details-marker{display:none}
 details.rik summary span{color:var(--soot-2);font-size:.75rem;margin-left:.35rem}
 details.rik[open] summary{border-color:var(--notch);color:var(--notch)}
-.toc a{display:grid;grid-template-columns:4.6rem 1fr;gap:.6rem;padding:.55rem 0;
+.toc a{display:grid;grid-template-columns:2.6rem 1fr;gap:.6rem;padding:.7rem 0;
   text-decoration:none;color:var(--soot);border-bottom:1px solid transparent}
 .toc .n{color:var(--river);font-size:.88rem;letter-spacing:.06em;padding-top:.12rem}
 .toc .t{line-height:1.35}
 .toc .s{display:block;color:var(--soot-2);font-size:.85rem;margin-top:.1rem}
-.toc a.last .t::after{content:" — тут зупинився";color:var(--notch);font-size:.8rem}
+.toc .m{color:var(--notch);font-size:.85rem}
 
 /* Розділ */
-.head{margin:1rem 0 2.2rem}
-.big{font-size:clamp(3rem,16vw,5rem);line-height:.9;color:var(--river);
-  letter-spacing:.06em;font-weight:400;margin:0}
-.head h2{font-size:1.55rem;line-height:1.25;font-weight:600;margin:.8rem 0 .4rem}
+.head{margin:1.6rem 0 2rem}
+.nomer{margin:0;color:var(--river);font-size:.95rem}
+.head h2{font-size:1.55rem;line-height:1.25;font-weight:600;margin:.3rem 0 .4rem;text-wrap:balance}
 .head .sub{color:var(--soot-2);font-style:italic;font-size:1rem;margin:0}
 article h3{font-size:1rem;font-weight:600;color:var(--notch);margin:2.4rem 0 .6rem}
 article p{margin:0 0 1em;hyphens:auto;-webkit-hyphens:auto}
 article p + p{text-indent:1.4em;margin-top:-.4em}
 article h3 + p, article hr + p{text-indent:0}
-hr{border:0;text-align:center;margin:2rem 0}
-hr::before{content:"⁞  ⁞  ⁞";color:var(--notch)}
+hr{border:0;height:.8rem;margin:2.2rem auto;width:7rem;background:repeating-linear-gradient(90deg,transparent 0 .5rem,var(--daub) .5rem .5rem),conic-gradient(from 135deg at 50% 0,var(--notch) 0 90deg,transparent 0) 0 0/.7rem .4rem repeat-x;opacity:.7}
 
-.nav{display:flex;justify-content:space-between;gap:1rem;margin-top:3.5rem;
-  padding-top:1.2rem;border-top:1px solid var(--rule);font-size:.95rem}
-.nav a{text-decoration:none;max-width:48%}
-.nav .r{text-align:right;margin-left:auto}
-.top{display:inline-block;margin-bottom:1rem;font-size:.9rem;text-decoration:none}
+.nav{margin-top:3rem;padding-top:.4rem}
+.nav a{display:flex;align-items:center;min-height:2.75rem;text-decoration:none;font-size:.95rem}
+.nav a.r{display:block;padding:1rem 1.1rem;border:1px solid var(--notch);border-radius:8px;color:var(--notch);font-size:1.12rem;font-weight:600;line-height:1.35;margin-bottom:.6rem}
+.nav a.r small{display:block;font-weight:400;font-size:.88rem;color:var(--soot-2)}
 .empty{color:var(--soot-2)}
-@media (prefers-reduced-motion:no-preference){
-  .big{animation:carve .6s ease-out both}
-  @keyframes carve{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
-}
+@media (prefers-reduced-motion:reduce){.bar{transition:none}}
 .toc .k{display:block;color:var(--soot-2);font-size:.82rem;margin-top:.15rem;line-height:1.4}
-p.kor{color:var(--soot-2);font-size:.92rem;margin:.6rem 0 0;line-height:1.5;border-left:2px solid var(--notch);padding-left:.6rem}
 ul.who{list-style:none;padding:0;margin:.4rem 0 1.4rem}
 ul.who li{padding:.35rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;line-height:1.45}
 ul.who li b{color:var(--soot)} ul.who .age,h3 .age{color:var(--notch);font-size:.85rem;font-weight:400}
-ul.who li.dead{opacity:.6}
+ul.who li.dead,ul.who li.dead b{color:var(--soot-2)}
 article h4{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--soot)}
 article h4.key{font-size:1.05rem;border-top:1px solid var(--notch);padding-top:.8rem;margin-top:2.4rem}
 article h3.key{color:var(--soot);font-size:1.12rem;border-top:1px solid var(--notch);padding-top:.9rem;margin-top:2.8rem}
 sup.nt{color:var(--notch);font-size:.75em;margin-left:1px}
-hr.notes-hr{border:0;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}
-hr.notes-hr::before{content:none}
+hr.notes-hr{border:0;height:0;width:auto;background:none;opacity:1;border-top:1px solid var(--rule);margin:2.4rem 0 1rem}
 h4.notes-h{font-size:.95rem;color:var(--notch);margin:0 0 .4rem;font-weight:600}
 h4.notes-h a{color:var(--river);font-weight:400;font-size:.85rem;text-decoration:none;margin-left:.4rem}
 ul.notes{font-size:.9rem;color:var(--soot-2);padding-left:1.1rem;line-height:1.5}
 ul.notes li{margin:.3rem 0}
 .maplink{margin:1.4rem 0 0}
-.maplink a{color:var(--notch);text-decoration:none;border-bottom:1px solid var(--rule)}
+.maplink a{color:var(--notch);text-decoration:none;display:flex;align-items:center;min-height:2.75rem}
+.maplink{text-indent:0!important}
 svg.map{width:100%;height:auto;display:block;margin:.6rem 0;border-radius:6px;background:var(--daub-2)}
 svg.map .land{fill:var(--daub-2)}
 svg.map .frame{fill:none;stroke:var(--notch);stroke-width:1;opacity:.55}
@@ -715,36 +629,78 @@ h2.rozdil{font-size:1.25rem;font-weight:600;margin:2.6rem 0 .4rem;padding-top:.6
 </style>
 </head>
 <body>
+__ZAST__
 <div class="wrap" id="app"></div>
 <script>
 const CH = __DATA__;
-const MAP = __MAP__;
 const PEOPLE = __PEOPLE__;
 const HOSP = __HOSP__;
 const ROD = __ROD__;
 const DVIR_SUB = __DVIR_SUB__;
 const app = document.getElementById("app");
+// --- пам'ять читача: останній розділ і місце в кожному (номер абзацу, відсоток)
 const store = {
   get(){try{return localStorage.getItem("ansila-last")}catch(e){return null}},
   set(v){try{localStorage.setItem("ansila-last", v)}catch(e){}}
 };
+let MISCE = {};
+try{ MISCE = JSON.parse(localStorage.getItem("ansila-misce") || "{}"); }catch(e){}
+const pamiat = () => { try{ localStorage.setItem("ansila-misce", JSON.stringify(MISCE)); }catch(e){} };
+const vids = n => (MISCE[n] || [0,0])[1];
+const BLOKY = "p,li,h3,h4";  // з чого складено розділ; той самий порядок у пошуку й у місці читання
+
+// Звідки зайти новому читачеві. Розділи — за номером; нема такого — кнопки не буде
+const VKHODY = [[0, "Спочатку", "Передмова: хто він, що було до 365 року"],
+                [218, "Один розділ на пробу", "Пошесть при дворі: він рахує, чому хворіють"],
+                [255, "Від сина", "Рік 383–384: книга по порах, поруч уже виріс Гайна"]];
+
+const AA = '<button data-vyh aria-label="Розмір тексту й тло">Аа</button>';
+const LUPA = '<a href="#shukaty" aria-label="Пошук у книзі"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></a>';
+const bar = t => `<div class="bar"><a href="#">‹ Зміст</a><span class="de-ia">${t}</span>${LUPA}${AA}<i></i></div>${panel()}`;
+function panel(){
+  const k = (d, n, p) => `<button data-v="${d}"${p === undefined ? "" : ` aria-pressed="${p}"`}>${n}</button>`;
+  return `<div class="vyh" hidden>${k("-", "Менше")}${k("+", "Більше")}${k("dark", "Темне", VYH.t === "dark")}${k("light", "Світле", VYH.t === "light")}</div>`;
+}
+document.addEventListener("click", ev => {
+  if(ev.target.closest("[data-vyh]")){ const v = document.querySelector(".vyh"); v.hidden = !v.hidden; return; }
+  const b = ev.target.closest(".vyh button"); if(!b) return;
+  const d = b.dataset.v, k = pershyi();
+  if(d === "+" || d === "-") VYH.s = Math.min(1.5, Math.max(.85, Math.round((VYH.s + (d === "+" ? .1 : -.1)) * 100) / 100)); else VYH.t = d;
+  try{ localStorage.setItem("ansila-vyhliad", JSON.stringify(VYH)); }catch(e){}
+  vyhliad();
+  document.querySelectorAll(".vyh [aria-pressed]").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === VYH.t));
+  if(k > 0) doBloku(k);
+});
+function vyhliad(){
+  document.documentElement.dataset.theme = VYH.t;
+  document.documentElement.style.fontSize = (VYH.s * 100) + "%";
+  document.querySelector('meta[name="theme-color"]').content = VYH.t === "dark" ? "#1E2022" : "#D9D6CC";
+}
+vyhliad();
 
 function toc(){
   const last = store.get();
-  let h = `<header class="mast"><p class="goth" aria-label="Ансіла, готським письмом">𐌰𐌽𐍃𐌹𐌻𐌰</p>
+  let h = `<div class="bar"><span class="de-ia"></span>${LUPA}${AA}</div>${panel()}<header class="mast">__GOTH__
     <h1>Ансіла і ті, хто після нього</h1>
-    <p>Життя одного роду від гирла Синюхи, з 355 року. Так він уперше написав своє ім'я — знаками, яких його навчили в зимовому стані над Дунаєм.</p></header>`;
+    <p>Життя одного роду над гирлом Синюхи, рік за роком, з 355-го. Готське село на Південному Бузі: поле, худоба, ремесло, родина. Угорі — його ім'я знаками, яких він навчився в зимовому стані над Дунаєм.</p></header>`;
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
-  const li = c => `<li><a href="#${c.n}" class="${String(c.n)===last?'last':''}"><span class="n">${c.n ? c.num : ""}</span>
-      <span class="t">${c.title}<span class="s">${c.sub.split('.')[0]}</span>${c.kor?`<span class="k">${c.kor}</span>`:""}</span></a></li>`;
+  const li = c => { const v = vids(c.n); return `<li><a href="#${c.n}"><span class="n">${c.n || ""}</span>
+      <span class="t">${c.title}${v ? ` <span class="m">${v > 99 ? "прочитано" : v + " %"}</span>` : ""}<span class="s">${c.sub.split('.')[0]}</span>${c.kor && v > 99 ? `<span class="k">${c.kor}</span>` : ""}</span></a></li>`; };
   const newest = CH[CH.length-1];
   const lastC = CH.find(c=>String(c.n)===last);
-  // 1. Читати далі — без гортання
+  // 1. Читати далі — без гортання; новому читачеві — три входи
   h += `<div class="go">`;
-  if(lastC && lastC !== newest){ const nx = CH[CH.indexOf(lastC)+1]; h += `<a class="btn" href="#${nx.n}">▶ Читати далі: ${nx.title}</a>`; }
-  h += `<a class="btn${lastC && lastC!==newest ? ' ghost' : ''}" href="#${newest.n}">Найновіший: ${newest.title}</a></div>`;
+  if(lastC){
+    const kin = vids(lastC.n) > 99, nx = kin ? CH[CH.indexOf(lastC)+1] : lastC;
+    if(nx) h += `<a class="btn" href="#${nx.n}">Читати далі: ${nx.title}<small>${kin ? nx.sub.split('.')[0] : (vids(nx.n) ? `прочитано ${vids(nx.n)} %` : "тут ти зупинився")}</small></a>`;
+    if(nx !== newest) h += `<a class="btn ghost" href="#${newest.n}">Найновіший: ${newest.title}</a>`;
+  } else {
+    VKHODY.forEach(([n, t, p], i) => { if(CH.some(c=>c.n===n)) h += `<a class="btn${i ? " ghost" : ""}" href="#${n}">${t}<small>${p}</small></a>`; });
+    h += `<a class="btn ghost" href="#${newest.n}">Найновіший: ${newest.title}</a>`;
+  }
+  h += `</div>`;
   // 2. Останні розділи
-  h += `<div class="year">Останні розділи</div><ol class="toc">` + CH.slice(-5).reverse().map(li).join("") + `</ol>`;
+  h += `<div class="year">Останні розділи</div><ol class="toc">` + CH.slice(-3).reverse().map(li).join("") + `</ol>`;
   // 3. Усі роки — згорнуті; розкривається лише потрібний
   const roky = [];
   CH.forEach(c=>{ const y = c.year || "Передмова"; let g = roky.find(x=>x.y===y); if(!g){ g={y,ch:[]}; roky.push(g); } g.ch.push(c); });
@@ -754,43 +710,144 @@ function toc(){
   });
   h += `</div>`;
   h += `<div class="year">Довідка</div>`;
-  if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір →</a></p>`;
-  if(HOSP) h += `<p class="maplink"><a href="#dvir">Двір і господарство: що є, як живе, що було →</a></p>`;
-  if(ROD) h += `<p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору →</a></p>`;
+  if(PEOPLE) h += `<p class="maplink"><a href="#lyudy">Хто є хто: родина, село, двір</a></p>`;
+  if(HOSP) h += `<p class="maplink"><a href="#dvir">Двір і господарство: речі, комора, худоба</a></p>`;
+  if(HOSP) h += `<p class="maplink"><a href="#karty">Карти: село, двір, шлях до Дунаю</a></p>`;
+  if(ROD) h += `<p class="maplink"><a href="#rodovid">Родове дерево: рід Ансіли й люди двору</a></p>`;
   app.innerHTML = h;
+  window.scrollTo(0,0);
 }
 
-function chapter(n){
+// --- розділ
+const ZAST = {"Зима":"zyma", "Весна":"vesna", "Літо":"lito", "Осінь":"osin"};
+const bloky = () => [...document.querySelectorAll("article")].flatMap(a => [...a.querySelectorAll(BLOKY)]);
+let ROZD = null, BL = [];  // відкритий розділ і його абзаци
+function pershyi(){  // перший абзац, який видно під смужкою
+  let a = 0, b = BL.length;
+  while(a < b){ const m = (a + b) >> 1; BL[m].getBoundingClientRect().bottom < 60 ? a = m + 1 : b = m; }
+  return ROZD ? a : -1;
+}
+function doBloku(k, blym){
+  const e = BL[k]; if(!e) return;
+  const d = e.closest("details"); if(d) d.open = true;
+  window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 64);
+  if(blym){ e.classList.add("blym"); setTimeout(() => e.style.background = "transparent", 1500); }
+}
+
+function chapter(n, blok){
   const i = CH.findIndex(c=>c.n===n);
   if(i<0) return toc();
   const c = CH[i], p = CH[i-1], nx = CH[i+1];
   store.set(String(n));
-  app.innerHTML = `<a class="top" href="#">Зміст</a>
-    <header class="head">${c.n ? `<p class="big" aria-hidden="true">${c.num}</p>` : ""}
-    <h2>${c.title}</h2><p class="sub">${c.sub}</p>${c.kor?`<p class="kor">${c.kor}</p>`:""}</header>
+  app.innerHTML = bar(c.title) + `<header class="head">${c.n ? `<p class="nomer">Розділ ${c.n}</p>` : ""}
+    <h2>${c.title}</h2><p class="sub">${c.sub}</p>
+    <svg class="fryz" aria-hidden="true"><use href="#z-fryz"/></svg>
+    ${p && p.kor ? `<details class="torik"><summary>Що було перед цим</summary>${p.kor}</details>` : ""}</header>
     <article>${c.body}</article>
-    <nav class="nav">${p?`<a href="#${p.n}">‹ ${p.title}</a>`:"<span></span>"}
-    ${nx?`<a class="r" href="#${nx.n}">${nx.title} ›</a>`:`<a class="r" href="#">Зміст</a>`}</nav>`;
+    <nav class="nav">${nx?`<a class="r" href="#${nx.n}"><small>Далі</small>${nx.title}<small>${nx.sub.split('.')[0]}</small></a>`
+      :`<p class="empty">Це останній записаний розділ.</p>`}
+    ${p?`<a href="#${p.n}">‹ Назад: ${p.title}</a>`:""}<a href="#">Зміст</a></nav>`;
+  BL = bloky(); ROZD = n;
+  // заставка — лише над першою сценою кожної пори; місяці — рядком угорі
+  const art = document.querySelector("article"), mis = []; let pora = "";
+  art.querySelectorAll("h3").forEach((h, j) => {
+    const m = h.textContent.match(/^(?:✦\s*)?(Осінь|Зима|Весна|Літо)(?=[\s,.—]|$)[^—]*(?:—\s*(.+))?/);
+    if(!m) return;
+    h.id = "h" + j; mis.push(`<a href="#" data-do="h${j}">${(m[2] || m[1]).trim()}</a>`);
+    if(m[1] !== pora){ pora = m[1]; h.insertAdjacentHTML("beforebegin", `<svg class="zast" viewBox="0 0 360 90" aria-hidden="true"><use href="#z-${ZAST[pora]}"/></svg>`); }
+  });
+  if(mis.length > 2) document.querySelector(".head").insertAdjacentHTML("beforeend", `<div class="pory">${mis.join("")}</div>`);
+  // таблиця рушія — рахунок, а не оповідь: під згорткою
+  art.querySelectorAll("table.geo").forEach(t => {
+    if(!/рушій|^\s*$/.test(t.rows[0].textContent) || t.rows.length < 5) return;
+    const d = document.createElement("details"); d.className = "tabl"; d.innerHTML = "<summary>Рахунок пори — таблиця</summary>"; t.before(d); d.append(t);
+  });
   window.scrollTo(0,0);
+  const [k, v] = MISCE[n] || [0,0];
+  if(blok !== null && blok !== undefined) doBloku(blok, true);
+  else if(k > 3 && v < 100){
+    document.querySelector(".head").insertAdjacentHTML("beforeend", `<p class="vpered">Ти зупинився далі, на ${v} %.</p>`);
+    doBloku(k);
+  }
 }
+document.addEventListener("click", ev => {  // перехід усередині сторінки, без зміни адреси
+  const a = ev.target.closest("[data-do]"); if(!a) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); document.getElementById(a.dataset.do).scrollIntoView();
+}, true);
 
-function mapa(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Карта</h2><p class="sub">Землі Ансіли, IV століття — із сучасними назвами</p></header><article class="mapwrap">${MAP}</article>`;
-  window.scrollTo(0,0);
+// смужка ховається донизу, з'являється догори; місце читання пишеться раз на пів секунди
+let y0 = 0, chekaie = 0;
+addEventListener("scroll", () => {
+  const b = document.querySelector(".bar"); if(!b) return;
+  const y = scrollY, v = document.querySelector(".vyh");
+  if(Math.abs(y - y0) > 6){ b.classList.toggle("skh", y > y0 && y > 120 && (!v || v.hidden)); y0 = y; }
+  const usoho = document.documentElement.scrollHeight - innerHeight;
+  if(ROZD === null) return;
+  const nav = document.querySelector(".nav"), kin = nav && nav.getBoundingClientRect().top < innerHeight;
+  const pr = kin ? 100 : Math.min(99, Math.round(y / Math.max(1, usoho) * 100));
+  b.querySelector("i").style.width = pr + "%";
+  if(chekaie) return;
+  const n = ROZD;
+  chekaie = setTimeout(() => { chekaie = 0; if(ROZD !== n) return;
+    const nv = document.querySelector(".nav"), k2 = nv && nv.getBoundingClientRect().top < innerHeight;
+    const us = document.documentElement.scrollHeight - innerHeight;
+    if(scrollY < 40 && !k2) return;
+    MISCE[n] = [pershyi(), k2 ? 100 : Math.min(99, Math.max(1, Math.round(scrollY / us * 100)))]; pamiat(); }, 500);
+}, {passive:true});
+
+// --- пошук по всій книзі, без мережі
+let INDEKS = null;
+const normal = t => t.toLowerCase().replace(/[’ʼ`´]/g, "'").replace(/\u00ad/g, "");
+function indeks(){
+  if(INDEKS) return INDEKS;
+  const d = document.createElement("textarea");
+  return INDEKS = CH.map(c => ({c, b: [...c.body.matchAll(/<(p|li|h3|h4)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(m => {
+    let t = m[2].replace(/<[^>]+>/g, ""); if(t.includes("&")){ d.innerHTML = t; t = d.value; } return t; })}));
+}
+const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+function shukaty(q){
+  q = q.trim();
+  let h = bar("Пошук") + `<form class="shuk"><input name="q" type="search" value="${esc(q)}" placeholder="слово: гребінь, вовки, Гундіс" aria-label="Що шукати" autocomplete="off" enterkeyhint="search"><button>Знайти</button></form>`;
+  const z = normal(q);
+  if(z.length > 1){
+    const r = []; let usoho = 0, rozd = 0;
+    for(let i = CH.length - 1; i >= 0; i--){  // від найновішого
+      const {c, b} = indeks()[i]; let tut = 0, perv = null;
+      b.forEach((t, k) => { const p = normal(t).indexOf(z); if(p < 0) return; tut++; if(!perv) perv = [k, t, p]; });
+      if(!tut) continue;
+      usoho += tut; rozd++;
+      if(r.length < 60){ const [k, t, p] = perv, a = Math.max(0, p - 70), e = p + z.length;
+        r.push(`<li><a href="#${c.n}.${k}"><b>${c.n || ""} ${c.title} · ${c.year}${tut > 1 ? ` · місць: ${tut}` : ""}</b>${a ? "…" : ""}${esc(t.slice(a, p))}<mark>${esc(t.slice(p, e))}</mark>${esc(t.slice(e, e + 90))}${t.length > e + 90 ? "…" : ""}</a></li>`); }
+    }
+    h += usoho ? `<p class="legend">Розділів: ${rozd}, місць: ${usoho}${rozd > 60 ? "; показано 60 найновіших" : ""}.</p><ul class="znai">${r.join("")}</ul>`
+               : `<p class="legend">Такого слова в книзі нема. Спробуй корінь без закінчення: «гребін», «верш».</p>`;
+  }
+  app.innerHTML = h; window.scrollTo(0,0);
+  const f = document.querySelector(".shuk"); if(!q) f.q.focus();
+}
+document.addEventListener("submit", ev => { if(!ev.target.matches(".shuk")) return; ev.preventDefault(); ev.target.q.blur(); location.hash = "shukaty=" + encodeURIComponent(ev.target.q.value); });
+
+// перелік блоків довгої сторінки довідки — згорнутий
+function zmist(){
+  const hs = [...document.querySelectorAll("article h2, article h3")]; if(hs.length < 6) return;
+  const r = hs.map((h, i) => { h.id = h.id || "h" + i; const t = [...h.childNodes].filter(x => x.nodeType === 3).map(x => x.data).join("").trim();
+    return `<a href="#" data-do="${h.id}" class="${h.tagName === "H2" ? "g" : ""}">${t}</a>`; });
+  document.querySelector(".head").insertAdjacentHTML("beforeend", `<details class="zm"><summary>Що на сторінці: ${hs.length} блоків</summary>${r.join("")}</details>`);
+  document.querySelectorAll(".zm a").forEach(a => a.addEventListener("click", () => a.closest("details").open = false));
 }
 
 function lyudy(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Хто є хто</h2><p class="sub">Люди книги — родина, село, двір reiks</p></header><article>${PEOPLE}</article>`;
-  window.scrollTo(0,0);
+  app.innerHTML = bar("Хто є хто") + `<header class="head"><h2>Хто є хто</h2><p class="sub">Люди книги — родина, село, двір reiks</p></header><article>${PEOPLE}</article>`;
+  zmist(); window.scrollTo(0,0);
 }
 
 function dvir(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Двір і господарство</h2><p class="sub">${DVIR_SUB}</p></header><article>${HOSP}</article>`;
-  window.scrollTo(0,0);
+  app.innerHTML = bar("Двір і господарство") + `<header class="head"><h2>Двір і господарство</h2><p class="sub">${DVIR_SUB}</p></header><article>${HOSP}</article>`;
+  zmist(); window.scrollTo(0,0);
 }
 
 function rodovid(){
-  app.innerHTML = `<a class="top" href="#">Зміст</a><header class="head"><h2>Родове дерево</h2><p class="sub">Рід Ансіли від його батьків до онуків і люди двору: імена, роки, від чого померли</p></header><article>${ROD}</article>`;
+  app.innerHTML = bar("Родове дерево") + `<header class="head"><h2>Родове дерево</h2><p class="sub">Рід Ансіли від його батьків до онуків і люди двору: імена, роки, від чого померли</p></header><article>${ROD}</article>`;
   window.scrollTo(0,0);
   rodZum();
 }
@@ -811,7 +868,11 @@ function rodZum(){
     s.style.width = (W0 * k) + 'px'; s.style.height = (H0 * k) + 'px';
     w.scrollLeft = px * k - cx; w.scrollTop = py * k - cy;
   };
-  set(Math.min(1, Math.max(kfit(), w.clientWidth / W0)));  // спершу — на всю ширину екрана
+  // спершу — у читабельному розмірі, з поточним оповідачем посередині (усе дерево на 390 px — самі цятки)
+  set(1);
+  const g = s.querySelector('.rg');
+  if(g){ const a = g.getBoundingClientRect(), r = w.getBoundingClientRect();
+    w.scrollLeft += a.left + a.width / 2 - r.left - w.clientWidth / 2; w.scrollTop += a.top + a.height / 2 - r.top - w.clientHeight / 2; }
   let d0 = 0, k0 = 1;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   const mid = t => { const r = w.getBoundingClientRect(); return [(t[0].clientX + t[1].clientX) / 2 - r.left, (t[0].clientY + t[1].clientY) / 2 - r.top]; };
@@ -831,17 +892,27 @@ function rodZum(){
 }
 
 function route(){
+  ROZD = null;
   if(location.hash === "#rodovid") return ROD ? rodovid() : dvir();
   if(["#dvir","#hosp","#rechi"].includes(location.hash)) return dvir();  // старі посилання #hosp і #rechi ведуть сюди
   if(location.hash === "#lyudy") return lyudy();
   if(location.hash === "#reiks"){ lyudy(); const k = document.getElementById("reiks"); if(k) k.scrollIntoView(); return; }  // двір reiks — на «Хто є хто»
   if(["#mapa","#karty"].includes(location.hash)){ dvir(); const k = document.getElementById("karty"); if(k) k.scrollIntoView(); return; }  // окремої «Карти» нема — карти на сторінці двору
-  const n = parseInt(location.hash.slice(1),10);
-  isNaN(n) ? toc() : chapter(n);
+  if(location.hash.startsWith("#shukaty")) return shukaty(decodeURIComponent(location.hash.split("=")[1] || ""));
+  const m = location.hash.match(/^#(\d+)(?:\.(\d+))?$/);
+  m ? chapter(+m[1], m[2] === undefined ? null : +m[2]) : toc();
 }
 /*__INV_JS__*/
-addEventListener("hashchange", route);
+// місце на сторінці: назад (свайпом) — туди, де був; за посиланням — на початок
+const buv = {}; let klats = false, teper = location.hash;
+document.addEventListener("click", ev => { if(ev.target.closest('a[href^="#"]')){ klats = true; buv[teper] = scrollY; } }, true);
+addEventListener("hashchange", () => {
+  route(); teper = location.hash;
+  if(!klats && buv[teper]) scrollTo(0, buv[teper]);
+  klats = false;
+});
 route();
+if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <!--__LICH__-->
 </body>

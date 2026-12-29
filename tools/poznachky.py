@@ -165,17 +165,17 @@ def ochystyty(s):
 
 
 CSS = r"""
-.pz.a{color:#6E9A62}
+.pz.a{color:var(--zel)}
 .pz{font-size:.8em;vertical-align:.3em;line-height:1;margin:0 .1em;padding:0 .15em;border-radius:.3em;
   color:var(--soot-2);cursor:pointer;font-family:system-ui,-apple-system,sans-serif;white-space:nowrap;
   -webkit-tap-highlight-color:transparent}
-.pz.z{color:#6E9A62}.pz.m{color:var(--notch)}.pz.p{color:#B0745A}.pz.k{color:var(--river)}
+.pz.z{color:var(--zel)}.pz.m{color:var(--notch)}.pz.p{color:var(--ruda)}.pz.k{color:var(--river)}
 .pz.v{vertical-align:.12em;color:var(--notch);padding:.1em .2em}
 .pz.v i{display:inline-block;width:.45em;height:.45em;border-radius:50%;border:1.5px solid var(--notch);margin:0 .07em;
   vertical-align:middle;box-sizing:border-box}
 .pz.v i.on{background:var(--notch)}
 .legend .pz{font-size:1em;vertical-align:0;margin:0 .05em}
-.pz.i{cursor:default;font-style:italic;font-size:.8em;vertical-align:0}
+.pz.i{cursor:default;white-space:normal;font-style:italic;font-size:.8em;vertical-align:0}
 .pz.vid::after{content:" " attr(data-t);font-size:.95em;color:var(--soot-2);white-space:normal;
   font-family:"Literata",Georgia,serif;font-style:italic;letter-spacing:0;vertical-align:0}
 .pz.v.vid::after{font-size:1.15em}

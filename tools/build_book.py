@@ -539,6 +539,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--notch);outline-offs
 /* Обкладинка */
 .mast{margin:1.4rem 0 1.2rem}
 .mast h1{font-size:1.35rem;line-height:1.3;font-weight:600;margin:1rem 0 .4rem}
+.mast p+p{margin-top:.5rem}
 .mast p{margin:0;color:var(--soot-2);font-size:.95rem;line-height:1.5}
 
 /* Зміст */
@@ -682,7 +683,8 @@ function toc(){
   const last = store.get();
   let h = `<div class="bar"><span class="de-ia"></span>${LUPA}${AA}</div>${panel()}<header class="mast">__GOTH__
     <h1>Ансіла і ті, хто після нього</h1>
-    <p>Життя одного роду над гирлом Синюхи, рік за роком, з 355-го. Готське село на Південному Бузі: поле, худоба, ремесло, родина. Угорі — його ім'я знаками, яких він навчився в зимовому стані над Дунаєм.</p></header>`;
+    <p>Життя одного роду над гирлом Синюхи, рік за роком, з 355-го. Готське село на Південному Бузі: поле, худоба, ремесло, родина. Угорі — його ім'я знаками, яких він навчився в зимовому стані над Дунаєм.</p>
+    <p>Веде археолог, текст пише ШІ, біду й удачу вирішує кубик.</p></header>`;
   if(!CH.length){ return app.innerHTML = h + `<p class="empty">Розділів ще нема. У Claude Code напиши /dali.</p>`; }
   const li = c => { const v = vids(c.n); return `<li><a href="#${c.n}"><span class="n">${c.n || ""}</span>
       <span class="t">${c.title}${v ? ` <span class="m">${v > 99 ? "прочитано" : v + " %"}</span>` : ""}<span class="s">${c.sub.split('.')[0]}</span>${c.kor && v > 99 ? `<span class="k">${c.kor}</span>` : ""}</span></a></li>`; };

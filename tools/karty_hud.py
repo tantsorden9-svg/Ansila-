@@ -504,7 +504,7 @@ def karta_reiks(geo):
         x, y = P_(pid)
         misce(T, x, y, M[pid]["dovir"] == "ПРИПУЩЕННЯ", pid in ("selo", "dvir"))
         L.zainiaty(x - 6, y - 6, x + 6, y + 6)
-    L.napys(*P_("dvir"), "≈ ДВІР", 14, d=11, kudy="R", bold=True, kolir=CHERV)
+    L.napys(*P_("dvir"), "≈ ДВІР", 14, d=13, kudy="l", bold=True, kolir=CHERV)
     L.napys(*P_("selo"), "СЕЛО", 13.5, d=11, kudy="t", bold=True, kolir=CHERV)
     for pid, nm, kudy in (("kodyma_per", "≈ переправа, мито", "b"), ("kambalka", "≈ перша ночівля", "b"), ("brid", "≈ село над бродом", "r"), ("vitimer", "≈ Вітімерові двори", "r")):
         L.napys(*P_(pid), nm, 11.5, kudy=kudy)
@@ -514,10 +514,7 @@ def karta_reiks(geo):
     znaky(T, L, pr.W - 158, pr(0, 47.76)[1], ("romb", "romb0", "pryp"))
     x, y = pr(30.35, 47.47); L.napys(x, y, "ГРЕВТУНГИ", 12, d=0, kudy="c", kolir=INK2, ls=".2em")
     for i, p, x, y in ps:
-        if p["id"] == "molokysh":                   # та сама точка, що двір reiks, — номер збоку
-            L.napys(x, y, str(i), 11, d=9, kudy="ql", bold=True, kolir=VODA)
-        else:
-            L.napys(x, y, f'{i} {p["nazva"].split(" «")[0]}', 11, d=7, kudy="t" if p["id"] in ("p_danylova", "yevtodiya") else "tblrRL", kolir=VODA)
+        L.napys(x, y, f'{i} {p["nazva"].split(" «")[0]}', 11, d=7, kudy="t" if p["id"] in ("p_danylova", "yevtodiya", "rashkiv") else "tblrRL", kolir=VODA)
     for nm in ("Рибниця", "Дубоссари", "Балта", "Саврань", "Гайворон", "Ямпіль"):
         c = next(q for q in geo["suchasni"] if q["nazva"] == nm)
         x, y = pr(c["lon"], c["lat"])
@@ -710,8 +707,8 @@ def karty_html(geo=None):
             + hryf(karta_reiks(geo), "Від села до Дністра", f"≈{km('dvir')} км по прямій, п'ять днів пішки")
             + legenda("misce", "pryp", "romb", "romb0", "such", "shliakh")
             + f"<b>Черняхівські пам'ятки</b>{spysok_pamiatok(geo, '2')}"
-            + "Де стояв двір reiks, наука не знає. Ми прив'язали його до справжнього черняхівського поселення Великий Молокиш. "
-            "Але Молокиш лежить на річці Окна, за вісім-десять кілометрів від Дністра, а в книзі двір — при самій переправі. Тож вірна околиця, а не точка. "
+            + "Де стояв двір reiks, наука не знає. Ми поставили його на березі Дністра, при переправі, як у книзі. "
+            "Найближче справжнє черняхівське поселення — Великий Молокиш, кілометрів за вісім на схід. Тож вірна околиця, а не точка. "
             "Шлях, переправу, броди й ночівлю теж поставили ми. Русла тут схематичні, похибка — кілька кілометрів."
             f"{hz}Гайна тут, наскільки відомо, не був [?]. Для нього це «де батько робив у вождя» (розд. 182) — п'ятнадцять років батькової відсутності, звідки той вертав восени.</span>" + OSM + "</figcaption></figure>"
             + hryf(plan_dvoru_reiks(), "Двір reiks — план з уяви", "за описами книги, не за розкопками, без масштабу")

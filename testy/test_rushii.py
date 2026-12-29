@@ -24,6 +24,9 @@ def kopiia(kudy, z=KORIN):
     if z == KORIN:
         with tarfile.open(TUT / "zrazok-388.tar.xz") as t:
             t.extractall(kudy, filter="data")
+        for f in (kudy / "chapters").glob("[0-9]*.md"):  # розділи — теж на серпень 388: пізніші звіряти зі зразком нема з чим
+            if int(f.name[:3]) > 265:
+                f.unlink()
     return kudy
 
 
@@ -208,6 +211,13 @@ class Stado(unittest.TestCase):
             if k["vyd"] == "кури":
                 k["nar"] = {"388": 3}  # півень 380 р. помер
         self.assertFalse(ST.ye_samets(s["kohorty"], "кури", "півень", "piven"))
+
+    def test_piven_nezrozumilyi_riadok_padaie(self):
+        k = {"vyd": "кури", "stat": "кури", "nar": {"388": 5}}
+        self.assertTrue(ST.ye_samets([dict(k, piven="є — нар. 388")], "кури", "півень", "piven"))
+        self.assertFalse(ST.ye_samets([dict(k, piven="нема")], "кури", "півень", "piven"))
+        with self.assertRaises(ValueError):
+            ST.ye_samets([dict(k, piven="один — нар. 388")], "кури", "півень", "piven")
 
     def test_bez_barana_yahniat_nema(self):
         s = stan()["selo"]["stado"]

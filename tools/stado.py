@@ -159,4 +159,6 @@ def ye_samets(kohorty, vyd, slovo, pole):
             z = re.search(r"нар\.\s*(\d{3,4})", v)  # «є серед них — нар. 380»: лише поки є голови того року
             if not z or k.get("nar", {}).get(z.group(1), 0) > 0:
                 return True
+        elif isinstance(v, str) and v.strip() and not v.strip().startswith("нема"):
+            raise ValueError(f"{vyd} → {pole}: «{v[:40]}…» — рядок має починатись з «є» або «нема», інакше самця мовчки нема")
     return False

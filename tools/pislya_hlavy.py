@@ -122,6 +122,10 @@ def vidomi_imena(L, R, M):
         for s in slova(json.dumps(r, ensure_ascii=False)):
             if s[:1].isupper():
                 imena.add(osnova(s))
+    for k in chytaj_json("shliub.json").get("kandydaty", []):     # до весілля людина живе в state/shliub.json, не в lyudy.json
+        for s in [k.get("imya") or ""] + [x.get("imya", "") for x in k.get("dity", [])]:
+            if s[:1].isupper():
+                imena.add(osnova(s))
     return imena
 
 

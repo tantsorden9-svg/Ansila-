@@ -22,8 +22,8 @@ OUT = ROOT / "docs" / "index.html"
 LICHYLNYK = ""
 
 # Рядок «коротко» під назвою розділу бачить читач: службового (хто що сказав, файли, скрипти) там бути не може.
-SLUZHBOVE = re.compile(r"\bДен(?:а|ові|ом)?\b|канал|\.(?:py|md|json)\b|\.claude|(?:journal|state|tools|chapters)/|"
-                       r"\bАркуш|[Кк]идо?к|[Рр]озділ \d|Темп\b|[Цц]икл|format|Службове")
+SLUZHBOVE = re.compile(r"^<!--|^[-*] |\bДен(?:а|ові|ом)?\b|в каналі|через канал|\.(?:py|md|json)\b|\.claude|(?:journal|state|tools|chapters)/|"
+                       r"\b[Аа]ркуш|\b[Кк]идо?к|[Рр]озділ \d|Темп\b|[Цц]икл|format|Службове")
 
 
 def lichylnyk(kod):
